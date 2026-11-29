@@ -2,7 +2,9 @@
 // contributions vanish together. It does not depend on receiveShadow or quality.
 export function physicalLightShader(shader,uniforms,count,lightingChunk){
  Object.assign(shader.uniforms,uniforms);
+ shader.uniforms.physicalWallCount={value:count};
  const declarations=`
+ uniform int physicalWallCount;
  uniform mat4 physicalViewToFloor;
  uniform vec4 physicalWalls[${Math.max(1,count)}];
  uniform vec2 physicalWallHeights[${Math.max(1,count)}];
@@ -11,7 +13,7 @@ export function physicalLightShader(shader,uniforms,count,lightingChunk){
   vec3 point=(physicalViewToFloor*vec4(pointView,1.)).xyz;
   vec2 ray=point.xz-source.xz;
   float epsilon=0.0001/max(length(point-source),0.001);
-  for(int wi=0;wi<${count};wi++){
+  for(int wi=0;wi<physicalWallCount;wi++){
    vec4 wall=physicalWalls[wi];
    if(max(source.x,point.x)<min(wall.x,wall.z)||min(source.x,point.x)>max(wall.x,wall.z)||max(source.z,point.z)<min(wall.y,wall.w)||min(source.z,point.z)>max(wall.y,wall.w))continue;
    vec2 edge=wall.zw-wall.xy;
@@ -31,6 +33,32 @@ export function physicalLightShader(shader,uniforms,count,lightingChunk){
   const call=`${method}( ${light}, geometryPosition, directLight );`;
   if(!chunk.includes(call))throw new Error('Renderer lighting chunk changed: '+method);
   chunk=chunk.replace(call,`${call}\n if(directLight.visible) directLight.color*=physicalWallVisibility(${light}.position,geometryPosition);`);
+ }
+ // Only shadow/map samplers require constant indices. Ordinary fixture arrays
+ // can use one loop body even when a whole floor of identical lamps turns on.
+ for(const [kind,variable,method] of [['POINT','pointLight','getPointLightInfo'],['SPOT','spotLight','getSpotLightInfo']]){
+  const limit='NUM_'+kind+'_LIGHTS';
+  const loop=chunk.indexOf('i < '+limit+';');
+  if(loop<0)continue;
+  const start=chunk.lastIndexOf('#pragma unroll_loop_start',loop);
+  const end=chunk.indexOf('#pragma unroll_loop_end',loop)+'#pragma unroll_loop_end'.length;
+  const original=chunk.slice(start,end);
+  const direct=original.match(/RE_Direct\([^;]+;/)?.[0];
+  if(!direct)continue;
+  const condition='NUM_'+kind+'_LIGHT_SHADOWS == 0'+(kind==='SPOT'?' && NUM_SPOT_LIGHT_MAPS == 0':'');
+  const compact=`#if ${condition}
+   for(int lampIndex=0;lampIndex<${limit};lampIndex++){
+    ${variable}=${variable}s[lampIndex];
+    ${method}( ${variable}, geometryPosition, directLight );
+    if(directLight.visible){
+     directLight.color*=physicalWallVisibility(${variable}.position,geometryPosition);
+     ${direct}
+    }
+   }
+   #else
+   ${original}
+   #endif`;
+  chunk=chunk.slice(0,start)+compact+chunk.slice(end);
  }
  const areaCall='RE_Direct_RectArea( rectAreaLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
  if(!chunk.includes(areaCall))throw new Error('Renderer lighting chunk changed: area light');
