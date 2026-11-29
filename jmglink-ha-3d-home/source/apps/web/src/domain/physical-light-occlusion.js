@@ -79,15 +79,22 @@ export function applySurfaceColorFill(shader, strength) {
  );
 }
 
-export function bindPhysicalLightOcclusion(root,uniforms,count,lightingChunk,surfaceColorFill){
+export function bindPhysicalLightOcclusion(root,uniforms,count,lightingChunk,surfaceColorFill,wallRays=true,previewMap=null){
  const nodes=new Map(),materials=new Map();
  const patch=(material,eligible)=>{
   if(!material||materials.has(material)||!(material.isMeshStandardMaterial||material.isMeshPhysicalMaterial||material.isMeshPhongMaterial||material.isMeshLambertMaterial||material.isMeshToonMaterial))return;
   const fill = surfaceColorFill && eligible && !material.transparent && !material.transmission && !material.emissiveMap && !material.isMeshMatcapMaterial && (material.metalness ?? 0) < .85;
   const compile=material.onBeforeCompile,key=material.customProgramCacheKey;
   materials.set(material,{compile,key});
-  material.onBeforeCompile=function(shader,renderer){compile.call(this,shader,renderer);physicalLightShader(shader,uniforms,count,lightingChunk);if(fill)applySurfaceColorFill(shader,surfaceColorFill);};
-  material.customProgramCacheKey=function(){return key.call(this)+'-physical-walls-'+count+(fill?'-surface-color-fill':'');};
+  material.onBeforeCompile=function(shader,renderer){compile.call(this,shader,renderer);if(wallRays)physicalLightShader(shader,uniforms,count,lightingChunk);if(fill)applySurfaceColorFill(shader,surfaceColorFill);
+   if(previewMap){
+     shader.uniforms.previewFloorMatrix=uniforms.physicalViewToFloor;
+     shader.uniforms.previewFloorMap={value:previewMap.texture};
+     shader.uniforms.previewFloorBounds={value:previewMap.bounds};
+     shader.fragmentShader='uniform mat4 previewFloorMatrix; uniform sampler2D previewFloorMap; uniform vec4 previewFloorBounds;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
+       'vec2 previewUV=((previewFloorMatrix*vec4(-vViewPosition,1.)).xz-previewFloorBounds.xy)/previewFloorBounds.zw; if(all(greaterThanEqual(previewUV,vec2(0.))) && all(lessThanEqual(previewUV,vec2(1.)))) outgoingLight+=1.65*diffuseColor.rgb*texture2D(previewFloorMap,previewUV).rgb;\n#include <opaque_fragment>');
+   }};
+  material.customProgramCacheKey=function(){return key.call(this)+'-physical-walls-'+(wallRays?count:'off')+(fill?'-surface-color-fill':'')+(previewMap?'-preview-light-map':'');};
   material.needsUpdate=true;
  };
  const add=(node,parentEligible=false)=>{

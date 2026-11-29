@@ -1,5 +1,9 @@
 export const ROTATION_IDLE_MS = 8000;
 
+export function orbitIdleSeconds(value) {
+  return Number.isFinite(value) ? Math.max(1, Math.min(120, Math.round(value))) : ROTATION_IDLE_MS / 1000;
+}
+
 export function createIdleRotation(onChange, {setTimer=setTimeout, clearTimer=clearTimeout, delay=ROTATION_IDLE_MS}={}) {
   let timer=null, running=true, blocked=false, hidden=false, disposed=false;
   const pointers=new Set();
@@ -12,6 +16,7 @@ export function createIdleRotation(onChange, {setTimer=setTimeout, clearTimer=cl
   };
   return {
     activity:settle,
+    setDelay(ms){if(delay!==ms){delay=ms;settle();}},
     pointerDown(id){pointers.add(id);settle();},
     pointerUp(id){if(pointers.delete(id))settle();},
     setBlocked(value){if(blocked!==!!value){blocked=!!value;settle();}},

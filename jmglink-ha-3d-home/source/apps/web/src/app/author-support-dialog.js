@@ -3,7 +3,14 @@
  * Original identifiers, TypeScript types, comments, and module boundaries were not present.
  */
 import { j as a } from "../vendor/three.js";
-import { c, X as p } from "./app.js";
+function icon(name, paths) {
+  return ({size = 24}) => a.jsx("svg", {
+    width:size, height:size, viewBox:"0 0 24 24", fill:"none", stroke:"currentColor",
+    strokeWidth:2, strokeLinecap:"round", strokeLinejoin:"round", "aria-hidden":true,
+    children:paths.map(([tag, {key,...props}]) => a.jsx(tag,props,key))
+  });
+}
+const p = icon("close", [["path",{d:"m6 6 12 12M18 6 6 18",key:"close"}]]);
 import "../vendor/react.js";
 import "../vendor/hls.js";
 /**
@@ -22,7 +29,7 @@ import "../vendor/hls.js";
       },
     ],
   ],
-  m = c("external-link", u);
+  m = icon("external-link", u);
 /**
  * @license lucide-react v1.25.0 - ISC
  *
@@ -35,7 +42,7 @@ import "../vendor/hls.js";
       { x: "2", y: "4", width: "20", height: "16", rx: "2", key: "izxlao" },
     ],
   ],
-  j = c("mail", x);
+  j = icon("mail", x);
 /**
  * @license lucide-react v1.25.0 - ISC
  *
@@ -64,20 +71,7 @@ import "../vendor/hls.js";
     ["path", { d: "M21 12v.01", key: "1lwtk9" }],
     ["path", { d: "M12 21v-1", key: "1880an" }],
   ],
-  A = c("qr-code", g),
-  y = "" + new URL("afdianQr-ClA8sE2M.png", import.meta.url).href,
-  k = "" + new URL("bilibiliQr-DEZu03cm.png", import.meta.url).href,
-  v = "" + new URL("douyinQr-Dnnl8sQ4.png", import.meta.url).href,
-  f =
-    "data:image/webp;base64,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",
-  N = "" + new URL("xiaohongshuQr-B7L44kzL.png", import.meta.url).href,
-  i = {
-    afdianQr: y,
-    bilibiliQr: k,
-    douyinQr: v,
-    jmglinkLogo: f,
-    xiaohongshuQr: N,
-  },
+  A = icon("qr-code", g),
   b = "" + new URL("ec-CXT8k6X9.png", import.meta.url).href,
   w = "" + new URL("sheng-wrAbX6pX.png", import.meta.url).href,
   L = "" + new URL("star-dash-MlyKIEhc.png", import.meta.url).href,
@@ -92,20 +86,19 @@ import "../vendor/hls.js";
     { id: "wechat-niu", name: "*牛", avatarSrc: U },
     { id: "wechat-tu", name: "*图", avatarSrc: S },
   ],
-  d = "768851314@qq.com",
-  M = `mailto:${d}?subject=${encodeURIComponent("HA 3D Home 建议")}`,
-  R = "https://www.jmglink.cn/",
-  D = i.afdianQr,
+  d = "977693919@qq.com",
+  M = "mailto:" + d,
+  R = "https://3dhome.web.700117.xyz/",
+  D = new URL("./support-wechat-pay.png",import.meta.url).href,
   T = [
-    { id: "douyin", label: "抖音", src: i.douyinQr },
-    { id: "bilibili", label: "bilibili", src: i.bilibiliQr },
-    { id: "xiaohongshu", label: "小红书", src: i.xiaohongshuQr },
+    {id:"qq-group",label:"QQ 交流群",src:new URL("./support-qq-group.png",import.meta.url).href},
+    {id:"bilibili",label:"哔哩哔哩",src:new URL("./support-bilibili.png",import.meta.url).href},
   ];
 function E() {
   return a.jsxs("span", {
-    className: "author-support-main-qr-frame",
+    className: "author-support-main-qr-frame" + (D ? "" : " missing"),
     children: [
-      a.jsx("img", {
+      D && a.jsx("img", {
         className: "author-support-qr",
         src: D,
         alt: "为爱发电二维码",
@@ -126,9 +119,9 @@ function Q({ label: s, src: r }) {
     className: "author-support-social-qr",
     children: [
       a.jsxs("span", {
-        className: "author-support-social-qr-frame",
+        className: "author-support-social-qr-frame" + (r ? "" : " missing"),
         children: [
-          a.jsx("img", {
+          r && a.jsx("img", {
             src: r,
             alt: `${s}二维码`,
             loading: "lazy",
@@ -264,7 +257,7 @@ function Z() {
     className: "jmglink-logo-mark",
     "aria-hidden": "true",
     children: a.jsx("img", {
-      src: i.jmglinkLogo,
+      src: new URL("./support-project-icon.png",import.meta.url).href,
       style: { width: "100%" },
       alt: "",
     }),
@@ -334,11 +327,11 @@ function O({ onClose: s }) {
                   a.jsxs("p", {
                     className: "author-support-note",
                     children: [
-                      "作者主营",
-                      a.jsx("b", { children: "JMGLink" }),
-                      "远程访问产品。家中智能设备不齐全，部分设备没兼容，如扫地机器人、窗帘等。",
+                      "本定制版由 ",
+                      a.jsx("b", { children: "图哥（zgfdada）" }),
+                      " 持续维护。",
                       a.jsx("br", {}),
-                      "有相关问题请发到邮件，能实现的尽量抽时间实现。",
+                      "欢迎在 QQ 交流群反馈设备适配问题和使用建议。",
                     ],
                   }),
                   a.jsxs("div", {
@@ -347,16 +340,16 @@ function O({ onClose: s }) {
                       a.jsx(Z, {}),
                       a.jsxs("div", {
                         children: [
-                          a.jsx("strong", { children: "JMGLink" }),
+                          a.jsx("strong", { children: "3DHome" }),
                           a.jsx("p", {
                             children:
-                              "使用JMGLink能帮助您快速的远程访问 Home Assistant APP 以及其他内网应用。",
+                              "查看真实户型演示、特色功能和安装教程。",
                           }),
                           a.jsxs("a", {
                             href: R,
                             target: "_blank",
                             rel: "noreferrer",
-                            children: [a.jsx(m, { size: 14 }), "了解 JMGLink"],
+                            children: [a.jsx(m, { size: 14 }), "访问项目推广页"],
                           }),
                         ],
                       }),

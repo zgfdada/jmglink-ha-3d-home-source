@@ -7043,6 +7043,14 @@ function vd({
                         quality: "balanced",
                         cameraResetKey: b.id,
                         onDeviceSelect: bo,
+                        editorSelection: {
+                          selected: (type, id) => Jt({type, id}),
+                          onPick: (type, id, extend) => {
+                            Xn();
+                            We("select");
+                            Ve({type, id}, extend);
+                          },
+                        },
                       }),
                       t.jsxs("div", {
                         className: "three-view-toolbar",

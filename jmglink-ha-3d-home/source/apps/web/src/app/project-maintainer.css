@@ -1,0 +1,4 @@
+.author-support-dialog.project-maintainer {width:min(440px,calc(100vw - 32px));height:auto;min-height:0;padding:26px;display:block}
+.project-maintainer h2 {margin:0 32px 18px 0}
+.project-maintainer p {margin:10px 0}
+.project-maintainer nav {display:flex;gap:18px;margin-top:20px}

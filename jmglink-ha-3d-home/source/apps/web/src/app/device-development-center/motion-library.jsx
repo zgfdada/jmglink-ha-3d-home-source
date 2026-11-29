@@ -1,3 +1,4 @@
+import {LocalCatalogPage} from '../resource-center/catalog-pager.jsx';
 import ResourceUploadButton from './resource-upload-button.jsx';
 import ResourceDiscovery from '../resource-center/discovery.jsx';
 import {uploadPortable} from '../resource-center/portable-upload.jsx';
@@ -287,8 +288,8 @@ export default function MotionLibrary({
               </button>
             ))}
           </div>
-          <div className="motion-library-grid">
-            {visible.map((resource) => (
+          <LocalCatalogPage resourceType="motion" items={visible} key={JSON.stringify([query,filter])}>{rows => <div className="motion-library-grid">
+            {rows.map((resource) => (
               <div key={resource.id} className="motion-resource-row">
               <button
                 className={`motion-library-card ${resource.id === draft?.id ? "selected" : ""}`}
@@ -319,7 +320,7 @@ export default function MotionLibrary({
                   uploadPortable({type:"motion", sourceId:resource.id}, notify)}/>}
               </div>
             ))}
-          </div>
+          </div>}</LocalCatalogPage>
           {!visible.length && (
             <p className="motion-library-empty">
               没有匹配的动效，可以调整搜索或新增资源。

@@ -1,3 +1,4 @@
+import {LocalCatalogPage} from '../resource-center/catalog-pager.jsx';
 import ResourceDiscovery from '../resource-center/discovery.jsx';
 import ResourceClassificationFilters, {useResourceClassification} from './resource-classification-filters.jsx';
 import {uploadPortable} from '../resource-center/portable-upload.jsx';
@@ -591,8 +592,8 @@ export default function DeviceDevelopmentCenter({ open, onClose }) {
                   <b>正在加载设备项目…</b>
                 </div>
               ) : projects.length ? (
-                <section className={`ddc-next-projects ${view}`}>
-                  {projects.map((device) => (
+                <LocalCatalogPage resourceType="device-project" items={projects} key={JSON.stringify([query,catalog.filters])}>{rows => <section className={`ddc-next-projects ${view}`}>
+                  {rows.map((device) => (
                     <ProjectCard
                       key={device.id}
                       device={device}
@@ -605,7 +606,7 @@ export default function DeviceDevelopmentCenter({ open, onClose }) {
                       onUpload={device=>uploadPortable({type:"device-project",sourceId:device.id},(message,type="success")=>setNotice({message,type}))}
                     />
                   ))}
-                </section>
+                </section>}</LocalCatalogPage>
               ) : (
                 <section className="ddc-next-empty">
                   <div>

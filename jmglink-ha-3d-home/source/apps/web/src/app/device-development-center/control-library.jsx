@@ -1,3 +1,4 @@
+import {LocalCatalogPage} from '../resource-center/catalog-pager.jsx';
 import ResourceUploadButton from './resource-upload-button.jsx';
 import Preview from './control-preview.jsx';
 import ResourceClassificationFilters, {useResourceClassification} from './resource-classification-filters.jsx';
@@ -542,8 +543,8 @@ export default function ControlLibrary({
         />
       </div>
       <ResourceClassificationFilters catalog={catalog}/>
-      <div className="cl-grid">
-        {filtered.map((item) => (
+      <LocalCatalogPage resourceType="device-control" items={filtered} key={JSON.stringify([query,globalQuery,catalog.filters])}>{rows => <div className="cl-grid">
+        {rows.map((item) => (
           <article key={item.id}>
             <button className="cl-card-name" onClick={() => setView(item)}>
               {item.icon} {item.name}
@@ -582,7 +583,7 @@ export default function ControlLibrary({
             </div>
           </article>
         ))}
-      </div>
+      </div>}</LocalCatalogPage>
       {!filtered.length && (
         <p className="cl-empty">没有匹配的控件。可以新建或导入 UI 文件。</p>
       )}

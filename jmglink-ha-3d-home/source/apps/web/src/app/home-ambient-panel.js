@@ -1,3 +1,4 @@
+import {MIN_ORBIT_RPM,MAX_ORBIT_RPM} from "../domain/camera-orbit.js";
 import FixtureLightSettings from "../components/fixture-light-settings.jsx";
 import LightBeamSettings from "../components/light-beam-settings.jsx";
 import { resolveSolarDirection } from "../../../../packages/schema/src/solar-direction.js";
@@ -7,6 +8,7 @@ import MoonlightStatus from "../components/moonlight-status.jsx";
 import { j as e } from "../vendor/three.js";
 import "./home-ambient-panel.css";
 export default function HomeAmbientPanel({
+  orbit, changeOrbit,
   manualLight,
   lightLevel,
   setManualLight,
@@ -96,6 +98,28 @@ export default function HomeAmbientPanel({
               }),
             ],
           }),
+        ],
+      }),
+      e.jsxs("section", {
+        className: "home-light-group",
+        children: [
+          e.jsx("h3", {children: "视角旋转"}),
+          e.jsxs("label", {className: "home-ambient-toggle", children: [
+            e.jsxs("span", {children: [
+              e.jsx("strong", {children: "自动旋转视角"}),
+              e.jsx("small", {children: "关闭面板后，空闲 8 秒开始环绕户型"}),
+            ]}),
+            e.jsx("input", {type: "checkbox", role: "switch", checked: orbit.enabled,
+              onChange: event => changeOrbit({enabled: event.target.checked})}),
+          ]}),
+          e.jsxs("div", {className: "home-orbit-speed", children: [
+            e.jsx("span", {children: "转速（圈/分钟）"}),
+            e.jsx("button", {type: "button", "aria-label": "降低转速", disabled: orbit.rpm <= MIN_ORBIT_RPM,
+              onClick: () => changeOrbit({rpm: orbit.rpm - 0.1}), children: "−"}),
+            e.jsx("output", {"aria-live": "polite", children: orbit.rpm.toFixed(1)}),
+            e.jsx("button", {type: "button", "aria-label": "提高转速", disabled: orbit.rpm >= MAX_ORBIT_RPM,
+              onClick: () => changeOrbit({rpm: orbit.rpm + 0.1}), children: "+"}),
+          ]}),
         ],
       }),
       e.jsxs("section", {

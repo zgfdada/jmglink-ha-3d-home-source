@@ -6,3 +6,13 @@
 .rd-panel-preview{background:#17283f;color:#f3f7ff;padding:20px;border-radius:14px;min-height:160px}.rd-panel-preview .device-panel{background:transparent}
 
 .rd-model-dialog{border:0;padding:0;width:min(760px,calc(100% - 32px));max-height:90dvh;overflow:auto}.rd-model-dialog::backdrop{background:#1726409c}.rd-model-dialog p[role]{padding:16px 24px}
+
+.rd-device-cover{min-height:300px;display:grid;align-content:center;justify-items:center;gap:12px;background:#f1f5fb;border-radius:10px}
+.rd-device-cover>img{width:100%;height:210px;object-fit:contain}
+.rd-device-cover [role=status]{display:grid;justify-items:center;gap:6px}
+.rd-device-cover progress{width:min(260px,70vw);accent-color:#477ef3}
+
+.rd-library .rd-device-cover>button.primary{font-family:inherit;font-size:18px;font-weight:600;min-height:44px;min-width:100px;padding:8px 24px}
+.rd-dialog-loading{min-height:300px;display:grid;place-items:center;background:#f1f5fb}
+.rd-download-progress{display:grid;justify-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.rd-download-progress progress{width:min(280px,70vw);accent-color:#477ef3}

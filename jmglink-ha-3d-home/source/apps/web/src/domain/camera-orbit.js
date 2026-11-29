@@ -52,3 +52,22 @@ export function anchorOrbitTarget(camera, controls, target) {
   camera.position.add(delta);
   controls.target.fromArray(target);
 }
+
+export const MIN_ORBIT_RPM = 0.1;
+export const MAX_ORBIT_RPM = 6;
+
+export function orbitSpeed(value) {
+  return Number.isFinite(value)
+    ? Math.min(MAX_ORBIT_RPM, Math.max(MIN_ORBIT_RPM, Math.round(value * 10) / 10))
+    : 1.7;
+}
+
+export function advanceCameraOrbit(camera, controls, rpm, seconds) {
+  const target = controls.target;
+  const angle = -Math.PI * 2 * rpm * Math.min(seconds, 0.1) / 60;
+  const x = camera.position.x - target.x;
+  const z = camera.position.z - target.z;
+  camera.position.x = target.x + x * Math.cos(angle) + z * Math.sin(angle);
+  camera.position.z = target.z + z * Math.cos(angle) - x * Math.sin(angle);
+  controls.update();
+}

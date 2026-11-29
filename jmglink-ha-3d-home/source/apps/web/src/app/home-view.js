@@ -1,5 +1,11 @@
+import {applyLocalAction} from '../../../../packages/schema/src/local-device-action.js';
+import {normalizeFill,fillPeriod} from '../domain/furniture-light-presets.js';
+import {previewDeviceEntities} from '../domain/preview-device-entities.js';
+import {r as getReactDom} from '../vendor/three.js';
+import {orbitIdleSeconds} from '../domain/idle-rotation.js';
+import {orbitSpeed} from "../domain/camera-orbit.js";
 import HomePresence from "./home-presence.jsx";
-import HomeAmbientPanel from "./home-ambient-panel.js";
+import AmbientStudio from "./ambient-studio.jsx";
 import { ResourceCenterSettings } from "./resource-center-settings.jsx";
 import { McpConnectionGuide } from "./mcp-connection-guide.jsx";
 import {useIdleRotation} from "../components/use-idle-rotation.js";
@@ -2633,6 +2639,16 @@ function Qn({
   const [sidebarHidden, setSidebarHidden] = l.useState(() => {try{return localStorage.getItem("ha3d.sidebar.hidden") === "1";}catch{return false;}});
   const toggleSidebarVisibility = () => setSidebarHidden(previous => {const next = !previous;try{localStorage.setItem("ha3d.sidebar.hidden",next ? "1" : "0");}catch{}return next;});
   const [showAllFloors, setShowAllFloors] = l.useState(false);
+  const [orbit, setOrbit] = l.useState(() => {
+    const value = readHomePreference("cameraOrbit", {});
+    return {enabled: value?.enabled !== false, rpm: orbitSpeed(value?.rpm), idleSeconds: orbitIdleSeconds(value?.idleSeconds)};
+  });
+  function changeOrbit(patch) {
+    const next = {...orbit, ...patch};
+    next.rpm = orbitSpeed(next.rpm);
+    setOrbit(next);
+    writeHomePreference("cameraOrbit", next);
+  }
   const [ambientLight, setAmbientLight] = l.useState(() => readHomePreference("ambientLight", defaultAmbientLight));
   const changeAmbientLight = patch => setAmbientLight(previous => {
     const next = { ...previous, ...patch };
@@ -2651,12 +2667,11 @@ function Qn({
     writeHomePreference("ambientFurnitureColor",value);
   };
   const [furnitureColorFill, setFurnitureColorFillState] = l.useState(() => {
-    const saved = readHomePreference("furnitureColorFill", 26);
-    return Number.isFinite(saved) ? Math.max(0, Math.min(45, Math.round(saved))) : 26;
+    return normalizeFill(readHomePreference("furnitureFillPeriods",null),readHomePreference("furnitureColorFill",26));
   });
   const setFurnitureColorFill = value => {
     setFurnitureColorFillState(value);
-    writeHomePreference("furnitureColorFill", value);
+    writeHomePreference("furnitureFillPeriods", value);
   };
   const [styleDraft, setStyleDraft] = l.useState(null);
   const [resourceSettingsOpen,setResourceSettingsOpen]=l.useState(false);
@@ -2667,7 +2682,15 @@ function Qn({
   const changeCelestialSettings = patch => setCelestialSettings(previous=>{const next={...previous,...patch};storeCelestialSettings(next);return next;});
   const [northPreview,setNorthPreview] = l.useState(null);
   const northAngle = northPreview?.projectId === t.id ? northPreview.value : (t.northAngle ?? 0);
+  const [simulatedChanges,setSimulatedChanges]=l.useState({});
   const [lightSettingsOpen, setLightSettingsOpen] = l.useState(false);
+  const [sceneHost] = l.useState(() => {
+    const host = document.createElement('div');
+    host.style.cssText = 'width:100%;height:100%;position:relative';
+    return host;
+  });
+  const attachHomeScene = l.useCallback(slot => { if (slot) slot.appendChild(sceneHost); }, [sceneHost]);
+  const [studioScene, setStudioScene] = l.useState(null);
   const [backgroundImage, setBackgroundImage] = l.useState(() => readHomePreference("backgroundImage", ""));
   const [backgroundNotice, setBackgroundNotice] = l.useState("");
   const importBackground = file => {
@@ -2725,7 +2748,7 @@ function Qn({
     { width: Q, height: Me } = Nn(),
     mt = lt(),
     fe = na(i),
-    A = fe || (mt && ye.enabled),
+    A = import.meta.env.VITE_AMBIENT_PREVIEW_SAFE === "1" || fe || (mt && ye.enabled),
     pt = $ === "all" ? (($t = t.floors[0]) == null ? void 0 : $t.id) : $,
     xe = l.useMemo(() => Xa(t, ye, pt), [ye, pt, t]),
     F = l.useMemo(() => Ba(s, ye), [ye, s]),
@@ -2741,7 +2764,9 @@ function Qn({
       ],
       [xe.floors],
     ),
-    ps = Xs(F, ms, A),
+    ps = Xs(F,ms,A),
+    isolatedEntities = l.useMemo(()=>lightSettingsOpen || import.meta.env.VITE_AMBIENT_PREVIEW_SAFE === '1' ? previewDeviceEntities(xe,ps,simulatedChanges) : ps,[xe,ps,simulatedChanges,lightSettingsOpen]),
+    isolatedLighting = l.useMemo(()=>import.meta.env.VITE_AMBIENT_PREVIEW_SAFE === '1' ? {} : undefined,[]),
     oe = l.useMemo(() => Ks(F, t), [F, t]),
     fs = l.useMemo(
       () => ({
@@ -2814,7 +2839,7 @@ function Qn({
         window.localStorage.setItem(ss, String(pe));
       } catch {}
     }, [pe]));
-  const B = A && v ? F[v] : void 0,
+  const B = A && v ? (import.meta.env.VITE_AMBIENT_PREVIEW_SAFE==="1"?isolatedEntities:F)[v] : void 0,
     Ce = l.useMemo(
       () => [...xe.floors].sort((n, m) => m.level - n.level),
       [xe.floors],
@@ -3039,8 +3064,13 @@ function Qn({
       },
       [k, Q, F],
     );
-  const {rootRef:rotationRootRef,autoRotate:idleAutoRotate}=useIdleRotation(sceneSuspended || walkthrough.mode!=='idle' || lightSettingsOpen || resourceSettingsOpen || !!styleDraft || transferOpen || developmentMenuOpen || ee || E || !!v || !!L || !!q || !!cameraMonitorId);
+  const {rootRef:rotationRootRef,autoRotate:idleAutoRotate}=useIdleRotation(!orbit.enabled || sceneSuspended || walkthrough.mode!=='idle' || lightSettingsOpen || resourceSettingsOpen || !!styleDraft || transferOpen || developmentMenuOpen || ee || E || !!v || !!L || !!q || !!cameraMonitorId, orbit.idleSeconds);
   const sidebarRef = useFloatingPanelDismiss(Ve, () => {G(false);k(undefined);ie(undefined);});
+  const simulateAction=l.useCallback(action=>{
+    const id=action.entityId;
+    const entity=isolatedEntities[id]??Object.values(isolatedEntities).flatMap(item=>item.deviceEntities??[]).find(item=>item.entityId===id);
+    if(entity)setSimulatedChanges(previous=>({...previous,[id]:applyLocalAction(previous[id]??entity,action)}));
+  },[isolatedEntities]);
   const style = styleDraft ?? savedStyle;
   const sidebarVisible = !sidebarHidden && !styleDraft && walkthrough.mode === "idle";
   const dockInsets = { ...$s };
@@ -3065,7 +3095,7 @@ function Qn({
             style: { backgroundColor: style.background },
           }),
           haConnectionNotice(i) && e.jsx("div", {className:"ha-connection-notice", role:"status", "aria-live":"polite", style:{position:"absolute",right:24,top:24,zIndex:60,maxWidth:280,padding:"12px 18px",borderRadius:14,background:"rgba(40,51,69,.92)",color:"#fff",border:"1px solid rgba(255,207,124,.65)",pointerEvents:"none",boxShadow:"0 6px 24px #0003"},children:haConnectionNotice(i)}),
-          e.jsx("div", {className: "sb-scene-viewport", children: !sceneSuspended && e.jsx(Qs, {
+          e.jsx("div", {className: "sb-scene-viewport", ref:attachHomeScene, children: !sceneSuspended && getReactDom().createPortal(e.jsx(Qs, {
             key: sceneResumeKey,
             walkthrough,
             walkInput,
@@ -3074,7 +3104,8 @@ function Qn({
             onWalkNotice:setWalkNotice,
             onWalkLocked:setWalkLocked,
             project: xe,
-            entities: ps,
+            entities: isolatedEntities,
+            previewLighting:isolatedLighting,
             floorId: Oe == null ? void 0 : Oe.id,
             showAllFloors,
             showLabels: !1,
@@ -3090,7 +3121,7 @@ function Qn({
             cameraPreset: "iso",
             quality: g,
             visualStyle: styleDraft?.base ?? S,
-            styleOverrides: {...style, ambientFurnitureColor:furnitureColor, furnitureColorFill:furnitureColorFill / 100},
+            styleOverrides: {...style, ambientFurnitureColor:furnitureColor, furnitureColorFill:furnitureColorFill[fillPeriod(lightLevel)] / 100},
             savedViewAngle: savedStyle.angle,
             viewAngleRef: sceneAngle,
             weather: U,
@@ -3100,13 +3131,15 @@ function Qn({
             showRoomBadges: walkthrough.mode === 'idle' && A && T !== "overview" && Q > 560,
             presentationMode: T,
             autoRotate: idleAutoRotate,
+            orbitRpm: orbit.rpm,
             cameraResetKey: ls,
             onRoomFocus: ke,
             onRoomLightingAction: zs,
             onRoomShadeAction: Ds,
             onRoomSecuritySelect: As,
             onEntitySelect: Fs,
-          })}),
+            ...(lightSettingsOpen ? studioScene : null),
+          }), sceneHost)}),
           walkthrough.mode !== 'idle' && e.jsx(FirstPersonOverlay,{mode:walkthrough.mode,input:walkInput,onExit:exitWalk,notice:walkNotice,locked:walkLocked}),
           e.jsx(PublishedSidebar, { projectId: t.id, entities: F, hidden: !sidebarVisible, dock: sidebarDock,
             onDockChange: edge => { setSidebarDock(edge); writeHomePreference("sidebarDock", edge); },
@@ -3232,7 +3265,27 @@ function Qn({
               writeHomePreference("sceneStyleOverrides", nextStyle);
               setStyleDraft(null);
             },
-          }), transferOpen && e.jsx(InstanceTransfer,{onClose:()=>setTransferOpen(false)}), lightSettingsOpen && e.jsx(HomeAmbientPanel,{manualLight,lightLevel,setManualLight,ambientLight,changeAmbientLight,backgroundImage,importBackground,backgroundNotice,celestialSettings,changeCelestialSettings,shadowIntensity,setShadowIntensity,storeShadowIntensity,northAngle,setNorthPreview,t,s,i,solarClock,furnitureColor,setFurnitureColor,furnitureColorFill,setFurnitureColorFill,getProject:()=>Se.getState().project,saveProject:async project=>{const saved=await P(project);setNorthPreview(null);return saved;},resetBackground:()=>{setBackgroundImage("");writeHomePreference("backgroundImage","");setBackgroundNotice("");}}), voiceAssistant]}),
+          }), transferOpen && e.jsx(InstanceTransfer,{onClose:()=>setTransferOpen(false)}), lightSettingsOpen && e.jsx(AmbientStudio,{
+            sceneHost, setStudioScene, project:xe, floorId:Oe?.id, entities:isolatedEntities, simulateAction, solarEntities:s, showAllFloors,
+            sceneProps:{quality:g,visualStyle:S,styleOverrides:style,weather:U,presentationMode:T},
+            values:{ambientLight,orbit,celestialSettings,shadowIntensity,northAngle,furnitureColor,furnitureColorFill,backgroundImage},
+            close:()=>setLightSettingsOpen(false),
+            commit:async (draft,original)=>{
+              if(draft.northAngle!==original.northAngle){
+                const current=Se.getState().project;
+                if(current.id!==t.id)throw Error("户型已切换，请重新打开。");
+                await P({...current,northAngle:draft.northAngle});setNorthPreview(null);
+              }
+              if(draft.backgroundImage!==original.backgroundImage){
+                if(!writeHomePreference("backgroundImage",draft.backgroundImage))throw Error("背景图片保存失败，请选择较小的图片。");
+                setBackgroundImage(draft.backgroundImage);
+              }
+              changeAmbientLight(draft.ambientLight);changeOrbit(draft.orbit);
+              changeCelestialSettings(draft.celestialSettings);
+              setShadowIntensity(draft.shadowIntensity);storeShadowIntensity(draft.shadowIntensity);
+              setFurnitureColor(draft.furnitureColor);setFurnitureColorFill(draft.furnitureColorFill);
+            }
+          }), voiceAssistant]}),
           vs &&
             e.jsx(Wn, {
               cameraRoom: L,
@@ -3320,7 +3373,7 @@ function Qn({
               ],
             }),
             B
-              ? e.jsx(ot, { compact: !0, entity: B, beamSelection })
+              ? e.jsx(ot, { compact: !0, entity: B, beamSelection, simulate:import.meta.env.VITE_AMBIENT_PREVIEW_SAFE==="1"?simulateAction:undefined })
               : L
                 ? e.jsx("div", {
                     className: "entity-browser room-camera-browser",

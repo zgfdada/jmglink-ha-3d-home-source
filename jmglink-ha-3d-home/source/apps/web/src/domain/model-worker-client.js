@@ -1,7 +1,13 @@
 import {ObjectLoader} from 'three';
 
+// iOS browsers and the HA companion app share WebKit. iPadOS can report itself as a Mac.
+export function needsMainThreadTextures(browser = globalThis.navigator) {
+  return /iPhone|iPad|iPod/i.test(browser?.userAgent || '') ||
+    (/Mac/i.test(browser?.platform || '') && browser?.maxTouchPoints > 1);
+}
+
 // Terminate actual decoding, rather than merely ignoring its eventual result.
-export function runModelWorker(data,{signal,textureEdge,workerFactory=()=>new Worker(new URL('./model-decode-worker.js',import.meta.url),{type:'module'})}={}) {
+export function runModelWorker(data,{signal,textureEdge,mainThreadTextures=needsMainThreadTextures(),workerFactory=()=>new Worker(new URL('./model-decode-worker.js',import.meta.url),{type:'module'})}={}) {
   return new Promise((resolve,reject)=>{
     if(signal?.aborted){reject(new DOMException('Model load cancelled','AbortError'));return;}
     const worker=workerFactory();let finished=false;
@@ -15,7 +21,7 @@ export function runModelWorker(data,{signal,textureEdge,workerFactory=()=>new Wo
       if(event.data.error){reject(new Error(event.data.error));return;}
       resolve(event.data);
     };
-    try{worker.postMessage(textureEdge ? {data,textureEdge} : data,typeof data==='string'?[]:[data]);}catch(error){finished=true;cleanup();reject(error);}
+    try{worker.postMessage((textureEdge || mainThreadTextures) ? {data,textureEdge,mainThreadTextures} : data,typeof data==='string'?[]:[data]);}catch(error){finished=true;cleanup();reject(error);}
   });
 }
 
@@ -50,10 +56,11 @@ export async function restoreModelTextures(packet, {signal,textureEdge} = {}) {
         signal?.throwIfAborted();
         let bitmap = image;
         const scale = textureEdge / Math.max(image.naturalWidth,image.naturalHeight);
-        if (scale < 1) {
+        if (scale < 1 || packet.mainThreadTextures) {
+          const ratio = scale < 1 ? scale : 1;
           const canvas = document.createElement('canvas');
-          canvas.width = Math.max(1,Math.round(image.naturalWidth * scale));
-          canvas.height = Math.max(1,Math.round(image.naturalHeight * scale));
+          canvas.width = Math.max(1,Math.round(image.naturalWidth * ratio));
+          canvas.height = Math.max(1,Math.round(image.naturalHeight * ratio));
           const context = canvas.getContext('2d');
           if (context) {
             context.drawImage(image,0,0,canvas.width,canvas.height);

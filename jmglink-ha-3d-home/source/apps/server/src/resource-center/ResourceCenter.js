@@ -1,9 +1,11 @@
+import {registerCatalogPage} from './catalog-page.js';
 import {installPortableResource} from './install-portable.js';
 import {ADDITIONAL_TYPES,buildPortableSource,portableSourceKey,portableSyncSources,requireStandaloneResource,samePortableSnapshot} from './portable-resources.js';
 import {githubBlobResponse} from './github-downloads.js';
 import {mkdir,readFile,writeFile,rename} from 'node:fs/promises';
 import path from 'node:path';
-import {randomBytes,randomUUID} from 'node:crypto';
+import {Readable} from 'node:stream';
+import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {FORMAT,HASH,RESOURCE,VERSION,LIMITS,fail,sha256,canonical,validateManifest,validateEntry,validateModelBytes,portableWidget,portableModel,resourceContentHash} from '../../../../packages/resource-protocol/index.js';
 import {normalizeModelTemplate} from '../device-platform/devicePlatformSchema.js';
 import {normalizeSidebar} from '../../../../packages/schema/src/sidebar.js';
@@ -93,7 +95,7 @@ export class ResourceCenter {
     }).finally(()=>{this.defaultLogin=null;});
     return this.defaultLogin;
   }
-  async request(route,{method='GET',body,anonymous=false,binary=false,limit=2*1024*1024}={}){
+  async request(route,{method='GET',body,anonymous=false,binary=false,stream=false,signal,limit=2*1024*1024}={}){
     if(!this.origin)fail('请先配置 HA3D_RESOURCE_CENTER_URL',503,'not_configured');
     if(!route.startsWith('/v1/')||route.includes('://'))fail('资源中心接口无效');
     const catalogRead = method === 'GET' && /^\/v1\/(?:resources(?:[/?]|$)|(?:blobs|previews)\/)/.test(route);
@@ -101,8 +103,9 @@ export class ResourceCenter {
     if(!anonymous&&(!this.session||this.session.expiresAt<=this.clock()))fail('请先登录资源中心',401,'not_logged_in');
     const requestSession=this.session;
     let response;
-    try{response=await this.fetch(this.origin+route,{method,redirect:'error',signal:AbortSignal.timeout(binary?150000:30000),headers:{...(anonymous?{}:{Authorization:`Bearer ${this.session.accessToken}`}),...(body===undefined?{}:{'Content-Type':Buffer.isBuffer(body)?'application/octet-stream':'application/json'})},body:body===undefined?undefined:Buffer.isBuffer(body)?body:JSON.stringify(body)});}
+    try{response=await this.fetch(this.origin+route,{method,redirect:'error',signal:AbortSignal.any([AbortSignal.timeout(binary?150000:30000),...(signal?[signal]:[])]),headers:{...(anonymous?{}:{Authorization:`Bearer ${this.session.accessToken}`}),...(body===undefined?{}:{'Content-Type':Buffer.isBuffer(body)?'application/octet-stream':'application/json'})},body:body===undefined?undefined:Buffer.isBuffer(body)?body:JSON.stringify(body)});}
     catch{fail('无法连接资源中心，请检查地址或网络',502,'center_unreachable');}
+    if(stream&&response.ok)return response;
     const bytes=await boundedResponse(response,response.ok?limit:65536);
     if(!response.ok){let error;try{error=JSON.parse(bytes.toString());}catch{}if(response.status===401&&!anonymous&&this.session===requestSession){this.session=null;await atomicJson(path.join(this.directory,'session.json'),null);}fail(error?.error||'资源中心请求失败',response.status,error?.code||'remote_error');}
     if(binary)return bytes;
@@ -592,6 +595,7 @@ export async function registerResourceCenterRoutes(app,store){
     if(req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin')fail('不允许跨站修改资源中心配置',403);
     if(!req.headers['content-type']?.startsWith('application/json'))fail('需要 JSON 请求',415);
   });
+  registerCatalogPage(app,store);
   store.wakeSync();
   app.addHook('onClose',async()=>{await store.stopSync();});
   app.post('/api/resource-center/sync/retry',async()=>store.retrySync());
@@ -599,7 +603,34 @@ export async function registerResourceCenterRoutes(app,store){
   app.get('/api/resource-center/local-preview',async req=>store.localPortablePreview(req.query));
   app.post('/api/resource-center/sync-portable',async req=>store.enqueuePortable(req.body||{}));
   app.get('/api/resource-center/package-preview',async req=>store.previewPackage(req.query));
-  app.get('/api/resource-center/package-model',async(req,reply)=>{const preview=await store.previewPackage(req.query);const model=preview.manifest.type==='model'?preview.entry:preview.entry.model;if(!model?.asset)fail('此资源没有模型文件',404);const file=preview.manifest.files.find(f=>f.path===model.asset);const release=await store.request('/v1/resources/'+req.query.resource+'/'+req.query.version);return reply.type(file.mediaType).send((await store.getBlob(file,release.downloads)).bytes);});
+  app.get('/api/resource-center/package-model',async(req,reply)=>{
+    const preview=await store.previewPackage(req.query);
+    const model=preview.manifest.type==='model'?preview.entry:preview.entry.model;
+    const file=preview.manifest.files.find(f=>model?.asset && f.path===model.asset);
+    if(!file)fail('此资源没有模型文件',404);
+    const release=await store.request('/v1/resources/'+req.query.resource+'/'+req.query.version);
+    reply.type(file.mediaType);
+    if(req.query.stream!=='1')return reply.send((await store.getBlob(file,release.downloads)).bytes);
+    const controller=new AbortController();
+    reply.raw.once('close',()=>controller.abort());
+    const fetchRemote=(url,options)=>store.fetch(url,{...options,signal:AbortSignal.any([options.signal,controller.signal])});
+    const response=await githubBlobResponse(release.downloads,file,fetchRemote) ||
+      await store.request('/v1/blobs/'+file.sha256,{binary:true,stream:true,signal:controller.signal});
+    async function* verifiedChunks(){
+      const hash=createHash('sha256');
+      let count=0, last;
+      for await(const chunk of response.body){
+        count+=chunk.length;
+        if(count>file.size)throw Error('模型超出清单大小');
+        hash.update(chunk);
+        if(last)yield last;
+        last=chunk;
+      }
+      if(count!==file.size || hash.digest('hex')!==file.sha256)throw Error('模型校验失败');
+      if(last)yield last;
+    }
+    return reply.header('Content-Length',file.size).header('X-Accel-Buffering','no').send(Readable.from(verifiedChunks()));
+  });
   app.post('/api/resource-center/sync',async req=>store.enqueue(req.body||{}));
   app.post('/api/resource-center/sync-model-library',{bodyLimit:22*1024*1024},async req=>store.syncModelLibrary(req.body||{}));
   app.post('/api/resource-center/sync-sidebar-library',{bodyLimit:22*1024*1024},async req=>store.syncSidebarLibrary(req.body||{}));
@@ -610,7 +641,7 @@ export async function registerResourceCenterRoutes(app,store){
   app.post('/api/resource-center/login/check',async()=>store.finishLogin());
   app.post('/api/resource-center/logout',async()=>store.logout());
   app.get('/api/resource-center/resources',async req=>{
-    const p=new URLSearchParams();for(const key of ['q','type','offset'])if(req.query[key]!==undefined)p.set(key,String(req.query[key]));return store.request('/v1/resources?'+p);
+    const p=new URLSearchParams();for(const key of ['q','type','offset','limit'])if(req.query[key]!==undefined)p.set(key,String(req.query[key]));return store.request('/v1/resources?'+p);
   });
   app.get('/api/resource-center/submissions',async req=>{
     const p=new URLSearchParams();if(req.query.offset!==undefined)p.set('offset',String(req.query.offset));return store.request('/v1/submissions?'+p);

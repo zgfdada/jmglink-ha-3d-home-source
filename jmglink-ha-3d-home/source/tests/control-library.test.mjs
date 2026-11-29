@@ -77,8 +77,8 @@ test("资源库API数据展开保留引用元数据，12种控件列表与预览
         export const a = {
           Fragment: 'fragment',
           useState(initial) { const value = first ? ${JSON.stringify(controls)} : typeof initial === 'function' ? initial() : initial; first = false; return [value, () => {}]; },
-          useEffect() {}, useMemo(fn) { return fn(); }, useCallback(fn) { return fn; }, useRef() { return { current: null }; },
-          createElement(type, props, ...children) { return typeof type === 'function' ? type(props || {}) : { type, props, children }; }
+          useReducer(fn, initial) { return [initial, () => {}]; }, useEffect() {}, useMemo(fn) { return fn(); }, useCallback(fn) { return fn; }, useRef() { return { current: null }; },
+          createElement(type, props, ...children) { return typeof type === 'function' ? type({...props, children: children.length === 1 ? children[0] : children}) : { type, props, children }; }
         };`, loader: "js" }));
     } }],
   });
@@ -89,7 +89,8 @@ test("资源库API数据展开保留引用元数据，12种控件列表与预览
   const count = (node) => !node || typeof node !== "object" ? 0 :
     Array.isArray(node) ? node.reduce((sum, child) => sum + count(child), 0) :
       (node.type === "article" ? 1 : 0) + count(node.children);
-  assert.equal(count(tree), 12);
+  assert.equal(count(tree), 6);
+  assert.match(JSON.stringify(tree), /共|页/);
   const navigation = tree.children.find(child => child?.type === "nav");
   const tabs = navigation.children;
   assert.deepEqual(tabs.map(tab => tab.children[0]), ["本地控件", "在线控件"]);

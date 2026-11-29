@@ -1,4 +1,5 @@
-import {placementScale} from "../domain/placement-dimensions.js";
+import {PreviewLighting} from '../components/preview-lighting.js';
+import {placedModelDimensions, placementScale} from "../domain/placement-dimensions.js";
 import LightColorCapabilitySection from '../components/light-color-capability-section.jsx';
 import {detectLightColorCapability} from '../domain/light-color-capability.js';
 import {FixtureLightTransition,FixtureGlowMaterial,FixtureHaloMaterial,FixtureShellMaterial,ChandelierShade} from '../components/fixture-light-transition.jsx';
@@ -31,7 +32,7 @@ import {CAMERA_MODELS,cameraModelDefinition} from '../../../../packages/schema/s
 import {resolveLightChromaticity, mixLightColors, fixtureTemperatureColor} from "../domain/light-color.js";
 import { DEFAULT_OUTLINE_SCALE, outlineThickness, updateOutlineThickness } from "../domain/outline-settings.js";
 import { overlayRefitKey } from "../domain/camera-refit.js";
-import { FLOOR_CAMERA_UP, FLOOR_ORBIT_LIMITS, presentationCameraPosition, applyOrbitProjection, anchorOrbitTarget, alignedTopCameraPosition, reachableOrbitPosition, cancelFitOnOrbitStart } from "../domain/camera-orbit.js";
+import { advanceCameraOrbit, FLOOR_CAMERA_UP, FLOOR_ORBIT_LIMITS, presentationCameraPosition, applyOrbitProjection, anchorOrbitTarget, alignedTopCameraPosition, reachableOrbitPosition, cancelFitOnOrbitStart } from "../domain/camera-orbit.js";
 import DevicePanel from "../components/device-panel.jsx";
 import { boundPanelStates } from "../domain/device-panel.js";
 /**
@@ -5948,6 +5949,7 @@ function si({
   selected: h = !1,
   entity: m,
 }) {
+  const previewIllumination=L.useContext(PreviewLighting);
   const y = ue(),
     w = y === "cartoon" && u,
     b = y === "cream" && u,
@@ -6068,7 +6070,7 @@ function si({
             ],
           }),
           _ &&
-            t.jsx("pointLight", {
+            !previewIllumination && t.jsx("pointLight", {
               color: G,
               intensity: 0.32,
               distance: 0.72,
@@ -6152,7 +6154,7 @@ function si({
           ],
         }),
         _ &&
-          t.jsx("pointLight", {
+          !previewIllumination && t.jsx("pointLight", {
             color: G,
             intensity: 0.28,
             distance: 0.64,
@@ -6186,7 +6188,7 @@ function si({
           ),
         ),
         _ &&
-          t.jsx("pointLight", {
+          !previewIllumination && t.jsx("pointLight", {
             color: G,
             intensity: 0.3,
             distance: 0.7,
@@ -8235,6 +8237,18 @@ function Is(e, s, r, o, n) {
   const [i, a, c] = e;
   return s === "floor" ? [i, Ms(a), c] : [i, a, c];
 }
+function PlacementOutline({ width, depth }) {
+  const points = L.useMemo(() => {
+    const x = width / 2 + 0.035, z = depth / 2 + 0.035;
+    return new Float32Array([-x, 0.02, -z, x, 0.02, -z, x, 0.02, z, -x, 0.02, z]);
+  }, [width, depth]);
+  return t.jsxs("lineLoop", { raycast: () => {}, renderOrder: 10, children: [
+    t.jsx("bufferGeometry", { children: t.jsx("bufferAttribute", {
+      attach: "attributes-position", args: [points, 3],
+    }) }),
+    t.jsx("lineBasicMaterial", { color: "#2477ff", depthTest: false, depthWrite: false }),
+  ] });
+}
 const ii = L.memo(function ({
     device: s,
     entity: r,
@@ -8243,10 +8257,12 @@ const ii = L.memo(function ({
     presentationMode: i,
     floorHeight: a,
     baseElevation,
+    editorSelection,
     onSelect: c,
     onDeviceSelect: l,
   }) {
-    const f = Ie((ae) => ae.selectEntity),
+    const previewIllumination=L.useContext(PreviewLighting);
+  const f = Ie((ae) => ae.selectEntity),
       u = Ie((ae) => ae.selectedEntityId),
       h = he(r),
       m = Ke(r),
@@ -8333,6 +8349,11 @@ const ii = L.memo(function ({
       rotation: curtainTrack ? [0, s.rotation?.[1] || 0, 0] : K,
       scale: configuredModel?.source && !s.scale ? [1,1,1] : curtainTrack ? [1, 1, 1] : ee,
       onClick: (ae) => {
+        if (editorSelection && configuredModel?.source) {
+          ae.stopPropagation();
+          if (ae.delta <= 4) editorSelection.onPick("device", s.id, ae.shiftKey);
+          return;
+        }
         (ae.stopPropagation(),
           Xt(),
           f(s.entityId),
@@ -8346,11 +8367,13 @@ const ii = L.memo(function ({
         document.body.style.cursor = "auto";
       },
       children: [
+        configuredModel?.dimensions && editorSelection?.selected("device", s.id) &&
+          t.jsx(PlacementOutline, placedModelDimensions(configuredModel)),
         F &&
           !O &&
           !configuredModel?.source?.shape?.startsWith('cinema_') &&
           !C.startsWith("cover.") &&
-          t.jsx("pointLight", {
+          !previewIllumination && t.jsx("pointLight", {
             color: i === "lighting" ? "#ffd08a" : _,
             intensity: o ? (N ? 2.25 : 1.55) : 1.35,
             distance: 2.7,
@@ -9003,6 +9026,7 @@ function useCinemaMotion(active, speed = 2) {
   return progress;
 }
 function CinemaProjector({ active }) {
+  const previewIllumination=L.useContext(PreviewLighting);
   const beam = L.useRef();
   const lens = L.useRef();
   const motion = useCinemaMotion(active, 3);
@@ -9022,7 +9046,7 @@ function CinemaProjector({ active }) {
       t.jsx("cylinderGeometry", { args: [0.035, 0.64, 3.09, 32, 1, true] }),
       t.jsx("meshBasicMaterial", { color: "#d6e9ff", transparent: true, opacity: 0, depthWrite: false, side: Xa.DoubleSide }),
     ] }),
-    t.jsx("pointLight", { position: [0, 0.075, -0.23], color: "#c8e3ff", intensity: active ? 0.38 : 0, distance: 2.4 }),
+    !previewIllumination && t.jsx("pointLight", { position: [0, 0.075, -0.23], color: "#c8e3ff", intensity: active ? 0.38 : 0, distance: 2.4 }),
   ] });
 }
 function CinemaScreen({ item, active }) {
@@ -9073,6 +9097,7 @@ function FurnitureBody({
   presentationMode: o,
   baseElevation,
   cinemaActive = false,
+  editorSelection,
 }) {
   const n = ue(),
     i = n === "cartoon" && r,
@@ -9122,9 +9147,15 @@ function FurnitureBody({
       e.position[1],
     ],
     rotation: [0, -e.rotation, 0],
+    onClick: editorSelection && e.customModel?.source ? event => {
+      event.stopPropagation();
+      if (event.delta <= 4) editorSelection.onPick("furniture", e.id, event.shiftKey);
+    } : undefined,
     scale: [1, 1, 1],
     children: t.jsxs(Gt, {
       children: [
+        e.customModel?.source && editorSelection?.selected("furniture", e.id) &&
+          t.jsx(PlacementOutline, {width: e.width, depth: e.depth}),
         e.kind === "cinema_projector" && t.jsx(CinemaProjector, { active: cinemaActive }),
         e.kind === "cinema_screen" && t.jsx(CinemaScreen, { item: e, active: cinemaActive }),
         e.kind === "cinema_speaker" && t.jsx(CinemaSpeaker, { item: e, active: cinemaActive }),
@@ -10653,6 +10684,7 @@ function EditorWallTop({ wall, height, maxHeight, onChange }) {
 }
 function fi({
   editorWalls,
+  editorSelection,
   floor: e,
   wallOpacity = 0.55,
   roofOcclusion = true,
@@ -10731,7 +10763,8 @@ function fi({
     verticalElevations = resolveFloorVerticalElevations(e, r, {
       presentation: l,
     });
-  return t.jsx(FloorLightOcclusion,{floor:e,root:O,colorFill:style?.furnitureColorFill ?? 0,children:t.jsxs("group", {
+  const previewFloorLighting=L.useContext(PreviewLighting);
+  return t.jsx(FloorLightOcclusion,{floor:e,root:O,entities:r,colorFill:style?.furnitureColorFill ?? 0,children:t.jsxs("group", {
     ref: O,
     position: [0, 0, 0],
     children: [
@@ -10751,7 +10784,7 @@ function fi({
           te = f === "environment" ? X : W.modeMatches > 0 || X,
           Q = f === "security" && W.alerts > 0,
           Z = En(S, e, r),
-          ye = F && Z.active > 0;
+          ye = !previewFloorLighting && F && Z.active > 0;
         return t.jsxs(
           "group",
           {
@@ -10786,7 +10819,7 @@ function fi({
                 theme: c,
                 presentation: l,
                 presentationMode: f,
-                accented: te || ye || W.active > 0 || W.alerts > 0,
+                accented: (previewFloorLighting ? false : te || ye || W.active > 0) || W.alerts > 0,
                 lit: ye,
                 lightColor: Z.color,
                 lightLevel: Z.level,
@@ -10847,6 +10880,7 @@ function fi({
           ci,
           {
             item: S,
+            editorSelection,
             theme: c,
             presentation: l,
             presentationMode: f,
@@ -10880,6 +10914,7 @@ function fi({
             ii,
             {
               device: S,
+              editorSelection,
               entity: r[S.entityId],
               presentation: l,
               theme: c,
@@ -10916,6 +10951,7 @@ function fi({
 }
 function pi({
   editorWalls,
+  editorSelection,
   project: e,
   starfield = false,
   lighting,
@@ -10945,7 +10981,6 @@ function pi({
   onRoomSecuritySelect: k,
   onEntitySelect: G,
   onDeviceSelect: C,
-  autoRotate: O = !1,
 }) {
   const N = [...e.floors].sort((R, W) => R.level - W.level),
     E = N.find((R) => R.id === r) ?? N[0],
@@ -10963,9 +10998,6 @@ function pi({
   for (const R of d)
     (B.set(R.id, S), (S += f ? Ct(R.height) + floorStackGap(d) : R.height + 1.15));
   return (
-    re((R, W) => {
-      navigationActive || !O || !M.current || ((M.current.rotation.y += Math.min(W, 0.05) * 0.18), p());
-    }),
     t.jsx(HomeStyleOverrides.Provider, { value: styleOverrides, children: t.jsxs(Ss.Provider, {
       value: h,
       children: [
@@ -10996,6 +11028,7 @@ function pi({
                       entities: s,
                       wallMode: n,
                       editorWalls,
+                      editorSelection,
                       showDevices: i,
                       showLabels: a,
                       elevation: B.get(R.id) ?? 0,
@@ -11124,6 +11157,7 @@ const xi = {
 function yi({
   enabled = true,
   autoRotate = false,
+  orbitRpm = 1.7,
   preset: e,
   frame: s,
   presentation: r,
@@ -11227,13 +11261,6 @@ function yi({
       f();
     }, [a, r, enabled, c.width, c.height, framingInsets, f]),
     L.useEffect(() => {
-      if (!r || !enabled || !autoRotate) return;
-      u.current = false;
-      anchorOrbitTarget(a, l, s.target);
-      l?.update();
-      f();
-    }, [a, l, r, enabled, autoRotate, h.x, h.y, h.z, f]),
-    L.useEffect(() => {
       if (r && enabled) { anchorOrbitTarget(a, l, s.target); f(); }
     }, [a, l, r, enabled, h.x, h.y, h.z, f]),
     L.useEffect(() => {
@@ -11241,9 +11268,13 @@ function yi({
     }, [f, e, r, i, o, c.width, c.height, overlayRefitKey(n), n.fitScale]),
     L.useEffect(() => cancelFitOnOrbitStart(l, u), [l]),
     L.useEffect(()=>{if(wasEnabled.current!==enabled)u.current=false;wasEnabled.current=enabled;},[enabled]),
-    re(() => {
+    re((_, seconds) => {
       var O;
-      if (!enabled || !u.current) return;
+      if (!enabled) return;
+      if (!u.current) {
+        if (autoRotate && l) advanceCameraOrbit(a, l, orbitRpm, seconds);
+        return;
+      }
       const destination = l ? new fe(...reachableOrbitPosition(P.toArray(), G.toArray(), l.minDistance, l.maxDistance)) : P;
       (a.position.lerp(destination, 0.11), a.lookAt(G));
       const C = l;
@@ -11605,8 +11636,20 @@ function ki({
     ],
   });
 }
+// Sample only the RGBA8 colour attachment owned by the directional shadow.
+function CelestialShadowProbe({light,report,enabled}){
+  const previous=L.useRef();
+  re(()=>{
+    if(!report)return;
+    const target=light.current?.shadow?.map;
+    const bytes=enabled && target ? target.width*target.height*4 : 0;
+    if(bytes!==previous.current){previous.current=bytes;report(bytes);}
+  });
+  return null;
+}
 function _a({
   editorWalls,
+  editorSelection,
   project: e,
   walkthrough = {mode:'idle'},
   walkInput,
@@ -11648,6 +11691,9 @@ function _a({
   viewportInsets: N = { top: 0, right: 0, bottom: 0, left: 0 },
   quality: E = "high",
   autoRotate: d = !1,
+  orbitRpm = 1.7,
+  previewLighting,
+  onCelestialMemory,
   cameraResetKey: g,
   weather: _,
 }) {
@@ -11695,13 +11741,15 @@ function _a({
             : 1,
     S = v || P ? 1 : w === "shade" || w === "environment" ? 1.14 : 1,
     B = w === "lighting" ? 1.42 : 1,
-    R = xi[E],
+    R = previewLighting ? xi.smooth : xi[E],
     W = R.extraLights === "full",
     ee = R.extraLights !== "minimal",
     K = M.distance * (v ? 5.6 : P ? 6.2 : u ? 3.9 : 2.5),
     X = M.distance * (v ? 11.2 : P ? 12.4 : u ? 8.4 : 5.8),
     te = !!(u && _ && _.kind !== "clear" && _.intensity > 0),
     Q = d || te ? "always" : "demand";
+  const sunLight=L.useRef(null);
+  const attachSun=L.useCallback(light=>{if(!light)sunLight.current?.shadow?.dispose();sunLight.current=light},[]);
   const sunTarget = L.useMemo(()=>new Xa.Object3D(),[]);
   const sceneLighting = [
         t.jsx("ambientLight", {
@@ -11715,8 +11763,8 @@ function _a({
             (v ? 1.08 : P ? 0.82 : I ? 0.78 : u ? 0.82 : 1.2) * S * ambientScale,
           ],
         }),
-        t.jsx("directionalLight", {
-          position: sunPosition,
+        lightSettings.enabled!==false && t.jsx("directionalLight", {
+          ref:attachSun,position: sunPosition,
           target: sunTarget,
           color: moonActive ? "#b8ccff" : v ? "#fff0cc" : P ? "#fff2d8" : I ? "#e4eaff" : "#ffffff",
           intensity: celestialIntensity((solarActive && !solar.aboveHorizon ? 0 : 1) * (v ? 1.44 : P ? 1.28 : I ? 0.96 : u ? 0.88 : 1.8) * F * directScale, moon.intensity, moonActive, lightSettings),
@@ -11740,7 +11788,7 @@ function _a({
         u &&
           W &&
           !v &&
-          t.jsx("pointLight", {
+          !previewLighting && t.jsx("pointLight", {
             position: [-8, 5.8, 5],
             color: T.glow,
             intensity: (I ? 1.35 : 0.72) * S * ambientScale,
@@ -11749,7 +11797,7 @@ function _a({
         u &&
           W &&
           !v &&
-          t.jsx("pointLight", {
+          !previewLighting && t.jsx("pointLight", {
             position: [6, 4.4, -4],
             color: w === "lighting" ? "#ffd08a" : I ? "#d6c5b6" : "#fff4dd",
             intensity: (I ? 1.38 : 0.78) * B * ambientScale,
@@ -11757,7 +11805,7 @@ function _a({
           }),
         w === "lighting" &&
           ee &&
-          t.jsx("pointLight", {
+          !previewLighting && t.jsx("pointLight", {
             position: [0, 2.8, 0],
             color: "#ffd08a",
             intensity: 2.4,
@@ -11765,7 +11813,7 @@ function _a({
           }),
         w === "security" &&
           ee &&
-          t.jsx("pointLight", {
+          !previewLighting && t.jsx("pointLight", {
             position: [-5.5, 2.6, -4.5],
             color: "#ff708a",
             intensity: 1.4,
@@ -11773,13 +11821,14 @@ function _a({
           }),
         I &&
           W &&
-          t.jsx("pointLight", {
+          !previewLighting && t.jsx("pointLight", {
             position: [4, 3.2, -2],
             color: T.glow,
             intensity: w === "security" ? 1.7 : 2.15,
             distance: 10,
           }),
-        t.jsx("primitive",{object:sunTarget}),
+        lightSettings.enabled!==false && t.jsx("primitive",{object:sunTarget}),
+        t.jsx(CelestialShadowProbe,{light:sunLight,report:onCelestialMemory,enabled:lightSettings.enabled!==false}),
   ];
   return t.jsxs(
     RecoverableSceneCanvas,
@@ -11811,13 +11860,13 @@ function _a({
           weather: _,
           visualStyle: b,
         }),
-        t.jsx(pi, {
+        t.jsx(PreviewLighting.Provider, {value:previewLighting, children:t.jsx(pi, {
           project: e,
           lighting: sceneLighting,
           navigationActive: walkthrough.mode !== 'idle',
           starfield: u && lightSettings.starfield,
           wallOpacity: styleOverrides?.wallOpacity ?? lightSettings.wallOpacity,
-          roofOcclusion: lightSettings.roofOcclusion,
+          roofOcclusion: lightSettings.enabled!==false && lightSettings.roofOcclusion,
           walkthrough: walkthrough.mode === 'walking',
           entities: s,
           cinemaPreview,
@@ -11825,6 +11874,7 @@ function _a({
           showAllFloors: o,
           wallMode: i,
           editorWalls,
+          editorSelection,
           showDevices: a,
           showLabels: c,
           showGrid: l,
@@ -11842,12 +11892,12 @@ function _a({
           onRoomSecuritySelect: G,
           onEntitySelect: C,
           onDeviceSelect: O,
-          autoRotate: walkthrough.mode === 'idle' && d,
-        }),
+        })}),
         t.jsx(yi, {
           enabled: walkthrough.mode === 'idle',
           preset: n,
           autoRotate: d,
+          orbitRpm,
           frame: M,
           presentation: u,
           showAllFloors: o,
@@ -11856,7 +11906,7 @@ function _a({
           savedViewAngle,
           viewAngleRef,
         }),
-        t.jsx(ji, { enabled: v, scale: outlineScale,quality:E }),
+        t.jsx(ji, { enabled: v, scale: outlineScale,quality:previewLighting ? "eco" : E }),
         t.jsx(sr, {
           enabled: walkthrough.mode === 'idle',
           makeDefault: !0,
@@ -12989,7 +13039,7 @@ function CustomDeviceControls({ busy, compact, entity, run }) {
   };
   return t.jsxs(t.Fragment,{children:[error && t.jsx("p",{className:"control-error",children:error}),panel ? t.jsx(DevicePanel,{panel,states,interactive:!busy,onAction:act}) : t.jsx("p",{className:"control-hint",children:"绑定的控制面板不存在"})]});
 }
-function Ma({ compact: e = !1, entity: s, beamSelection }) {
+function Ma({ compact: e = !1, entity: s, beamSelection, simulate }) {
   const r = Ie((j) => j.act),
     [o, n] = L.useState(!1),
     [i, a] = L.useState();
@@ -13004,7 +13054,7 @@ function Ma({ compact: e = !1, entity: s, beamSelection }) {
     const k = x.blocking !== !1;
     (k && n(!0), a(void 0));
     try {
-      await r(j);
+      await (simulate??r)(j);
     } catch (G) {
       a(G instanceof Error ? G.message : "控制操作失败");
     } finally {

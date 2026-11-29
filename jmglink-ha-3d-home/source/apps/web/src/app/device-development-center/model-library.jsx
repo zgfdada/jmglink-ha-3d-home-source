@@ -1,3 +1,4 @@
+import {LocalCatalogPage} from '../resource-center/catalog-pager.jsx';
 import ManualLibraryUpload from '../resource-center/manual-library-upload.jsx';
 import SharingFields from '../resource-center/sharing-fields.jsx';
 import {defaultResourceSharing} from '../../../../../packages/schema/src/resource-sharing.js';
@@ -589,7 +590,7 @@ export default function ModelLibrary({
 }) {
   const [accountOpen,setAccountOpen]=React.useState(false);
   const [query, setQuery] = React.useState("");
-  const [filter, setFilter] = React.useState("all");
+  const [filter, setFilter] = React.useState("local");
   const [sort, setSort] = React.useState("recent");
   const [editor, setEditor] = React.useState(null);
   const [preview, setPreview] = React.useState(null);
@@ -728,7 +729,6 @@ export default function ModelLibrary({
       <section className="ddc-catalog-tabbar">
       <div className="ddc-model-tabs">
         {[
-          ["all", "全部"],
           ["local", "本地模型"],
           ["online", "在线模型"],
         ].map(([value, label]) => (
@@ -750,8 +750,8 @@ export default function ModelLibrary({
       {filter==='online'?<ResourceDiscovery resourceType="model" searchQuery={search} sort={sort} onChanged={reload} onAccount={()=>setAccountOpen(true)}/>:!platform ? (
         <div className="ddc-next-loading">正在加载模型…</div>
       ) : cards.length ? (
-        <div className="ddc-model-grid">
-          {cards.map((card) => (
+        <LocalCatalogPage resourceType="model" items={cards} key={JSON.stringify([search,sort,catalog.filters])}>{rows => <div className="ddc-model-grid">
+          {rows.map((card) => (
             <ModelCard
               key={card.key}
               card={card}
@@ -765,7 +765,7 @@ export default function ModelLibrary({
               busy={working}
             />
           ))}
-        </div>
+        </div>}</LocalCatalogPage>
       ) : (
         <div className="ddc-next-empty">
           <b>没有匹配的模型</b>

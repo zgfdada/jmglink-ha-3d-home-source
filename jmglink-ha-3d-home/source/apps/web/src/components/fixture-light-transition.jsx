@@ -1,3 +1,4 @@
+import {PreviewLighting} from './preview-lighting.js';
 import {a as React} from '../vendor/react.js';
 import {b as useFrame,u as useThree} from '../vendor/three.js';
 import {Color,NormalBlending,AdditiveBlending} from 'three';
@@ -7,7 +8,8 @@ import {fixtureLightSettingsStore} from '../domain/fixture-light-settings.js';
 const FixtureTransitionContext=React.createContext(null);
 export function useFixtureLightTransition({on=true,brightness,color}){
  const shared=React.useContext(FixtureTransitionContext),invalidate=useThree(s=>s.invalidate);
- const balance=React.useSyncExternalStore(fixtureLightSettingsStore.subscribe,fixtureLightSettingsStore.getSnapshot,fixtureLightSettingsStore.getSnapshot);
+ const stored=React.useSyncExternalStore(fixtureLightSettingsStore.subscribe,fixtureLightSettingsStore.getSnapshot,fixtureLightSettingsStore.getSnapshot);
+ const balance=React.useContext(PreviewLighting)?.fixture ?? stored;
  const goal=on?lightLevel(brightness):0,targetColor=React.useMemo(()=>new Color(color),[color]);
  const local=React.useMemo(()=>({level:0,goal:0,onLevel:1,color:targetColor.clone(),goalColor:targetColor.clone(),wake:true,balance}),[]);
  React.useLayoutEffect(()=>{

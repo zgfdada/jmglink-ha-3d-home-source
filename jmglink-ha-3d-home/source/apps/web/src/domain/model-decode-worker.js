@@ -1,11 +1,11 @@
 import {Texture} from 'three';
 import {serializeModelScene} from './model-worker-packet.js';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
-import {inspectModelBudget,MODEL_BUDGET} from './model-budget.js';
+import {inspectModelBudget} from './model-budget.js';
 
 self.onmessage=async event=>{
   try{
-    const { data, textureEdge } = event.data?.textureEdge ? event.data : { data: event.data };
+    const { data, textureEdge, mainThreadTextures = false } = event.data?.data !== undefined ? event.data : { data: event.data };
     inspectModelBudget(data);
     const encodedImages = [];
     const failures = [];
@@ -25,7 +25,7 @@ self.onmessage=async event=>{
             onLoad(texture);
           } catch (error) { failures.push(error); onError(error); }
         }
-        if (native.isImageBitmapLoader) {
+        if (!mainThreadTextures && native.isImageBitmapLoader) {
           try { native.load(url, bitmap => onLoad(new Texture(bitmap)), progress, deferImage); }
           catch { deferImage(); }
         } else { deferImage(); }
@@ -61,6 +61,6 @@ self.onmessage=async event=>{
       for (const image of resized.keys()) image.close();
     }
     const {scene,bitmaps}=serializeModelScene(gltf.scene);
-    self.postMessage({scene,bitmaps,encodedImages},[...new Set(bitmaps.map(item=>item.bitmap))]);
+    self.postMessage({scene,bitmaps,encodedImages,mainThreadTextures},[...new Set(bitmaps.map(item=>item.bitmap))]);
   }catch(error){self.postMessage({error:String(error.message||error).slice(0,500)});}
 };

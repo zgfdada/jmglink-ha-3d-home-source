@@ -1,9 +1,11 @@
+import {createPreviewLightMap,paintPreviewLights} from './preview-light-map.js';
+import {PreviewLighting} from './preview-lighting.js';
 import {useFixtureLightTransition} from './fixture-light-transition.jsx';
 import {bindPhysicalLightOcclusion} from '../domain/physical-light-occlusion.js';
 import {a as React} from '../vendor/react.js';
 const {createContext,useMemo,useRef,useLayoutEffect}=React;
 import {b as useFrame,u as useThree,lightsFragmentBegin,rendererUniformsLib} from '../vendor/three.js';
-import {Object3D,Vector2,Vector4,Matrix4} from 'three';
+import {AdditiveBlending,CanvasTexture,Object3D,Vector2,Vector4,Matrix4} from 'three';
 import {RectAreaLightTexturesLib} from 'three/addons/lights/RectAreaLightTexturesLib.js';
 import {fixtureLightProfile,fixtureLightOutput,DEFAULT_FIXTURE_BEAM_ANGLE} from '../domain/fixture-lighting.js';
 import {wallLightBlockers} from '../domain/light-occlusion.js';
@@ -46,18 +48,57 @@ function StripAreaLight({color,brightness,on,stripLength,intensityScale,fixtureI
    width={width} height={height} intensity={0} visible={false}/>
  )}</group>;
 }
-export function FloorLightOcclusion({floor,root,children,colorFill=0}){
+export function FloorLightOcclusion({floor,root,children,entities,colorFill=0}){
  const value=useMemo(()=>({root,blockers:wallLightBlockers(floor)}),[floor,root]);
  const physicalUniforms=useMemo(()=>({physicalViewToFloor:{value:new Matrix4()},physicalWalls:{value:value.blockers.length?value.blockers.map(b=>new Vector4(...b.segment)):[new Vector4()]},physicalWallHeights:{value:value.blockers.length?value.blockers.map(b=>new Vector2(...b.height)):[new Vector2()]}}),[value]);
  const surfaceColorFill=useRef({value:0}).current;
  const invalidate=useThree(state=>state.invalidate);
  useLayoutEffect(()=>{surfaceColorFill.value=colorFill;invalidate();},[colorFill,surfaceColorFill,invalidate]);
+ const preview=React.useContext(PreviewLighting);
+ const useMap=Boolean(preview);
+ const map=useMemo(()=>useMap?createPreviewLightMap(floor):null,[floor,useMap]);
+ useLayoutEffect(()=>()=>map?.texture.dispose(),[map]);
+ useLayoutEffect(()=>{
+   if(map){paintPreviewLights(map,floor,entities,preview);invalidate();}
+ },[map,floor,entities,preview,invalidate]);
  const inverse=useMemo(()=>new Matrix4(),[]);
  useFrame(({camera})=>{if(!root.current)return;root.current.updateWorldMatrix(true,false);camera.updateWorldMatrix(true,false);inverse.copy(root.current.matrixWorld).invert();physicalUniforms.physicalViewToFloor.value.multiplyMatrices(inverse,camera.matrixWorld);});
- useLayoutEffect(()=>bindPhysicalLightOcclusion(root.current,physicalUniforms,value.blockers.length,lightsFragmentBegin,surfaceColorFill),[root,physicalUniforms,value,surfaceColorFill]);
+ useLayoutEffect(()=>bindPhysicalLightOcclusion(root.current,physicalUniforms,value.blockers.length,lightsFragmentBegin,surfaceColorFill,
+   !map,map),[root,physicalUniforms,value,surfaceColorFill,map]);
  return <FloorLightContext.Provider value={value}>{children}</FloorLightContext.Provider>;
 }
+// One shared soft mask, anchored to each emitting aperture. Depth testing keeps it behind walls.
+let haloTexture;
+function apertureMask(){
+ if(!haloTexture){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
+  const ctx=canvas.getContext('2d'),fade=ctx.createRadialGradient(32,32,0,32,32,32);
+  for(const [stop,alpha] of [[0,1],[.16,.85],[.4,.35],[.7,.07],[1,0]])fade.addColorStop(stop,'rgba(255,255,255,'+alpha+')');
+  ctx.fillStyle=fade;ctx.fillRect(0,0,64,64);
+  haloTexture=new CanvasTexture(canvas);
+ }
+ return haloTexture;
+}
+function PreviewAperture({variant,on,brightness,color}){
+ const node=useRef(),state=useFixtureLightTransition({on,brightness,color});
+ const mask=useMemo(apertureMask,[]);
+ useFrame(()=>{
+  const sprite=node.current;if(!sprite)return;
+  const strength=state.level*state.balance.emitter;
+  sprite.visible=strength>.001;
+  if(!sprite.visible)return;
+  const size=(variant==='downlight'?.45:.58)*Math.sqrt(strength);
+  sprite.scale.set(size,size,1);
+  sprite.material.opacity=Math.min(.95,strength*.64);
+  sprite.material.color.copy(state.color);
+ });
+ return <sprite ref={node} visible={false} position={[0,variant==='floor'?1.02:variant==='chandelier'?-.55:.025,0]} raycast={()=>null}>
+  <spriteMaterial map={mask} transparent blending={AdditiveBlending} toneMapped={false} depthWrite={false}/>
+ </sprite>;
+}
 export default function FixtureLight(props){
+ const preview=React.useContext(PreviewLighting);
+ if(preview)return props.variant==='strip'?null:<PreviewAperture {...props}/>;
  return props.variant==='strip'?<StripAreaLight {...props}/>:<DiscreteFixtureLight {...props}/>;
 }
 function DiscreteFixtureLight({color,brightness,on=true,variant,beamAngle=DEFAULT_FIXTURE_BEAM_ANGLE,intensityScale=1,fixtureId,roomId}){

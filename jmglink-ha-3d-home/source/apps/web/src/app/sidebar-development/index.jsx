@@ -1,3 +1,4 @@
+import {LocalCatalogPage} from '../resource-center/catalog-pager.jsx';
 import ManualLibraryUpload from '../resource-center/manual-library-upload.jsx';
 import SharingFields from '../resource-center/sharing-fields.jsx';
 import WidgetThumbnail from '../resource-center/widget-thumbnail.jsx';
@@ -343,7 +344,7 @@ export default function SidebarDevelopmentCenter({
               {tab === "widgets" ? (
                 <>
                   <WidgetLibraryHeader disabled={busy} dirty={dirty} query={widgetSearch} onQuery={setWidgetSearch} onLocal={()=>setTab('widgets')} onOnline={()=>setTab('online')} onCreate={()=>{const w=customWidget();change(d=>d.widgets.push(w));setWidgetId(w.id);}}/>
-                  {draft.widgets.filter(w=>w.name.toLocaleLowerCase().includes(widgetSearch.toLocaleLowerCase())).map((w) => (
+                  <LocalCatalogPage resourceType="sidebar-widget" items={draft.widgets.filter(w=>w.name.toLocaleLowerCase().includes(widgetSearch.toLocaleLowerCase()))} key={JSON.stringify([widgetSearch])}>{rows => rows.map((w) => (
                     <button
                       className={`sb-library-row ${widget?.id === w.id ? "active" : ""}`}
                       key={w.id}
@@ -354,7 +355,7 @@ export default function SidebarDevelopmentCenter({
                         {w.scriptMode === "dom" ? "交互控件" : "数据控件"}
                       </small>
                     </button>
-                  ))}
+                  ))}</LocalCatalogPage>
                 </>
               ) : (
                 <>

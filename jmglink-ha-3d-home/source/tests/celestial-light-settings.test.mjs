@@ -30,11 +30,12 @@ test('照明偏好保留屋顶关闭与零强度，损坏或受限存储安全�
 test('屋顶开关贯通主页、场景、楼层，阴影强度保持独立',async()=>{
   const scene=await readFile(new URL('../apps/web/src/app/scene.js',import.meta.url),'utf8');
   const home=await readFile(new URL('../apps/web/src/app/home-view.js',import.meta.url),'utf8');
-  assert.match(scene,/roofOcclusion: lightSettings.roofOcclusion/);
+  assert.match(scene,/roofOcclusion: lightSettings.enabled!==false && lightSettings.roofOcclusion/);
   assert.match(scene,/l && \(roofOcclusion \|\| walkthrough\) && t.jsx\(ShadowOnlyRoof/);
-  assert.match(home,/e.jsx\(HomeAmbientPanel/);
-  const panel=await readFile(new URL("../apps/web/src/app/home-ambient-panel.js",import.meta.url),"utf8");
-  assert.match(panel,/changeCelestialSettings\(\{\s*roofOcclusion: event.target.checked,?\s*\}\)/);
+  assert.match(home,/e.jsx\(AmbientStudio/);
+  const panel=await readFile(new URL("../apps/web/src/app/ambient-studio.jsx",import.meta.url),"utf8");
+  assert.match(panel,/toggle\('celestialSettings.roofOcclusion'/);
+  assert.match(panel,/celestialSettings:\s*selected\.celestialSettings/);
   assert.match(scene,/normalizeShadowIntensity\(shadowIntensity\)/);
 });
 
