@@ -5,7 +5,7 @@ import {fillPeriod} from '../domain/furniture-light-presets.js';
 import {a as React} from '../vendor/react.js';
 import {fixtureLightSettingsStore} from '../domain/fixture-light-settings.js';
 import {beamSettingsStore, LIGHT_BEAM_TYPES, isDirectionalFixture, lightBeamType, resolveBeamAngle} from '../domain/light-beam-settings.js';
-import {resolveDaylight} from '../../../../packages/schema/src/daylight.js';
+import {homeSceneBackground,homeAmbientState} from '../domain/home-ambient.js';
 import {resolveSolarDirection} from '../../../../packages/schema/src/solar-direction.js';
 import {resolveMoonlight} from '../../../../packages/schema/src/moonlight.js';
 import './ambient-studio.css';
@@ -34,12 +34,12 @@ function skyFor(period,live){
   return {'sun.sun':{domain:'sun',state:period===3?'below_horizon':'above_horizon',attributes:{azimuth:[0,150,265,310][period],elevation:[0,45,5,-25][period]}},
     moon:{state:'active',attributes:{moon_azimuth_deg:105,moon_altitude_deg:38,illumination_fraction:88}}};
 }
-export default function AmbientStudio({sceneHost,setStudioScene,simulateAction,project,floorId,entities,solarEntities,showAllFloors,sceneProps,values,commit,close}){
+export default function AmbientStudio({sceneHost,setStudioScene,simulateAction,project,floorId,entities,solarEntities,solarClock,showAllFloors,sceneProps,values,commit,close}){
   const [saved,setSaved]=React.useState(()=>structuredClone({...values,celestialSettings:{enabled:true,...values.celestialSettings},fixture:fixtureLightSettingsStore.getSnapshot(),beam:beamSettingsStore.getSnapshot()}));
-  const [draft,setDraft]=React.useState(saved),[tab,select]=React.useState(0),[time,setTime]=React.useState(1),[compare,hold]=React.useState(false);
+  const [draft,setDraft]=React.useState(saved),[tab,select]=React.useState(0),[time,setTime]=React.useState(0),[compare,hold]=React.useState(false);
   const [lamp,setLamp]=React.useState(beams[0][0]),[busy,setBusy]=React.useState(false),[notice,setNotice]=React.useState('');
   const canvasSlot=React.useRef(null);
-  const [baseline]=React.useState(()=>({project,entities,solarEntities,style:sceneProps.styleOverrides}));
+  const [baseline]=React.useState(()=>({project,style:sceneProps.styleOverrides}));
   React.useLayoutEffect(()=>{
     const home=sceneHost.parentNode;
     canvasSlot.current.appendChild(sceneHost);
@@ -61,10 +61,8 @@ export default function AmbientStudio({sceneHost,setStudioScene,simulateAction,p
   React.useEffect(()=>{const modal=dialog.current;modal.showModal();const release=()=>hold(false);window.addEventListener('blur',release);return()=>{window.removeEventListener('blur',release);modal.close();uploading.current++}},[]);
   const change=(path,value)=>setDraft(old=>put(old,path,value));
   const selected=compare?saved:draft;
-  const sky=React.useMemo(()=>skyFor(time,baseline.solarEntities),[time,baseline]);
-  const natural=resolveDaylight(sky,Date.now());
-  const level=selected.ambientLight.automatic?natural.daylight:selected.ambientLight.manual;
-  const theme=level<.4?'night':'day';
+  const sky=React.useMemo(()=>skyFor(time,solarEntities),[time,solarEntities]);
+  const {daylight:level,theme}=homeAmbientState(selected.ambientLight,sky,solarClock);
   const fixtures=React.useMemo(()=>devices.flatMap(device=>{
     const result=[];
     if(device.kind==='light'||device.entityId.startsWith('light.')||/^(switch\.)?light\./.test(device.modelId)){
@@ -85,18 +83,18 @@ export default function AmbientStudio({sceneHost,setStudioScene,simulateAction,p
       <div className="amb-buttons"><button disabled={active===items.length} onClick={()=>apply(true)}>{label}全开</button>
       <button disabled={!active} onClick={()=>apply(false)}>{label}全关</button></div></div>;
   };
-  const lighting=React.useMemo(()=>({fixture:selected.fixture,beam:selected.beam,roofShading:selected.celestialSettings.enabled!==false && selected.celestialSettings.roofOcclusion!==false}),[selected.fixture,selected.beam,selected.celestialSettings.enabled,selected.celestialSettings.roofOcclusion]);
+  const lighting=React.useMemo(()=>({fixture:selected.fixture,beam:selected.beam}),[selected.fixture,selected.beam]);
   React.useLayoutEffect(()=>{
     setStudioScene({
       project:baseline.project, entities:previewEntities, showDevices:true, showRoomBadges:false,
       theme, daylight:level, shadowIntensity:selected.shadowIntensity, celestialSettings:selected.celestialSettings,
-      solarDirection:resolveSolarDirection(sky,selected.northAngle), moonDirection:resolveMoonlight(sky,selected.northAngle),
-      onCelestialMemory:reportMemory, previewLighting:lighting, styleOverrides:{...baseline.style,wallOpacity:selected.celestialSettings.wallOpacity,
+      solarDirection:resolveSolarDirection(sky,selected.northAngle), moonDirection:resolveMoonlight(sky,selected.northAngle,solarClock),
+      onCelestialMemory:reportMemory, fixtureOverrides:lighting, styleOverrides:{...baseline.style,wallOpacity:selected.celestialSettings.wallOpacity,
         ambientFurnitureColor:selected.furnitureColor,furnitureColorFill:selected.furnitureColorFill[fillPeriod(level)]/100},
       autoRotate, orbitRpm:selected.orbit.rpm, viewportInsets:previewInsets, focusedRoom:undefined,
       onEntitySelect:selectDevice,onRoomFocus:undefined,onRoomLightingAction:undefined,onRoomShadeAction:undefined,onRoomSecuritySelect:undefined,
     });
-  },[baseline,previewEntities,theme,level,selected,sky,lighting,autoRotate,setStudioScene,reportMemory]);
+  },[baseline,previewEntities,theme,level,selected,sky,solarClock,lighting,autoRotate,setStudioScene,reportMemory]);
   const changed=tabs.flatMap(t=>t[1]).filter(k=>!equal(read(draft,k),read(saved,k)));
   const group=tabs[tab][1], reset=()=>{uploading.current++;setDraft(old=>group.reduce((s,k)=>put(s,k,read(saved,k)),old));setNotice('')};
   const dismiss=()=>{if(!busy&&(!changed.length||window.confirm('放弃尚未保存的修改？')))close()};
@@ -122,7 +120,9 @@ export default function AmbientStudio({sceneHost,setStudioScene,simulateAction,p
     {tab===0&&<>{toggle('orbit.enabled','自动旋转视角')}<div className="amb-switch">转速（圈/分钟）<div className="amb-buttons"><button disabled={draft.orbit.rpm<=.1} onClick={()=>change('orbit.rpm',+(draft.orbit.rpm-.1).toFixed(1))}>−</button>{draft.orbit.rpm.toFixed(1)}<button disabled={draft.orbit.rpm>=6} onClick={()=>change('orbit.rpm',+(draft.orbit.rpm+.1).toFixed(1))}>＋</button></div></div><Slider label="交互后等待" min={1} max={120} unit=" 秒" value={draft.orbit.idleSeconds} onChange={v=>change('orbit.idleSeconds',v)}/><small>拖动、滚动或操作控件时暂停，空闲 {draft.orbit.idleSeconds} 秒后恢复旋转。</small></>}
     </fieldset></section>
     <aside><div className="amb-preview"><div className="amb-row"><strong>户型预览</strong><small>{project.floors.find(f=>f.id===floorId)?.name} · 模拟设备在线 · {compare?'原效果':'当前调整'}</small></div>
-    <div ref={canvasSlot} className="amb-canvas" style={{backgroundColor:level<.25?'#253447':level<.65?'#cfb4a9':'#d9dedb',backgroundImage:selected.backgroundImage?'url('+JSON.stringify(selected.backgroundImage)+')':undefined}}>
+    <div ref={canvasSlot} className="amb-canvas" style={{background:homeSceneBackground(level)}}>
+      {selected.backgroundImage&&<img className="home-background-image" src={selected.backgroundImage} alt=""/>}
+      {baseline.style.background&&<div className="home-style-background" style={{backgroundColor:baseline.style.background}}/>}
 </div>
     <div className="amb-row"><div className="amb-buttons">{periods.map((label,i)=><button key={label} className={i===time?'active':''} aria-pressed={i===time} onClick={()=>setTime(i)}>{label}</button>)}</div>
     <button className="amb-compare" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);hold(true)}} onPointerUp={()=>hold(false)} onLostPointerCapture={()=>hold(false)} onPointerCancel={()=>hold(false)} onBlur={()=>hold(false)} onKeyDown={e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();hold(true)}}} onKeyUp={()=>hold(false)}>按住看原效果</button></div>

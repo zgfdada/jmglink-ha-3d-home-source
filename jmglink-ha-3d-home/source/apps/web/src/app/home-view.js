@@ -14,7 +14,7 @@ import {CameraViewer} from '../components/camera-controls.jsx';
 import '../styles/mobile-development-menu.css';
 import {CameraLiveView} from './scene.js';
 import InstanceTransfer from "./instance-transfer.jsx";
-import { resolveDaylight } from "../../../../packages/schema/src/daylight.js";
+import { homeSceneBackground, homeAmbientState } from "../domain/home-ambient.js";
 import {readShadowIntensity, storeShadowIntensity} from '../domain/scene-shadows.js';
 import {resolveSolarDirection} from '../../../../packages/schema/src/solar-direction.js';
 import {resolveMoonlight} from '../../../../packages/schema/src/moonlight.js';
@@ -2655,7 +2655,6 @@ function Qn({
     writeHomePreference("ambientLight", next);
     return next;
   });
-  const manualLight = ambientLight.automatic ? null : ambientLight.manual;
   const setManualLight = manual => changeAmbientLight({ automatic: false, manual });
   const [savedStyle, setSavedStyle] = l.useState(() => readHomePreference("sceneStyleOverrides", {}));
   const [furnitureColor,setFurnitureColorPreference] = l.useState(() => {
@@ -2766,7 +2765,6 @@ function Qn({
     ),
     ps = Xs(F,ms,A),
     isolatedEntities = l.useMemo(()=>lightSettingsOpen || import.meta.env.VITE_AMBIENT_PREVIEW_SAFE === '1' ? previewDeviceEntities(xe,ps,simulatedChanges) : ps,[xe,ps,simulatedChanges,lightSettingsOpen]),
-    isolatedLighting = l.useMemo(()=>import.meta.env.VITE_AMBIENT_PREVIEW_SAFE === '1' ? {} : undefined,[]),
     oe = l.useMemo(() => Ks(F, t), [F, t]),
     fs = l.useMemo(
       () => ({
@@ -2796,9 +2794,7 @@ function Qn({
     xt = A && U.forecast.length > 0,
     bt = xt && pe,
     bs = t.dashboardWidgets ?? [],
-    solar = resolveDaylight(s, solarClock),
-    lightLevel = manualLight === null ? solar.daylight : manualLight,
-    C = manualLight === null ? solar.theme : manualLight < 0.4 ? "night" : "day";
+    {daylight:lightLevel,theme:C} = homeAmbientState(ambientLight,s,solarClock);
   (l.useEffect(()=>{exitWalk();},[t.id,$,sceneSuspended]),l.useEffect(() => {
     const n = () => setSolarClock(Date.now());
     n();
@@ -3087,7 +3083,7 @@ function Qn({
       cameraMonitorId && F[cameraMonitorId] && e.jsx(CameraViewer,{key:cameraMonitorId,entity:F[cameraMonitorId],project:t,entities:F,onClose:()=>setCameraMonitorId(null),renderLive:(active,key)=>e.jsx(CameraLiveView,{entity:active,compact:true,autoPlay:true},key)}),
       e.jsxs("div", {
         className: "home-scene",
-        style: {background: (()=>{const stops=[[16,29,47,35,57,80],[242,190,151,179,166,173],[219,217,207,207,209,201]];const x=Math.max(0,Math.min(1,lightLevel));const a=x<=.35?stops[0]:stops[1],b=x<=.35?stops[1]:stops[2],t=x<=.35?x/.35:(x-.35)/.65;const v=a.map((n,i)=>Math.round(n+(b[i]-n)*t));return `radial-gradient(ellipse at 80% 8%,rgba(255,215,159,${Math.max(0,1-Math.abs(x-.35)/.35)*.55}),transparent 65%),linear-gradient(145deg,rgb(${v.slice(0,3)}),rgb(${v.slice(3)}))`;})()},
+        style: {background: homeSceneBackground(lightLevel)},
         children: [
           backgroundImage && e.jsx("img", { className: "home-background-image", src: backgroundImage, alt: "" }),
           style.background && e.jsx("div", {
@@ -3105,7 +3101,6 @@ function Qn({
             onWalkLocked:setWalkLocked,
             project: xe,
             entities: isolatedEntities,
-            previewLighting:isolatedLighting,
             floorId: Oe == null ? void 0 : Oe.id,
             showAllFloors,
             showLabels: !1,
@@ -3266,7 +3261,7 @@ function Qn({
               setStyleDraft(null);
             },
           }), transferOpen && e.jsx(InstanceTransfer,{onClose:()=>setTransferOpen(false)}), lightSettingsOpen && e.jsx(AmbientStudio,{
-            sceneHost, setStudioScene, project:xe, floorId:Oe?.id, entities:isolatedEntities, simulateAction, solarEntities:s, showAllFloors,
+            sceneHost, setStudioScene, project:xe, floorId:Oe?.id, entities:isolatedEntities, simulateAction, solarEntities:s, solarClock, showAllFloors,
             sceneProps:{quality:g,visualStyle:S,styleOverrides:style,weather:U,presentationMode:T},
             values:{ambientLight,orbit,celestialSettings,shadowIntensity,northAngle,furnitureColor,furnitureColorFill,backgroundImage},
             close:()=>setLightSettingsOpen(false),

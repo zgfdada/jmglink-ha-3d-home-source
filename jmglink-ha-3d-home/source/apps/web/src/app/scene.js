@@ -5949,7 +5949,6 @@ function si({
   selected: h = !1,
   entity: m,
 }) {
-  const previewIllumination=L.useContext(PreviewLighting);
   const y = ue(),
     w = y === "cartoon" && u,
     b = y === "cream" && u,
@@ -6070,7 +6069,7 @@ function si({
             ],
           }),
           _ &&
-            !previewIllumination && t.jsx("pointLight", {
+            t.jsx("pointLight", {
               color: G,
               intensity: 0.32,
               distance: 0.72,
@@ -6154,7 +6153,7 @@ function si({
           ],
         }),
         _ &&
-          !previewIllumination && t.jsx("pointLight", {
+          t.jsx("pointLight", {
             color: G,
             intensity: 0.28,
             distance: 0.64,
@@ -6188,7 +6187,7 @@ function si({
           ),
         ),
         _ &&
-          !previewIllumination && t.jsx("pointLight", {
+          t.jsx("pointLight", {
             color: G,
             intensity: 0.3,
             distance: 0.7,
@@ -8261,7 +8260,6 @@ const ii = L.memo(function ({
     onSelect: c,
     onDeviceSelect: l,
   }) {
-    const previewIllumination=L.useContext(PreviewLighting);
   const f = Ie((ae) => ae.selectEntity),
       u = Ie((ae) => ae.selectedEntityId),
       h = he(r),
@@ -8373,7 +8371,7 @@ const ii = L.memo(function ({
           !O &&
           !configuredModel?.source?.shape?.startsWith('cinema_') &&
           !C.startsWith("cover.") &&
-          !previewIllumination && t.jsx("pointLight", {
+          t.jsx("pointLight", {
             color: i === "lighting" ? "#ffd08a" : _,
             intensity: o ? (N ? 2.25 : 1.55) : 1.35,
             distance: 2.7,
@@ -9026,7 +9024,6 @@ function useCinemaMotion(active, speed = 2) {
   return progress;
 }
 function CinemaProjector({ active }) {
-  const previewIllumination=L.useContext(PreviewLighting);
   const beam = L.useRef();
   const lens = L.useRef();
   const motion = useCinemaMotion(active, 3);
@@ -9046,7 +9043,7 @@ function CinemaProjector({ active }) {
       t.jsx("cylinderGeometry", { args: [0.035, 0.64, 3.09, 32, 1, true] }),
       t.jsx("meshBasicMaterial", { color: "#d6e9ff", transparent: true, opacity: 0, depthWrite: false, side: Xa.DoubleSide }),
     ] }),
-    !previewIllumination && t.jsx("pointLight", { position: [0, 0.075, -0.23], color: "#c8e3ff", intensity: active ? 0.38 : 0, distance: 2.4 }),
+    t.jsx("pointLight", { position: [0, 0.075, -0.23], color: "#c8e3ff", intensity: active ? 0.38 : 0, distance: 2.4 }),
   ] });
 }
 function CinemaScreen({ item, active }) {
@@ -10763,8 +10760,7 @@ function fi({
     verticalElevations = resolveFloorVerticalElevations(e, r, {
       presentation: l,
     });
-  const previewFloorLighting=L.useContext(PreviewLighting);
-  return t.jsx(FloorLightOcclusion,{floor:e,root:O,entities:r,colorFill:style?.furnitureColorFill ?? 0,children:t.jsxs("group", {
+  return t.jsx(FloorLightOcclusion,{floor:e,root:O,colorFill:style?.furnitureColorFill ?? 0,children:t.jsxs("group", {
     ref: O,
     position: [0, 0, 0],
     children: [
@@ -10784,7 +10780,7 @@ function fi({
           te = f === "environment" ? X : W.modeMatches > 0 || X,
           Q = f === "security" && W.alerts > 0,
           Z = En(S, e, r),
-          ye = !previewFloorLighting && F && Z.active > 0;
+          ye = F && Z.active > 0;
         return t.jsxs(
           "group",
           {
@@ -10819,7 +10815,7 @@ function fi({
                 theme: c,
                 presentation: l,
                 presentationMode: f,
-                accented: (previewFloorLighting ? false : te || ye || W.active > 0) || W.alerts > 0,
+                accented: (te || ye || W.active > 0) || W.alerts > 0,
                 lit: ye,
                 lightColor: Z.color,
                 lightLevel: Z.level,
@@ -11692,7 +11688,7 @@ function _a({
   quality: E = "high",
   autoRotate: d = !1,
   orbitRpm = 1.7,
-  previewLighting,
+  fixtureOverrides,
   onCelestialMemory,
   cameraResetKey: g,
   weather: _,
@@ -11741,7 +11737,7 @@ function _a({
             : 1,
     S = v || P ? 1 : w === "shade" || w === "environment" ? 1.14 : 1,
     B = w === "lighting" ? 1.42 : 1,
-    R = previewLighting ? xi.smooth : xi[E],
+    R = xi[E],
     W = R.extraLights === "full",
     ee = R.extraLights !== "minimal",
     K = M.distance * (v ? 5.6 : P ? 6.2 : u ? 3.9 : 2.5),
@@ -11788,7 +11784,7 @@ function _a({
         u &&
           W &&
           !v &&
-          !previewLighting && t.jsx("pointLight", {
+          t.jsx("pointLight", {
             position: [-8, 5.8, 5],
             color: T.glow,
             intensity: (I ? 1.35 : 0.72) * S * ambientScale,
@@ -11797,7 +11793,7 @@ function _a({
         u &&
           W &&
           !v &&
-          !previewLighting && t.jsx("pointLight", {
+          t.jsx("pointLight", {
             position: [6, 4.4, -4],
             color: w === "lighting" ? "#ffd08a" : I ? "#d6c5b6" : "#fff4dd",
             intensity: (I ? 1.38 : 0.78) * B * ambientScale,
@@ -11805,7 +11801,7 @@ function _a({
           }),
         w === "lighting" &&
           ee &&
-          !previewLighting && t.jsx("pointLight", {
+          t.jsx("pointLight", {
             position: [0, 2.8, 0],
             color: "#ffd08a",
             intensity: 2.4,
@@ -11813,7 +11809,7 @@ function _a({
           }),
         w === "security" &&
           ee &&
-          !previewLighting && t.jsx("pointLight", {
+          t.jsx("pointLight", {
             position: [-5.5, 2.6, -4.5],
             color: "#ff708a",
             intensity: 1.4,
@@ -11821,7 +11817,7 @@ function _a({
           }),
         I &&
           W &&
-          !previewLighting && t.jsx("pointLight", {
+          t.jsx("pointLight", {
             position: [4, 3.2, -2],
             color: T.glow,
             intensity: w === "security" ? 1.7 : 2.15,
@@ -11860,7 +11856,7 @@ function _a({
           weather: _,
           visualStyle: b,
         }),
-        t.jsx(PreviewLighting.Provider, {value:previewLighting, children:t.jsx(pi, {
+        t.jsx(PreviewLighting.Provider, {value:fixtureOverrides, children:t.jsx(pi, {
           project: e,
           lighting: sceneLighting,
           navigationActive: walkthrough.mode !== 'idle',
@@ -11906,7 +11902,7 @@ function _a({
           savedViewAngle,
           viewAngleRef,
         }),
-        t.jsx(ji, { enabled: v, scale: outlineScale,quality:previewLighting ? "eco" : E }),
+        t.jsx(ji, { enabled: v, scale: outlineScale,quality:E }),
         t.jsx(sr, {
           enabled: walkthrough.mode === 'idle',
           makeDefault: !0,
