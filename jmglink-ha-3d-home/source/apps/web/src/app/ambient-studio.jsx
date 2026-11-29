@@ -17,6 +17,7 @@ const tabs=[
   ['日月与阴影',['celestialSettings.enabled','celestialSettings.sunIntensity','celestialSettings.moonIntensity','celestialSettings.roofOcclusion','shadowIntensity','northAngle']],
   ['灯具效果',['fixture','beam']],
 ];
+const previewInsets={top:0,right:0,bottom:0,left:0,fitScale:.76};
 const beams=LIGHT_BEAM_TYPES.filter(([id])=>isDirectionalFixture(id));
 const periods=['当前','白天','黄昏','夜间'];
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -84,7 +85,7 @@ export default function AmbientStudio({sceneHost,setStudioScene,simulateAction,p
       <div className="amb-buttons"><button disabled={active===items.length} onClick={()=>apply(true)}>{label}全开</button>
       <button disabled={!active} onClick={()=>apply(false)}>{label}全关</button></div></div>;
   };
-  const lighting=React.useMemo(()=>({fixture:selected.fixture,beam:selected.beam}),[selected.fixture,selected.beam]);
+  const lighting=React.useMemo(()=>({fixture:selected.fixture,beam:selected.beam,roofShading:selected.celestialSettings.enabled!==false && selected.celestialSettings.roofOcclusion!==false}),[selected.fixture,selected.beam,selected.celestialSettings.enabled,selected.celestialSettings.roofOcclusion]);
   React.useLayoutEffect(()=>{
     setStudioScene({
       project:baseline.project, entities:previewEntities, showDevices:true, showRoomBadges:false,
@@ -92,7 +93,7 @@ export default function AmbientStudio({sceneHost,setStudioScene,simulateAction,p
       solarDirection:resolveSolarDirection(sky,selected.northAngle), moonDirection:resolveMoonlight(sky,selected.northAngle),
       onCelestialMemory:reportMemory, previewLighting:lighting, styleOverrides:{...baseline.style,wallOpacity:selected.celestialSettings.wallOpacity,
         ambientFurnitureColor:selected.furnitureColor,furnitureColorFill:selected.furnitureColorFill[fillPeriod(level)]/100},
-      autoRotate, orbitRpm:selected.orbit.rpm, viewportInsets:undefined, focusedRoom:undefined,
+      autoRotate, orbitRpm:selected.orbit.rpm, viewportInsets:previewInsets, focusedRoom:undefined,
       onEntitySelect:selectDevice,onRoomFocus:undefined,onRoomLightingAction:undefined,onRoomShadeAction:undefined,onRoomSecuritySelect:undefined,
     });
   },[baseline,previewEntities,theme,level,selected,sky,lighting,autoRotate,setStudioScene,reportMemory]);

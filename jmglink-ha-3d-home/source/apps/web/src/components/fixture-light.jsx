@@ -59,7 +59,7 @@ export function FloorLightOcclusion({floor,root,children,entities,colorFill=0}){
  const map=useMemo(()=>useMap?createPreviewLightMap(floor):null,[floor,useMap]);
  useLayoutEffect(()=>()=>map?.texture.dispose(),[map]);
  useLayoutEffect(()=>{
-   if(map){paintPreviewLights(map,floor,entities,preview);invalidate();}
+   if(map){map.roofShade.value=preview.roofShading ? .56 : 0;paintPreviewLights(map,floor,entities,preview);invalidate();}
  },[map,floor,entities,preview,invalidate]);
  const inverse=useMemo(()=>new Matrix4(),[]);
  useFrame(({camera})=>{if(!root.current)return;root.current.updateWorldMatrix(true,false);camera.updateWorldMatrix(true,false);inverse.copy(root.current.matrixWorld).invert();physicalUniforms.physicalViewToFloor.value.multiplyMatrices(inverse,camera.matrixWorld);});
@@ -87,9 +87,9 @@ function PreviewAperture({variant,on,brightness,color}){
   const strength=state.level*state.balance.emitter;
   sprite.visible=strength>.001;
   if(!sprite.visible)return;
-  const size=(variant==='downlight'?.45:.58)*Math.sqrt(strength);
+  const size=(variant==='downlight'?.72:.86)*Math.sqrt(strength);
   sprite.scale.set(size,size,1);
-  sprite.material.opacity=Math.min(.95,strength*.64);
+  sprite.material.opacity=1-Math.exp(-strength*2.3);
   sprite.material.color.copy(state.color);
  });
  return <sprite ref={node} visible={false} position={[0,variant==='floor'?1.02:variant==='chandelier'?-.55:.025,0]} raycast={()=>null}>

@@ -40,7 +40,13 @@ export function createPreviewLightMap(floor){
   const texture=new CanvasTexture(canvas);
   texture.flipY=false; texture.minFilter=LinearFilter;
   texture.generateMipmaps=false;
-  return {canvas,texture,footprints:new Map(),walls:(floor.walls??[]).filter(w=>!w.virtual&&!w.transparent),bounds:new Vector4(left,top,width,height)};
+  const rooms=new Path2D();
+  for(const room of floor.rooms){
+    if(room.polygon.length<3)continue;
+    room.polygon.forEach(([x,z],i)=>i?rooms.lineTo(x,z):rooms.moveTo(x,z));
+    rooms.closePath();
+  }
+  return {canvas,texture,rooms,roofShade:{value:0},footprints:new Map(),walls:(floor.walls??[]).filter(w=>!w.virtual&&!w.transparent),bounds:new Vector4(left,top,width,height)};
 }
 
 // A floor-space light map keeps shader cost independent of the number of lights.
@@ -48,9 +54,10 @@ export function paintPreviewLights(map,floor,entities,settings){
   const ctx=map.canvas.getContext('2d');
   const {x:left,y:top,z:width,w:height}=map.bounds;
   ctx.setTransform(1,0,0,1,0,0);
-  ctx.fillStyle='black';
-  ctx.fillRect(0,0,256,256);
+  ctx.clearRect(0,0,256,256);
   ctx.setTransform(256/width,0,0,256/height,-left*256/width,-top*256/height);
+  ctx.fillStyle='black';
+  ctx.fill(map.rooms);
   const draw=(fixture,entity,model)=>{
     const [x,y,z]=fixture.position??[];
     if(!Number.isFinite(x)||!Number.isFinite(z))return;
