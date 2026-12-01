@@ -1,15 +1,20 @@
+const MiB = 1024 * 1024;
+
 export function registerDiscussionProxy(app,store) {
   const prefix='/api/resource-center/discussions';
-  for(const [method,suffix] of [['GET',''],['GET','/profile'],['POST','/profile'],['POST',''],['GET','/:id'],['POST','/:id/replies']]){
-    app.route({method,url:prefix+suffix,handler:async req=>{
+  for(const [method,suffix] of [['GET',''],['GET','/profile'],['POST','/profile'],['POST',''],['GET','/:id'],['POST','/:id/replies'],['GET','/attachments/:id']]){
+    const attachment=suffix==='/attachments/:id';
+    const posting=method==='POST' && suffix!=='/profile';
+    app.route({method,url:prefix+suffix,...(posting?{bodyLimit:28*MiB}:{}),handler:async (req,reply)=>{
       await store.ensureDefaultUser();
       const id=req.params?.id;
-      if(id && !/^[a-f0-9-]{36}$/.test(id))throw Object.assign(Error('话题编号无效'),{statusCode:400});
+      if(id && !/^[a-f0-9-]{36}$/.test(id))throw Object.assign(Error(attachment?'附件编号无效':'话题编号无效'),{statusCode:400});
       const params=new URLSearchParams();
-      if(method==='GET' && req.query?.offset)params.set('offset',req.query.offset);
-      if(method==='GET' && id && req.query?.filter)params.set('filter',req.query.filter);
+      if(method==='GET' && !attachment && req.query?.offset)params.set('offset',req.query.offset);
+      if(method==='GET' && !attachment && id && req.query?.filter)params.set('filter',req.query.filter);
       const query=params.size?'?'+params:'';
-      return store.request('/v1/discussions'+suffix.replace(':id',id||'')+query,{method,body:method==='POST'?req.body:undefined});
+      if(attachment)reply.header('Cache-Control','private, no-store');
+      return store.request('/v1/discussions'+suffix.replace(':id',id||'')+query,{method,body:method==='POST'?req.body:undefined,...(attachment?{limit:14*MiB}:{})});
     }});
   }
 }

@@ -72,10 +72,14 @@ test("资源库API数据展开保留引用元数据，12种控件列表与预览
       builder.onLoad({ filter: /resource-center[\\/]discovery\.jsx$/ }, () => ({ contents: "export default function Discovery(){ return null; }" }));
       builder.onLoad({ filter: /resource-center[\\/]portable-upload\.jsx$/ }, () => ({ contents: "export function uploadPortable(){ throw Error('Unexpected upload during render'); }" }));
       builder.onLoad({ filter: /resource-center[\\/]portable-sync-background\.js$/ }, () => ({ contents: "export const portableLibrarySync=()=>({request:({type})=>syncRequests.push(type)});" }));
+      // A detached catalog renders its pager inline. No DOM portal should be created.
+      builder.onLoad({ filter: /vendor[\\/]three\.js$/ }, () => ({ contents: "export function r() { throw Error('Unexpected DOM portal in detached catalog'); }" }));
       builder.onLoad({ filter: /vendor[\\/]react\.js$/ }, () => ({ contents: `
         let first = true;
         export const a = {
           Fragment: 'fragment',
+          createContext(defaultValue) { return { defaultValue }; },
+          useContext(context) { return context.defaultValue; },
           useState(initial) { const value = first ? ${JSON.stringify(controls)} : typeof initial === 'function' ? initial() : initial; first = false; return [value, () => {}]; },
           useReducer(fn, initial) { return [initial, () => {}]; }, useEffect() {}, useMemo(fn) { return fn(); }, useCallback(fn) { return fn; }, useRef() { return { current: null }; },
           createElement(type, props, ...children) { return typeof type === 'function' ? type({...props, children: children.length === 1 ? children[0] : children}) : { type, props, children }; }
