@@ -161,7 +161,7 @@ export function classifyResource(item, kind = item?.manifest?.type) {
   const accessModes = options(bindings.map(pair => pair.access));
   const searchFields = [name,data.id,data.description,data.resourceSharing?.description,source.author,
     source.id,source.resource,data.subCategory,source.category,source.modelTemplate?.name,source.origin,source.authorName,
-    ...(source.searchTerms ?? []),...tags,brand,model,category,categoryAliases[category],subcategory,productType,...attributes,...accessModes];
+    ...(source.searchTerms ?? []),...tags,brand,model,declaredStandard === false ? "非标准品" : "",category,categoryAliases[category],subcategory,productType,...attributes,...accessModes];
   const searchText = searchFields.map(normalized).filter(Boolean).join(" ");
   return {category, subcategory, productType, brand, model, searchText, bindings, attributes, accessModes};
 }
@@ -175,7 +175,9 @@ export function matchesResource(facts, filters = {}, query = filters.query || ""
   }
   if ((filters.attribute || filters.access) && !facts.bindings.some(pair =>
     (!filters.attribute || pair.attribute === filters.attribute) && (!filters.access || pair.access === filters.access))) return false;
-  return normalized(query).split(/\s+/u).every(term => facts.searchText.includes(term));
+  return [query, filters.keyword].every(value => normalized(value).split(/\s+/u).every(term =>
+    facts.searchText.includes(term) || (compactModel(term) && compactModel(facts.model).includes(compactModel(term)))
+  ));
 }
 
 export function resourceFilterOptions(facts, filters = {}) {

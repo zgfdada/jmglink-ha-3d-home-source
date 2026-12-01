@@ -1,6 +1,18 @@
 import './catalog-pager.css';
 import {a as React} from '../../vendor/react.js';
 
+import {r as getReactDom} from '../../vendor/three.js';
+
+const PagerHost = React.createContext(null);
+
+export function CatalogViewport({children}) {
+  const [host, setHost] = React.useState(null);
+  return <PagerHost.Provider value={host}><div className="rd-viewport">
+    {children}
+    <div ref={setHost} className="rd-footer-host"/>
+  </div></PagerHost.Provider>;
+}
+
 const validSize = value => Number.isSafeInteger(value) && value > 0;
 const sessionPreferences = new Map();
 const preferenceKey = (source, type) => `ha3d.catalog.pageSize.${source}.${type || 'all'}`;
@@ -39,17 +51,27 @@ export function LocalCatalogPage({resourceType, items, children}) {
 }
 
 export default function CatalogPager({offset, total, size, disabled, onChange, onSizeChange}) {
+  const host = React.useContext(PagerHost);
   const pages = Math.ceil(total / size);
-  if (!pages) return null;
-  const page = Math.floor(offset / size) + 1;
-  return <nav className="rd-pager" aria-label="资源分页">
+
+  const page = pages ? Math.floor(offset / size) + 1 : 0;
+  const controls = <nav className="rd-pager rd-catalog-pager" aria-label="资源分页">
     <div className="rd-page-links">
-      <button type="button" disabled={disabled || page === 1} onClick={() => onChange(offset - size)}>上一页</button>
+      <button type="button" disabled={disabled || page <= 1} onClick={() => onChange(offset - size)}>上一页</button>
       <span aria-live="polite">第 {page} / {pages} 页 · 共 {total} 项</span>
       <button type="button" disabled={disabled || page === pages} onClick={() => onChange(offset + size)}>下一页</button>
+      <form key={page} className="rd-page-jump" onSubmit={event => {
+        event.preventDefault();
+        const target = event.currentTarget.elements.page.valueAsNumber;
+        if (Number.isInteger(target) && target >= 1 && target <= pages && target !== page) onChange((target - 1) * size);
+      }}>
+        <label>跳至 <input name="page" type="number" min="1" max={pages || 1} required defaultValue={page || ''} disabled={disabled || !pages}/></label>
+        <button disabled={disabled || !pages}>跳转</button>
+      </form>
     </div>
     <PageSizeInput key={size} size={size} disabled={disabled} onApply={onSizeChange}/>
   </nav>;
+  return host ? getReactDom().createPortal(controls, host) : controls;
 }
 
 function PageSizeInput({size, disabled, onApply}) {

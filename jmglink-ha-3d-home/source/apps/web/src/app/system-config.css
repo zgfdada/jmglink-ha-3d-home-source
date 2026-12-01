@@ -1,0 +1,21 @@
+.home-tools-menu .home-tools-item:has(.sys-menu-label){display:flex;justify-content:flex-start;padding-inline:12px}
+.home-tools-menu .home-tools-item .sys-menu-label{display:grid;grid-template-columns:18px auto;align-items:center;gap:12px;text-align:left}
+.sys-menu-label svg{width:18px;height:18px;position:static}
+.sys-dialog{pointer-events:auto;box-sizing:border-box;width:min(760px,calc(100% - 28px));max-height:90dvh;margin:auto;padding:0;overflow:auto;color:#182642;background:#f8fafe;border:1px solid #d3deed;border-radius:18px;box-shadow:0 26px 90px #11213d42;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;text-align:left}
+.sys-dialog::backdrop{background:#18253a59;backdrop-filter:blur(5px)}
+.sys-dialog button,.sys-dialog input{font:inherit}
+.sys-dialog button{border:1px solid #cbd9ed;background:white;color:#304d79;border-radius:8px;padding:6px 13px;cursor:pointer}
+.sys-dialog button:disabled{opacity:.55;cursor:default}
+.sys-dialog header,.sys-dialog footer{display:flex;align-items:center;gap:13px;background:white;padding:20px 28px}
+.sys-dialog header strong{font-size:24px}.sys-dialog header i{display:grid;place-items:center;background:#477df1;color:white;border-radius:13px;width:44px;height:44px}.sys-dialog header i svg{width:25px;height:25px}
+.sys-dialog header button{margin-left:auto}.sys-dialog footer{justify-content:flex-end;padding-block:12px;border-top:1px solid #dce5f2}
+.sys-dialog nav{display:flex;gap:20px;padding:0 28px;background:white;border-bottom:1px solid #dce5f2}
+.sys-dialog nav button{border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 2px}.sys-dialog nav [aria-selected=true]{color:#315fd0;border-color:#487ef1;font-weight:650}
+.sys-dialog section{box-sizing:border-box;padding:24px 28px;min-height:260px}
+.sys-dialog h2{margin:0 0 14px;font-size:18px}.sys-dialog h3{margin:0;font-size:15px}.sys-dialog p,.sys-dialog small{color:#566b84}.sys-dialog p{font-size:14px;margin:6px 0}
+.sys-card,.sys-dialog .instance-import-confirm{border:1px solid #d9e3f0;border-radius:12px;background:white;padding:18px 20px}.sys-row{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.sys-dialog .sys-switch{width:44px;height:26px;flex:none;padding:3px;background:#a6b2c5;border:0;border-radius:16px}.sys-switch:before{content:"";display:block;background:white;width:20px;height:20px;border-radius:50%}.sys-dialog .sys-switch[aria-checked=true]{background:#467bf0}.sys-switch[aria-checked=true]:before{transform:translateX(18px)}
+.sys-dialog .sys-split{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sys-dialog .sys-split button{margin-top:10px}.sys-dialog input[type=url]{box-sizing:border-box;width:100%;border:1px solid #c9d7e8;border-radius:7px;background:white;color:#182642;padding:8px 10px}.sys-dialog .home-mcp-address{display:grid;gap:8px}.sys-dialog .home-mcp-address label{display:grid;gap:4px}.sys-dialog .home-mcp-address button{margin-right:6px}.sys-dialog .home-mcp-manage{display:inline-block;margin:12px 0;color:#315fd0}.sys-dialog details{margin:12px 0}.sys-dialog summary{cursor:pointer}
+@media(max-width:540px){.sys-dialog .sys-split{grid-template-columns:1fr}.sys-dialog nav{gap:10px;padding:0 14px}.sys-dialog section,.sys-dialog header{padding:16px}}
+
+.sys-dialog.discussion-dialog{height:auto;max-height:85dvh;overflow:auto}.discussion-dialog discussion-board{display:block;padding:1rem 1.25rem}

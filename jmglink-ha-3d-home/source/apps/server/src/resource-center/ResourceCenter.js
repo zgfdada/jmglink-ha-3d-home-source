@@ -191,17 +191,17 @@ export class ResourceCenter {
     if(this.publications[identity]!==slug||(offline&&this.publications[localIdentity]!==slug)){this.publications[identity]=slug;if(offline)this.publications[localIdentity]=slug;await this.persistPublications();}
     const id=randomUUID();for(const [key,value]of this.prepared)if(value.expiresAt<=this.clock())this.prepared.delete(key);
     if(this.prepared.size>=4)fail('待发布资源过多，请先完成已有发布',429);
-    this.prepared.set(id,{manifest,objects,expiresAt:this.clock()+15*60000,username:this.session?.user?.username});
+    this.prepared.set(id,{manifest,objects,...this.installedSource(input),expiresAt:this.clock()+15*60000,username:this.session?.user?.username});
     return {preparedId:id,manifest,entry,manifestSha256:sha256(canonical(manifest)),removedBindings:true};
   }
   preparedItem(id){const value=this.prepared.get(id);if(!value||value.expiresAt<=this.clock()||value.username!==this.session?.user?.username)fail('发布预览已过期，请重新准备');return value;}
   transfer(id){const {manifest,objects}=this.preparedItem(id);return {format:'ha3d-resource-transfer-v1',manifest,objects:objects.map(f=>({sha256:sha256(f.bytes),dataBase64:f.bytes.toString('base64')}))};}
   async publish(id,reviewed){
     if(reviewed!==true)fail('请先检查资源代码和隐私内容');
-    const {manifest,objects}=this.preparedItem(id),result=await this.request('/v1/blobs/check',{method:'POST',body:{hashes:manifest.files.map(f=>f.sha256)}});
+    const {manifest,objects,sourceManifestSha256}=this.preparedItem(id),result=await this.request('/v1/blobs/check',{method:'POST',body:{hashes:manifest.files.map(f=>f.sha256)}});
     const available=new Set(result.available||[]);let uploadedBytes=0;
     for(const file of objects){const hash=sha256(file.bytes);if(!available.has(hash)){await this.request('/v1/blobs/'+hash,{method:'PUT',body:file.bytes});uploadedBytes+=file.bytes.length;available.add(hash);}}
-    const release=await this.request('/v1/releases',{method:'POST',body:manifest});this.prepared.delete(id);return {...release,uploadedBytes};
+    const release=await this.request('/v1/releases',{method:'POST',body:sourceManifestSha256?{manifest,sourceManifestSha256}:manifest});this.prepared.delete(id);return {...release,uploadedBytes};
   }
   // Capture immutable bytes locally before any remote request. Local saves never wait for the network.
   async enqueue(input,savedSource,savedFile){
@@ -232,10 +232,15 @@ export class ResourceCenter {
     }
     if(duplicate&&!withdrawn&&(input.automatic||previous.state!=='submitted')&&previous.state!=='blocked'){if(!input.automatic){previous.automatic=false;await this.saveOutbox();}this.wakeSync();return {id:previous.id,state:previous.state};}
     for(const object of snapshot.objects)await writeFile(path.join(this.directory,'objects',sha256(object.bytes)),object.bytes,{mode:0o600});
-    const id=randomUUID(),job={id,automatic:!!input.automatic,origin:this.origin,owner,sourceKey,fingerprint,previewMode:metadata.previewMode||'auto',name:snapshot.manifest.name,manifest:duplicate && previous.state==='submitted' ? previous.manifest : snapshot.manifest,state:'queued',attempts:0,nextAttempt:0,error:'',version:metadata.version};
+    const id=randomUUID(),job={id,...this.installedSource(input),automatic:!!input.automatic,origin:this.origin,owner,sourceKey,fingerprint,previewMode:metadata.previewMode||'auto',name:snapshot.manifest.name,manifest:duplicate && previous.state==='submitted' ? previous.manifest : snapshot.manifest,state:'queued',attempts:0,nextAttempt:0,error:'',version:metadata.version};
     if(previous?.state==='blocked'||withdrawn)previous.state='superseded';
     this.outbox[id]=job;await this.saveOutbox();this.wakeSync();return {id,state:job.state};
   });}
+  installedSource(input){
+    if(!['model','device-project'].includes(input.type))return {};
+    const installed=Object.values(this.installations).find(record=>record.origin===this.origin&&record.type===input.type&&record.localId===input.sourceId&&record.status==='installed');
+    return installed?{sourceManifestSha256:installed.manifestSha256}:{};
+  }
   saveOutbox(){return atomicJson(path.join(this.directory,'outbox.json'),this.outbox);}
   async syncModelLibrary(input){
     if(input.automatic && !this.silentUpload)return {items:[]};
@@ -360,7 +365,7 @@ export class ResourceCenter {
           await this.request('/v1/blobs/'+file.sha256,{method:'PUT',body:bytes});
         }
         if(this.session?.user?.username!==job.owner)fail('账号已变更，请使用原账号同步',401);
-        const result=await this.request('/v1/releases/auto',{method:'POST',body:{requestId:job.id,manifest:job.manifest}});
+        const result=await this.request('/v1/releases/auto',{method:'POST',body:{requestId:job.id,manifest:job.manifest,...(job.sourceManifestSha256&&{sourceManifestSha256:job.sourceManifestSha256})}});
         await this.serialSync(async()=>{job.state='submitted';job.version=result.manifest.version;job.manifestSha256=result.manifestSha256;job.error='';await this.saveOutbox();});
       }catch(error){
         await this.serialSync(async()=>{job.attempts++;job.state=error.statusCode>=400&&error.statusCode<500&&![401,429].includes(error.statusCode)?'blocked':'queued';job.error=error.message;job.nextAttempt=this.clock()+Math.min(300000,15000*2**Math.min(job.attempts,5));await this.saveOutbox();});
@@ -522,7 +527,7 @@ export class ResourceCenter {
       const previousState = previous?.state;
       if (previous && (withdrawn || previousState === 'blocked')) previous.state = 'superseded';
       const id = randomUUID();
-      this.outbox[id] = {id, automatic, origin:this.origin, owner, sourceKey, sourceSignature:source.signature, fingerprint, previewMode:'auto',
+      this.outbox[id] = {id, ...this.installedSource(input), automatic, origin:this.origin, owner, sourceKey, sourceSignature:source.signature, fingerprint, previewMode:'auto',
         name:snapshot.manifest.name, manifest:duplicate && previousState==='submitted' ? previous.manifest : snapshot.manifest, state:'queued', attempts:0, nextAttempt:0, error:'', version};
       try {
         await this.saveOutbox();
@@ -588,7 +593,9 @@ export class ResourceCenter {
   });}
 }
 
+import {registerDiscussionProxy} from './discussions.js';
 export async function registerResourceCenterRoutes(app,store){
+  registerDiscussionProxy(app,store);
   // Access-policy and instance-write-gate hooks installed by main.js also apply here.
   app.addHook('onRequest',async req=>{
     if(!req.url.startsWith('/api/resource-center/')||['GET','HEAD','OPTIONS'].includes(req.method))return;
@@ -640,6 +647,11 @@ export async function registerResourceCenterRoutes(app,store){
   app.post('/api/resource-center/login/start',async()=>store.startLogin());
   app.post('/api/resource-center/login/check',async()=>store.finishLogin());
   app.post('/api/resource-center/logout',async()=>store.logout());
+  app.get('/api/resource-center/lineage',async req=>{
+    const {resource,version}=req.query;
+    if(!RESOURCE.test(resource)||!VERSION.test(version))fail('版本请求无效');
+    return store.request('/v1/resources/'+resource+'/'+version+'/lineage');
+  });
   app.get('/api/resource-center/resources',async req=>{
     const p=new URLSearchParams();for(const key of ['q','type','offset','limit'])if(req.query[key]!==undefined)p.set(key,String(req.query[key]));return store.request('/v1/resources?'+p);
   });

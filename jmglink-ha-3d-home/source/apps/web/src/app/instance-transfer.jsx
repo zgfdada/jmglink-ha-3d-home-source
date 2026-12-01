@@ -1,9 +1,10 @@
 import { a as React } from "../vendor/react.js";
-export default function InstanceTransfer({ onClose }) {
+export default function InstanceTransfer({ onBusy }) {
   const [busy, setBusy] = React.useState(false),
     [message, setMessage] = React.useState(""),
     [incoming, setIncoming] = React.useState(null);
   const file = React.useRef(null);
+  React.useEffect(() => { onBusy(busy); }, [busy, onBusy]);
   async function request(method, body) {
     const response = await fetch("api/instance-backup", {
       method,
@@ -48,34 +49,10 @@ export default function InstanceTransfer({ onClose }) {
     }
   }
   return (
-    <div className="sb-floating-backdrop instance-transfer-backdrop" onClick={event => { if(event.target === event.currentTarget && !busy) onClose(); }}>
-      <section
-        className="instance-transfer"
-        role="dialog"
-        aria-modal="true"
-        aria-label="全局导入导出"
-      >
-        <header>
-          <h2>全局导入导出</h2>
-
-        </header>
-        <p>
-          包含全部户型、自定义设备和模型素材、控件库、所有楼层侧栏草稿与发布布局。可用于空实例恢复。
-        </p>
-        <p>
-          HA 和 Hermes
-          的地址、密钥、登录状态不随包迁移，恢复后重新配置连接。包中保留实体绑定，请核对目标
-          HA 的实体。
-        </p>
-        <p>导出：将当前设计保存为文件。导入：从已有文件恢复设计。</p>
-        <div>
-          <button disabled={busy} onClick={download}>
-            导出实例
-          </button>
-          <button disabled={busy} onClick={() => file.current.click()}>
-            导入实例
-          </button>
-        </div>
+    <section><h2>实例备份与恢复</h2>
+      <div className="sys-split"><div className="sys-card"><h3>导出实例</h3><p>打包全部户型、设备、模型素材、控件库与侧栏布局。</p><button disabled={busy} onClick={download}>导出备份</button></div>
+      <div className="sys-card"><h3>导入实例</h3><p>选择备份文件，核对恢复范围后再确认替换。</p><button disabled={busy} onClick={()=>file.current.click()}>选择备份文件</button></div></div>
+      <p>备份保留实体绑定。HA 和 Hermes 的地址、密钥与登录状态需在恢复后重新配置。</p>
         <input
           ref={file}
           type="file"
@@ -113,9 +90,8 @@ export default function InstanceTransfer({ onClose }) {
             </button>
           </div>
         )}
-        <small>点击浮层外的空白处返回。</small>
+
         <p role="status">{busy ? "处理中，请勿关闭页面。" : message}</p>
       </section>
-    </div>
   );
 }

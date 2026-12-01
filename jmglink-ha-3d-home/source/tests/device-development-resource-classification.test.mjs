@@ -45,6 +45,10 @@ test("search combines multiple words across name, category, brand and SKU using 
   assert.ok(matchesResource(item,{query:"测试厂  ＡＣ-１２８ 家电 壁装"}));
   assert.ok(!matchesResource(item,{query:"测试厂 AC-128 花瓶"}));
   assert.ok(!matchesResource(item,{brand:"另一家",query:"卧室"}));
+  assert.ok(matchesResource(item,{keyword:"空调 测试厂 壁装 AC128"}, "卧室"));
+  assert.ok(!matchesResource(item,{keyword:"空调"}, "客厅"));
+  const noSku = classifyResource({manifest:{name:"立式空调",type:"model"}});
+  assert.ok(matchesResource(noSku,{keyword:"立式空调"}));
 });
 
 test("saving project details preserves legacy records and explicitly sets, clears or rejects a product declaration", () => {

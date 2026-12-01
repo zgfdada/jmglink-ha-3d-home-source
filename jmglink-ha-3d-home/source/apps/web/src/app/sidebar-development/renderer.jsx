@@ -41,7 +41,7 @@ export function entitySnapshot(entity) {
 export function customDocument(widget, entity, entities = [], viewContext = {}) {
   const encode = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
   const lifecycle = `const rootStyle=document.createElement('style');document.head.append(rootStyle);
-function applyTheme(theme){rootStyle.textContent=':root{--widget-text:'+(theme==='day'?'#f5f9ff':'#14283f')+';--widget-muted:'+(theme==='day'?'#dbe9f1':'#31485e')+';--widget-line:'+(theme==='day'?'#e6f4ff40':'#ffffff70')+';--widget-scene-fill:'+(theme==='day'?'rgba(57,94,116,.82)':'rgba(223,227,232,.88)')+';--widget-scene-hover:'+(theme==='day'?'rgba(57,94,116,.94)':'rgba(236,240,244,.96)')+';--widget-scene-play:'+(theme==='day'?'#eaf6fd':'#31485e')+'}html,body,#view{background:transparent!important;box-shadow:none!important;border:0;filter:none}body{color:var(--widget-text);margin:0;overflow:hidden}';}
+function applyTheme(theme){rootStyle.textContent=':root{--widget-text:'+(theme==='day'?'#f5f9ff':'#14283f')+';--widget-muted:'+(theme==='day'?'#dbe9f1':'#31485e')+';--widget-line:'+(theme==='day'?'#e6f4ff40':'#ffffff70')+';--widget-scene-fill:'+(theme==='day'?'rgba(57,94,116,.82)':'rgba(223,227,232,.88)')+';--widget-scene-hover:'+(theme==='day'?'rgba(57,94,116,.94)':'rgba(236,240,244,.96)')+';--widget-scene-play:'+(theme==='day'?'#eaf6fd':'#31485e')+'}html,body,#view{background:transparent!important;box-shadow:none!important;border:0;filter:none}body{color:var(--widget-text);margin:0;overflow:}';}
 applyTheme(${encode(viewContext.theme || 'day')});
 window.addEventListener('message',event=>{if(event.source===parent && event.data?.type==='ha3d-theme')applyTheme(event.data.theme);});
 let lastHeight=0;const report=()=>{const view=document.getElementById('view');if(!view)return;const h=Math.ceil(view.getBoundingClientRect().height+parseFloat(getComputedStyle(document.body).paddingTop||0)+parseFloat(getComputedStyle(document.body).paddingBottom||0));if(h>0 && h!==lastHeight){lastHeight=h;parent.postMessage({type:'ha3d-widget-height',height:h},'*');}};
@@ -148,8 +148,8 @@ export function WidgetRenderer({ widget, entityId, entityIds, entities = {}, bin
   );
   return (<>
     <div className="sb-widget-surface" data-widget-id={widget.id} data-theme={theme} data-expanded={presentation ? "true" : undefined}><iframe
-      style={{height:naturalHeight, flex:"0 0 auto"}}
-      scrolling="no"
+      style={presentation ? undefined : {height:naturalHeight, flex:"0 0 auto"}}
+      scrolling={presentation ? "auto" : "no"}
       ref={frame}
       onLoad={() => { sent.current = null; sendSnapshot(); }}
       className="sb-custom-frame"

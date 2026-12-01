@@ -7,7 +7,7 @@ async function settings(path, options) {
   return result.silentUpload;
 }
 
-export function ResourceCenterSettings({onClose}) {
+export function ResourceCenterSettings() {
   const [enabled, setEnabled] = React.useState(null);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState("");
@@ -27,14 +27,7 @@ export function ResourceCenterSettings({onClose}) {
     } catch (e) { setError(e.message); }
     finally { setSaving(false); }
   }
-  return <section className="home-light-settings" role="dialog" aria-label="资源中心配置"
-    onKeyDown={event => {if (event.key === "Escape") onClose();}}>
-    <header><strong>资源中心配置</strong></header>
-    <button type="button" className="auto-light" role="switch" aria-label="静默上传"
-      aria-checked={enabled === true} disabled={enabled === null || saving} onClick={() => toggle(!enabled)}>
-      静默上传 · {enabled === null ? "读取中" : enabled ? "已开启" : "已关闭"}
-    </button>
-    <p>开启后，保存或退出开发中心时自动提交有改动的资源。你也可以随时在资源卡片上点「上传」。</p>
-    {error && <p role="alert">{error}</p>}
-  </section>;
+  return <section><h2>资源上传</h2><div className="sys-card sys-row"><div><h3 id="silent-label">静默上传</h3><p>保存或退出开发中心时，自动提交有改动的资源。</p><p>也可以在资源卡片上手动上传。</p></div>
+    <button type="button" role="switch" className="sys-switch" aria-labelledby="silent-label" aria-checked={enabled === true} disabled={enabled === null || saving} onClick={()=>toggle(!enabled)}/></div>
+    {error && <p role="alert">{error}</p>}</section>;
 }

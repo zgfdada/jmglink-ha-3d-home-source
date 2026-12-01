@@ -1,4 +1,4 @@
-import {LocalCatalogPage} from '../resource-center/catalog-pager.jsx';
+import {CatalogViewport, LocalCatalogPage} from '../resource-center/catalog-pager.jsx';
 import ManualLibraryUpload from '../resource-center/manual-library-upload.jsx';
 import SharingFields from '../resource-center/sharing-fields.jsx';
 import WidgetThumbnail from '../resource-center/widget-thumbnail.jsx';
@@ -333,7 +333,7 @@ export default function SidebarDevelopmentCenter({
               ? "正在加载…"
               : "主页仅展示和使用；这里编辑草稿并发布。三个预览区域使用同一个控件渲染器。")}
         </div>
-        {tab==='online'?<ResourceDiscovery resourceType="sidebar-widget" destination={{projectId:project.id,floorId}} onChanged={load} onAccount={()=>setOnlineOpen(true)} onLocal={()=>setTab('widgets')} onCreate={()=>{const w=customWidget();change(d=>d.widgets.push(w));setWidgetId(w.id);setTab('widgets');}}/>:!workspace ? (
+        <CatalogViewport>{tab==='online'?<ResourceDiscovery resourceType="sidebar-widget" destination={{projectId:project.id,floorId}} onChanged={load} onAccount={()=>setOnlineOpen(true)} onLocal={()=>setTab('widgets')} onCreate={()=>{const w=customWidget();change(d=>d.widgets.push(w));setWidgetId(w.id);setTab('widgets');}}/>:!workspace ? (
           <div className="sb-empty">
             {busy ? "正在读取服务端配置" : "配置读取失败，请重新加载"}
           </div>
@@ -687,7 +687,7 @@ export default function SidebarDevelopmentCenter({
             )}
           </div>
         )}
-        {onlineOpen && <OnlineResources initialTab="submissions" resourceType="sidebar-widget" onClose={()=>{setOnlineOpen(false);load();}}/>}
+        </CatalogViewport>{onlineOpen && <OnlineResources initialTab="submissions" resourceType="sidebar-widget" onClose={()=>{setOnlineOpen(false);load();}}/>}
       </div>
     </div>
   );

@@ -6,14 +6,13 @@ import {orbitIdleSeconds} from '../domain/idle-rotation.js';
 import {orbitSpeed} from "../domain/camera-orbit.js";
 import HomePresence from "./home-presence.jsx";
 import AmbientStudio from "./ambient-studio.jsx";
-import { ResourceCenterSettings } from "./resource-center-settings.jsx";
-import { McpConnectionGuide } from "./mcp-connection-guide.jsx";
+import DiscussionDialog from './discussion-dialog.jsx';
+import SystemConfig, {MenuIcon} from "./system-config.jsx";
 import {useIdleRotation} from "../components/use-idle-rotation.js";
 import { bindFloatingPanelDismiss } from "../domain/floating-panel-dismiss.js";
 import {CameraViewer} from '../components/camera-controls.jsx';
 import '../styles/mobile-development-menu.css';
 import {CameraLiveView} from './scene.js';
-import InstanceTransfer from "./instance-transfer.jsx";
 import { homeSceneBackground, homeAmbientState } from "../domain/home-ambient.js";
 import {readShadowIntensity, storeShadowIntensity} from '../domain/scene-shadows.js';
 import {resolveSolarDirection} from '../../../../packages/schema/src/solar-direction.js';
@@ -2629,7 +2628,6 @@ function Qn({
   var $t;
   const [developmentMenuOpen, setDevelopmentMenuOpen] = l.useState(false);
   const [cameraMonitorId,setCameraMonitorId] = l.useState(null);
-  const [transferOpen, setTransferOpen] = l.useState(false);
   const [sidebarWidth, setSidebarWidth] = l.useState(380);
   const [sidebarDock, setSidebarDock] = l.useState(() => {
     const edge = readHomePreference("sidebarDock", "left");
@@ -2673,8 +2671,8 @@ function Qn({
     writeHomePreference("furnitureFillPeriods", value);
   };
   const [styleDraft, setStyleDraft] = l.useState(null);
+  const [discussionOpen,setDiscussionOpen]=l.useState(false);
   const [resourceSettingsOpen,setResourceSettingsOpen]=l.useState(false);
-  const [mcpGuideOpen, setMcpGuideOpen] = l.useState(false);
   const sceneAngle = l.useRef(null);
   const [shadowIntensity, setShadowIntensity] = l.useState(readShadowIntensity);
   const [celestialSettings,setCelestialSettings] = l.useState(readCelestialSettings);
@@ -3060,7 +3058,7 @@ function Qn({
       },
       [k, Q, F],
     );
-  const {rootRef:rotationRootRef,autoRotate:idleAutoRotate}=useIdleRotation(!orbit.enabled || sceneSuspended || walkthrough.mode!=='idle' || lightSettingsOpen || resourceSettingsOpen || !!styleDraft || transferOpen || developmentMenuOpen || ee || E || !!v || !!L || !!q || !!cameraMonitorId, orbit.idleSeconds);
+  const {rootRef:rotationRootRef,autoRotate:idleAutoRotate}=useIdleRotation(!orbit.enabled || sceneSuspended || walkthrough.mode!=='idle' || lightSettingsOpen || resourceSettingsOpen || discussionOpen || !!styleDraft || developmentMenuOpen || ee || E || !!v || !!L || !!q || !!cameraMonitorId, orbit.idleSeconds);
   const sidebarRef = useFloatingPanelDismiss(Ve, () => {G(false);k(undefined);ie(undefined);});
   const simulateAction=l.useCallback(action=>{
     const id=action.entityId;
@@ -3179,7 +3177,7 @@ function Qn({
             }),
           A && !sidebarVisible && walkthrough.mode === "idle" && e.jsx(HomePresence,{users:Ns,fallback:e.jsx(qt,{size:14})}),
           mt && e.jsx(On, { controls: ye, entityCount: _e, onChange: ds }),
-          e.jsxs("div", {className: "home-action-bar", children: [e.jsx(SidebarVisibilityToggle, {hidden: sidebarHidden, onToggleVisibility: toggleSidebarVisibility}), (ee || lightSettingsOpen || resourceSettingsOpen) && e.jsx("div", {className:"home-tools-backdrop", onPointerDown:event=>event.stopPropagation(), onClick:()=>{I(false);setLightSettingsOpen(false);setResourceSettingsOpen(false);}}), e.jsxs("div", {
+          e.jsxs("div", {className: "home-action-bar", children: [e.jsx(SidebarVisibilityToggle, {hidden: sidebarHidden, onToggleVisibility: toggleSidebarVisibility}), (ee || lightSettingsOpen) && e.jsx("div", {className:"home-tools-backdrop", onPointerDown:event=>event.stopPropagation(), onClick:()=>{I(false);setLightSettingsOpen(false);setResourceSettingsOpen(false);}}), e.jsxs("div", {
             className: `home-tools ${ee ? "tools-open" : ""}`,
             "aria-label": "页面工具",
             children: [
@@ -3196,10 +3194,9 @@ function Qn({
                 className: "home-tools-menu",
                 role: "menu",
                 children: [
-                  e.jsx("button", {className: "home-tools-item", role: "menuitem", onClick: () => {I(false);setLightSettingsOpen(true);}, children: "☀ 环境光"}),
-                  e.jsx("button",{className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);setResourceSettingsOpen(true);},children:"资源中心配置"}),
-                  e.jsx("button", {className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);setMcpGuideOpen(true);},children:[e.jsx("span",{"aria-hidden":true,children:"⇄"}),"MCP 连接与权限"]}),
-                  e.jsx("button", {className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);setLightSettingsOpen(false);if(walkthrough.mode!=='idle'){exitWalk();return;}k(void 0);ie(void 0);setWalkNotice('');setShowAllFloors(false);setWalkthrough({mode:'placing',spawn:null});},children:walkthrough.mode==='idle'?'🚶 室内漫游':'退出室内漫游'}),
+                  e.jsx("button", {className: "home-tools-item", role: "menuitem", onClick: () => {I(false);setLightSettingsOpen(true);}, children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"sun"}),e.jsx("span",{children:"环境光"})]})}),
+                  e.jsx("button",{className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);setResourceSettingsOpen(true);},children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"settings"}),e.jsx("span",{children:"系统配置"})]})}),
+                  e.jsx("button", {className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);setLightSettingsOpen(false);if(walkthrough.mode!=='idle'){exitWalk();return;}k(void 0);ie(void 0);setWalkNotice('');setShowAllFloors(false);setWalkthrough({mode:'placing',spawn:null});},children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"walk"}),e.jsx("span",{children:walkthrough.mode==='idle'?'室内漫游':'退出室内漫游'})]})}),
                   e.jsxs("button", {
                     className: `home-tools-item quality-dock-action quality-${g}`,
                     onClick: gs,
@@ -3207,9 +3204,7 @@ function Qn({
                     "aria-label": `当前画质为${Ae.label}，点击切换到${jt.label}`,
                     role: "menuitem",
                     children: [
-                      e.jsx(Zs, { size: 17 }),
-                      e.jsx("b", { children: Ae.short }),
-                      e.jsx("span", { children: Ae.label }),
+                       e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"quality"}),e.jsx("span",{children:Ae.label})]}), e.jsx("b", { children: Ae.short }),
                     ],
                   }),
                   e.jsxs("button", {
@@ -3219,18 +3214,16 @@ function Qn({
                     "aria-label": "风格设定",
                     role: "menuitem",
                     children: [
-                      e.jsx(et, { size: 17 }),
-                      e.jsx("b", { children: Re.short }),
-                      e.jsx("span", { children: "风格设定" }),
+                       e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"style"}),e.jsx("span",{children:"风格设定"})]}), e.jsx("b", { children: Re.short }),
                     ],
                   }),
-                  e.jsx("button", {className:"home-tools-item home-development-entry",role:"menuitem","aria-expanded":developmentMenuOpen,onClick:()=>setDevelopmentMenuOpen(v=>!v),children:developmentMenuOpen?"开发与编辑 ▴":"开发与编辑 ▾"}),
+                  e.jsx("button", {className:"home-tools-item home-development-entry",role:"menuitem","aria-expanded":developmentMenuOpen,onClick:()=>setDevelopmentMenuOpen(v=>!v),children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"development"}),e.jsx("span",{children:developmentMenuOpen?"开发与编辑 ▴":"开发与编辑 ▾"})]})}),
                   developmentMenuOpen && e.jsxs("div", {className:"home-development-submenu",children:[
-                    e.jsx("button",{className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);c?.();},children:"房间布局编辑"}),
-                    e.jsx("button",{className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);nextCenterOpen?.();},children:"设备开发中心"}),
-                    e.jsx("button",{className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);onOpenSidebarDevelopmentCenter?.(showAllFloors ? SIDEBAR_OVERVIEW_ID : $);},children:"侧边栏开发中心"})
+                    e.jsx("button",{className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);c?.();},children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"layout"}),e.jsx("span",{children:"房间布局编辑"})]})}),
+                    e.jsx("button",{className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);nextCenterOpen?.();},children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"device"}),e.jsx("span",{children:"设备开发中心"})]})}),
+                    e.jsx("button",{className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);onOpenSidebarDevelopmentCenter?.(showAllFloors ? SIDEBAR_OVERVIEW_ID : $);},children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"sidebar"}),e.jsx("span",{children:"侧边栏开发中心"})]})})
                   ]}),
-                  e.jsx("button",{className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);setTransferOpen(true);},children:"导入导出"}),
+                  e.jsx("button",{className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);setDiscussionOpen(true)},children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"discussion"}),e.jsx("span",{children:"需求及建议"})]})}),
                   Xe &&
                     a !== "loading" &&
                     e.jsxs("button", {
@@ -3249,7 +3242,7 @@ function Qn({
                 ],
               }),
             ],
-          }), resourceSettingsOpen && e.jsx(ResourceCenterSettings,{onClose:()=>setResourceSettingsOpen(false)}), mcpGuideOpen && e.jsx(McpConnectionGuide,{onClose:()=>setMcpGuideOpen(false)}), styleDraft && e.jsx(HomeStyleEditor, {
+          }), discussionOpen && e.jsx(DiscussionDialog,{onClose:()=>setDiscussionOpen(false)}), resourceSettingsOpen && e.jsx(SystemConfig,{onClose:()=>setResourceSettingsOpen(false)}), styleDraft && e.jsx(HomeStyleEditor, {
             draft: styleDraft, styles: ue, onChange: setStyleDraft, onCancel: () => setStyleDraft(null),
             onCaptureAngle: () => sceneAngle.current?.(),
             onApply: () => {
@@ -3260,7 +3253,7 @@ function Qn({
               writeHomePreference("sceneStyleOverrides", nextStyle);
               setStyleDraft(null);
             },
-          }), transferOpen && e.jsx(InstanceTransfer,{onClose:()=>setTransferOpen(false)}), lightSettingsOpen && e.jsx(AmbientStudio,{
+          }), lightSettingsOpen && e.jsx(AmbientStudio,{
             sceneHost, setStudioScene, project:xe, floorId:Oe?.id, entities:isolatedEntities, simulateAction, solarEntities:s, solarClock, showAllFloors,
             sceneProps:{quality:g,visualStyle:S,styleOverrides:style,weather:U,presentationMode:T},
             values:{ambientLight,orbit,celestialSettings,shadowIntensity,northAngle,furnitureColor,furnitureColorFill,backgroundImage},

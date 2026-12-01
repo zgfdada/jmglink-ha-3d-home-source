@@ -76,22 +76,28 @@ export default function ResourceDiscovery({resourceType,searchQuery='',sort='rec
  const ordered=items;
  const unavailableControls=resourceType==='device-control'?items.filter(row=>row.controlEntryUnavailable).length:0;
  const current=items.find(i=>i.manifestSha256===selected)||items[0];
+ const versioned=['model','device-project'].includes(resourceType);
  const pager=<CatalogPager size={pageSize} onSizeChange={changeSize} offset={offset} total={total} disabled={busy||loading} onChange={load}/>;
  if(resourceType==='sidebar-widget')return <section className="sb-dev-body rd-widget-workspace" aria-label="在线控件库" aria-busy={loading||busy}>
- <aside className="sb-dev-library"><WidgetLibraryHeader online disabled={busy} query={query} onQuery={setQuery} onLocal={onLocal} onOnline={()=>{}} onCreate={onCreate}/>{items.map(item=><button key={item.manifestSha256} className={'sb-library-row '+(current===item?'active':'')} onClick={()=>setSelected(item.manifestSha256)}><strong>{item.manifest.name}</strong><small>{item.manifest.resource.split('/')[0]} · v{item.manifest.version.split('+')[0]}</small></button>)}{!items.length&&<p className="rd-muted">{loading?'正在加载…':'暂无匹配控件'}</p>}{pager}</aside>
+ <aside className="sb-dev-library"><WidgetLibraryHeader online disabled={busy} query={query} onQuery={setQuery} onLocal={onLocal} onOnline={()=>{}} onCreate={onCreate}/>{items.map(item=><button key={item.manifestSha256} className={'sb-library-row '+(current===item?'active':'')} onClick={()=>setSelected(item.manifestSha256)}><strong>{item.manifest.name}</strong><small>{item.manifest.resource.split('/')[0]} · v{item.manifest.version.split('+')[0]}</small></button>)}{!items.length&&<p className="rd-muted">{loading?'正在加载…':'暂无匹配控件'}</p>}</aside>
  <section className="sb-code-area rd-widget-info"><div className="sb-section-heading"><h2>{current?.manifest.name||'请选择控件'}</h2>{current&&installButton(current)}</div><div className="sb-widget-sections"><button className="active">资源介绍</button></div>{notice&&<p className="rd-notice" role="status">{notice}</p>}{error&&<p className="rd-error" role="alert">{error} <button onClick={()=>load()}>重试</button></p>}{state&&!state.configured?<div className="rd-panel-empty"><b>尚未配置资源中心</b><button onClick={onAccount}>查看配置</button></div>:current?<div className="rd-resource-info"><h3>基本信息</h3><dl><div><dt>控件名称</dt><dd>{current.manifest.name}</dd></div><div><dt>作者</dt><dd>{current.manifest.resource.split('/')[0]}</dd></div><div><dt>版本</dt><dd>{current.manifest.version.split('+')[0]}</dd></div></dl><h3>资源介绍</h3><p>{current.manifest.description||'暂无介绍'}</p><h3>版本说明</h3><p>{current.manifest.changelog||'暂无更新说明'}</p><p className="rd-muted">安装后在本地配置实体和编辑控件。</p></div>:<div className="rd-panel-empty"><b>{loading?'正在加载在线控件…':'暂无匹配的在线控件'}</b><span>可以调整搜索条件，或稍后再来看看。</span></div>}</section>
  <aside className="sb-dev-inspector"><h2>控件预览</h2>{current?<div className="rd-online-preview">{picture(current)}</div>:<div className="rd-panel-empty"><span>选择在线控件后查看预览</span></div>}</aside>
- </section>;
+ {pager}</section>;
  return <section className={'rd-library rd-'+resourceType} aria-label={'在线'+label+'库'} aria-busy={loading||busy}>
  {notice&&<p className="rd-notice" role="status">{notice}</p>}{error&&<p className="rd-error" role="alert">{error} <button onClick={()=>load()}>重试</button></p>}
  {state&&!state.configured?<div className="ddc-next-empty"><b>尚未配置资源中心</b><span>安装到本地，即可继续编辑和使用。</span><button onClick={onAccount}>查看配置</button></div>:<>
+ {versioned&&previewItem?<VersionDetails key={previewItem.manifestSha256} item={previewItem} picture={picture} installButton={installButton} onBack={()=>setPreviewItem(null)}/>:<>
  {state?.configured&&classified&&<ResourceClassificationFilters catalog={{...catalog,options:options||catalog.options,count:total}}/>}
  {!!unavailableControls&&<p className="rd-notice" role="status">{unavailableControls} 个控件暂时无法读取属性。 <button type="button" onClick={()=>load()}>重试</button></p>}
- {resourceType==='model' && previewItem && <OnlineModelPreview item={previewItem} onClose={()=>setPreviewItem(null)}/>}
- {resourceType==='model'?<div className="ddc-model-grid">{ordered.map(item=><article className="ddc-model-card" key={item.manifestSha256}><div className="ddc-model-card-visual rd-model-image">{picture(item)}<span className="ddc-model-origin">在线模型</span></div><div className="ddc-model-card-body"><h3>{item.manifest.name}</h3><p>{item.manifest.resource.split('/')[0]} · v{item.manifest.version.split('+')[0]}</p><div className="ddc-model-tags"><span>3D 模型</span>{installed(item)&&<span>已安装</span>}</div>{mProduct(item.manifest)}<p className="rd-description">{item.manifest.description||'暂无介绍'}</p><div className="ddc-model-card-actions"><button type="button" onClick={()=>setPreviewItem(item)}>预览</button>{installButton(item)}</div></div></article>)}</div>:null}
+ {versioned&&<div className="ddc-model-grid">{ordered.map(item=><article className="ddc-model-card rd-version-card" key={item.manifestSha256}>
+   <div className="ddc-model-card-visual rd-model-image">{picture(item)}<span className="ddc-model-origin">在线{label}</span></div>
+   <div className="ddc-model-card-body"><h3><button className="rd-card-link" onClick={()=>setPreviewItem(item)}>{item.manifest.name}</button></h3>
+   <p>最新版本 · v{item.manifest.version} · {item.manifest.resource.split('/')[0]}</p>
+   {installed(item)&&<small>已安装</small>}{mProduct(item.manifest)}<p className="rd-description">{item.manifest.description||'暂无介绍'}</p></div>
+ </article>)}</div>}
  {!ordered.length&&!error&&<div className="ddc-next-empty"><b>{loading?'正在读取在线目录…':'暂无匹配的在线'+label}</b>{!loading&&<span>可以调整搜索条件，或稍后再来看看。</span>}</div>}
- {!!ordered.length&&['device-control','motion','device-project'].includes(resourceType)&&<PortableCatalog items={ordered} installButton={installButton} picture={picture} details={details}/> }
- {pager}</>}
+ {!!ordered.length&&['device-control','motion'].includes(resourceType)&&<PortableCatalog items={ordered} installButton={installButton} picture={picture} details={details}/> }
+ {pager}</>}</>}
  </section>;
 }
 
@@ -157,7 +163,7 @@ function DownloadProgress({progress}){
 function DeviceCatalogPreview({item,picture}){
   const [started,setStarted]=React.useState(false);
   const {progress,result,error,reset}=useOnlinePreview(item,started);
-  if(result)return <PortablePreview {...result}/>;
+  if(result)return item.manifest.type==='model'?<ModelPreview model={result.model}/>:<PortablePreview {...result}/>;
   return <div className="rd-device-cover">
     {picture(item)}
     {!started?<button className="primary" onClick={()=>setStarted(true)}>预览</button>:
@@ -166,19 +172,63 @@ function DeviceCatalogPreview({item,picture}){
   </div>;
 }
 
-function OnlineModelPreview({item,onClose}) {
-  const dialog = React.useRef(null);
-  const {progress,result,error}=useOnlinePreview(item,true);
+function VersionDetails({item,picture,installButton,onBack}){
+  const [lineage,setLineage]=React.useState(null);
+  const [selected,setSelected]=React.useState(item.manifestSha256);
+  const [error,setError]=React.useState('');
+  const [attempt,retry]=React.useReducer(n=>n+1,0);
+  const [hover,setHover]=React.useState(null);
   React.useEffect(()=>{
-    const element=dialog.current;
-    element.showModal();
-    return ()=>element.close();
-  },[]);
-  return <dialog className="ddc-model-modal rd-model-dialog" ref={dialog} aria-label="在线模型预览"
-    onCancel={onClose} onClick={event=>{if(event.target===dialog.current)onClose();}}>
-    <div><header><div><h2>{item.manifest.name}</h2><p>在线模型</p></div>
-      <button type="button" aria-label="关闭模型预览" onClick={onClose}>×</button></header>
-      {error ? <p role="alert">{error}</p> : result ? <ModelPreview model={result.model}/> : <div className="rd-dialog-loading"><DownloadProgress progress={progress}/></div>}
-    </div>
-  </dialog>;
+    const controller=new AbortController();
+    setError('');
+    api('lineage?'+entryQuery(item),undefined,controller.signal).then(data=>{
+      if(controller.signal.aborted)return;
+      setLineage(data);
+      setSelected(data.latestManifestSha256);
+    }).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
+    return ()=>controller.abort();
+  },[item,attempt]);
+  const versions=lineage?.items||[];
+  const current=versions.find(v=>v.manifestSha256===selected)||item;
+  const ids=new Set(versions.map(v=>v.manifestSha256));
+  const children=new Map();
+  for(const version of versions){
+    const parent=ids.has(version.parentManifestSha256)?version.parentManifestSha256:null;
+    if(!children.has(parent))children.set(parent,[]);
+    children.get(parent).push(version);
+  }
+  const tooltip=React.useRef(null);
+  React.useLayoutEffect(()=>{
+    if(!hover||!tooltip.current)return;
+    const element=tooltip.current;
+    element.showPopover?.();
+    const box=element.getBoundingClientRect();
+    element.style.left=Math.max(8,Math.min(innerWidth-box.width-8,hover.left))+'px';
+    element.style.top=Math.max(8,Math.min(innerHeight-box.height-8,hover.top))+'px';
+    const hide=()=>setHover(null);
+    window.addEventListener('scroll',hide,true);
+    window.addEventListener('resize',hide);
+    return ()=>{window.removeEventListener('scroll',hide,true);window.removeEventListener('resize',hide);};
+  },[hover]);
+  function showTip(button,version){
+    const box=button.getBoundingClientRect();
+    setHover({version,left:Math.max(8,Math.min(innerWidth-Math.min(380,innerWidth-16)-8,box.right+8)),top:Math.max(8,Math.min(innerHeight-Math.min(250,innerHeight-16)-8,box.top))});
+  }
+  function tree(parent){
+    const list=children.get(parent);
+    if(!list)return null;
+    return <ul>{list.map(v=><li key={v.manifestSha256}><button type="button" aria-pressed={v.manifestSha256===selected}
+      onClick={()=>setSelected(v.manifestSha256)} onPointerEnter={e=>{if(e.pointerType!=='touch')showTip(e.currentTarget,v);}}
+      onFocus={e=>showTip(e.currentTarget,v)} onPointerLeave={()=>setHover(null)} onBlur={()=>setHover(null)}
+      onKeyDown={e=>{if(e.key==='Escape')setHover(null);}}>
+      <b>v{v.manifest.version}</b> · {v.manifest.resource.split('/')[0]}{v.manifestSha256===lineage.latestManifestSha256?' · 最新':''}
+      <span>{v.manifest.changelog||v.manifest.description}</span></button>{tree(v.manifestSha256)}</li>)}</ul>;
+  }
+  return <section className="rd-version-detail"><article><h2>{current.manifest.name}</h2><h3>版本与分支</h3>
+    {error?<p role="alert">{error} <button onClick={retry}>重试</button></p>:lineage?<div className="rd-version-tree">{tree(null)}</div>:<p role="status">正在读取版本…</p>}
+    {hover&&<div ref={tooltip} popover="manual" className="rd-version-tip" role="tooltip" style={{left:hover.left,top:hover.top}}>{picture(hover.version)}<strong>v{hover.version.manifest.version}</strong></div>}</article>
+    <header><h3>模型预览</h3><small>v{current.manifest.version} · {current.manifest.resource.split('/')[0]}</small></header>
+    <div className="rd-version-stage"><DeviceCatalogPreview key={current.manifestSha256} item={current} picture={picture}/></div>
+    <footer><button type="button" onClick={onBack}>返回列表</button>{installButton(current)}</footer>
+  </section>;
 }

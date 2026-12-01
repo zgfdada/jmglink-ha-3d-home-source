@@ -1,4 +1,4 @@
-import {LocalCatalogPage} from '../resource-center/catalog-pager.jsx';
+import {CatalogViewport, LocalCatalogPage} from '../resource-center/catalog-pager.jsx';
 import ResourceDiscovery from '../resource-center/discovery.jsx';
 import ResourceClassificationFilters, {useResourceClassification} from './resource-classification-filters.jsx';
 import {uploadPortable} from '../resource-center/portable-upload.jsx';
@@ -506,7 +506,7 @@ export default function DeviceDevelopmentCenter({ open, onClose }) {
           </button>
 
         </aside>
-        <main className="ddc-next-main" aria-busy={busy}>
+        <CatalogViewport><main className="ddc-next-main" aria-busy={busy}>
           <Notice notice={notice} onClose={() => setNotice(null)} />
           {section === 'motions' ? <MotionLibrary onAccount={()=>setOnlineOpen(true)} globalQuery={query} notify={(message,type='success')=>setNotice({message,type})} registerGuard={registerLibraryGuard}/> : section === "controls" ? <ControlLibrary registerGuard={registerLibraryGuard} onAccount={()=>setOnlineOpen(true)} globalQuery={query} notify={(message,type="success")=>setNotice({message,type})} onChanged={reload}/> : section === "models" ? (
             <ModelLibrary
@@ -625,7 +625,7 @@ export default function DeviceDevelopmentCenter({ open, onClose }) {
               )}
             </>
           )}
-        </main>
+        </main></CatalogViewport>
         {busy && (
           <div className="ddc-next-busy">
             <span />

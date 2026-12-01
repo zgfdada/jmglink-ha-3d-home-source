@@ -7,7 +7,7 @@ const physicalFields = [
   ['subcategory', '子分类', '全部子类', 'subcategories'],
   ['productType', '产品属性', '全部属性', 'productTypes'],
   ['brand', '厂家 / 品牌', '全部厂家', 'brands'],
-  ['model', '产品型号', '全部型号', 'models'],
+  ['keyword', '关键词', '', ''],
 ];
 const controlFields = [
   ['attribute', '支持的设备属性', '全部属性', 'attributes'],
@@ -37,7 +37,7 @@ export function useResourceClassification(resources, kind, query = '') {
       // Carry a valid selection across sibling categories, dropping only
       // descendants which the newly selected branch does not contain.
       for (const [child,,,optionKey] of fields.slice(fields.findIndex(field => field[0] === key) + 1)) {
-        if (child !== 'model' && next[child] && !resourceFilterOptions(factList, next)[optionKey].includes(next[child])) {
+        if (child !== 'keyword' && next[child] && !resourceFilterOptions(factList, next)[optionKey].includes(next[child])) {
           delete next[child];
         }
       }
@@ -59,8 +59,8 @@ export default function ResourceClassificationFilters({catalog}) {
         const values = options[valuesKey] ?? [];
         const selected = filters[key] || '';
         if (key === 'subcategory' && !filters.category) return null;
-        if (key === 'model') return <label key={key}><span>{label}</span>
-          <input type="search" value={selected} placeholder="输入完整或部分型号"
+        if (key === 'keyword') return <label key={key}><span>{label}</span>
+          <input type="search" value={selected} placeholder="名称、型号、品牌等"
             onChange={event => setFilter(key, event.target.value)} />
         </label>;
         if (!values.length && !selected && key !== 'category' && key !== 'attribute') return null;

@@ -1,5 +1,5 @@
 import {readResourceWindow} from './discovery-pages.js';
-import CatalogPager, {readCatalogSize, useCatalogSize} from './catalog-pager.jsx';
+import CatalogPager, {CatalogViewport, readCatalogSize, useCatalogSize} from './catalog-pager.jsx';
 import {a as React} from '../../vendor/react.js';
 import './resource-center.css';
 import {getModelLibrarySyncState,subscribeModelLibrarySync,resumeModelLibrarySync,retryModelLibrarySync} from './model-sync-background.js';
@@ -58,7 +58,7 @@ export default function OnlineResources({onClose,onChanged,embedded=false,resour
   const imageFor=item=>{const f=item.manifest.files.find(f=>f.path===item.manifest.preview);return f?<img className="rc-resource-preview" src={`api/resource-center/preview/${f.sha256}`} alt={item.manifest.name+'预览图'} loading="lazy"/>:<div className="rc-resource-preview rc-preview-empty">此旧版本未附预览图</div>;};
   return <div className={embedded?"rc-embedded":"rc-overlay"} role={embedded?undefined:"dialog"} aria-modal={embedded?undefined:true} aria-label="在线资源中心"><section className="rc-shell" aria-busy={busy}>
     {!embedded&&<header className="rc-header"><div><span className="rc-kicker">3DHome Online</span><h2>在线资源中心</h2></div><button onClick={close} disabled={busy} aria-label="关闭在线资源中心">关闭</button></header>}
-    <div className="rc-content"><div className="rc-account"><div><strong>{status?.loggedIn?`${status.isDefaultUser?"默认用户":status.user?.username} · 已连接`:'将创作与灵感带回家'}</strong><p>{status?.origin||'尚未配置资源中心地址'}</p></div>{status?.configured&&(status.loggedIn&&!status.isDefaultUser?<button disabled={busy} onClick={()=>work(async()=>{await api('logout',{});setTab('browse');await refresh();await browse();window.dispatchEvent(new Event('ha3d-account-changed'));message('已退出资源中心，本地资源继续可用。');})}>退出账号</button>:<button className="primary" disabled={busy} onClick={()=>work(async()=>{setLogin(await api('login/start',{}));message('打开账号页面，登录并批准下面的授权码。');})}>{status?.isDefaultUser?"登录自己的账号":"登录 / 注册"}</button>)}</div>
+    <CatalogViewport><div className="rc-content"><div className="rc-account"><div><strong>{status?.loggedIn?`${status.isDefaultUser?"默认用户":status.user?.username} · 已连接`:'将创作与灵感带回家'}</strong><p>{status?.origin||'尚未配置资源中心地址'}</p></div>{status?.configured&&(status.loggedIn&&!status.isDefaultUser?<button disabled={busy} onClick={()=>work(async()=>{await api('logout',{});setTab('browse');await refresh();await browse();window.dispatchEvent(new Event('ha3d-account-changed'));message('已退出资源中心，本地资源继续可用。');})}>退出账号</button>:<button className="primary" disabled={busy} onClick={()=>work(async()=>{setLogin(await api('login/start',{}));message('打开账号页面，登录并批准下面的授权码。');})}>{status?.isDefaultUser?"登录自己的账号":"登录 / 注册"}</button>)}</div>
     {status?.isDefaultUser&&<p className="rc-note">当前可直接上传资源。登录个人账号后，新提交会归入该账号。</p>}{status?.defaultUserError&&<p className="rc-note">默认用户连接暂未完成：{status.defaultUserError}。资源将保留在本地等待同步。</p>}{!status?.configured&&status&&<p className="rc-note">请在本地后端配置资源中心地址后重启。已有本地资源仍可使用。</p>}
     {login&&<div className="rc-login"><strong>授权码：<code>{login.userCode}</code></strong><p>在服务端账号页面完成注册、邮箱验证与登录，再批准此授权码。授权码 10 分钟内有效。</p><a href={login.verificationUri} target="_blank" rel="noopener noreferrer">打开账号页面 ↗</a><button disabled={busy} onClick={()=>work(checkLogin)}>我已批准，检查登录</button></div>}
     {notice&&<p className={`rc-notice ${error?'is-error':''}`} role="status">{notice}</p>}
@@ -71,7 +71,7 @@ export default function OnlineResources({onClose,onChanged,embedded=false,resour
     {tab==='submissions'&&<><div className="rc-toolbar"><p className="rc-note">只有审核通过的版本才进入公共资源库。驳回后在开发界面修改并保存退出，系统会自动提交新修订。</p><button disabled={busy} onClick={()=>work(()=>mySubmissions())}>刷新状态</button></div><div className="rc-grid">{submissions.map(item=><article className="rc-card" key={item.manifestSha256}>{imageFor(item)}<span className="rc-badge">{statusName[item.status]}</span><h3>{item.manifest.name}</h3><small>{item.manifest.resource.split('/')[0]} · v{item.manifest.version.split('+')[0]}</small><p>{item.reviewNote||'暂无审核意见'}</p></article>)}</div>{!submissions.length&&<p className="rc-empty">尚未提交资源。</p>}{submissionOffset!==null&&<button disabled={busy} onClick={()=>work(()=>mySubmissions(true))}>更多提交</button>}</>}
     {tab==='installed'&&<><p className="rc-note">每个版本安装为独立副本。新版本不会覆盖你的修改或本地实体绑定；安装的侧栏控件需要在本地选择实体并发布到主页。</p><div className="rc-grid">{status.installations.map(i=><article className="rc-card" key={i.installationId}><span className="rc-badge">{typeName(i.type)}</span><h3>{i.resource}</h3><p>版本 {i.version.split('+')[0]}</p><small>{i.status==='installed'?'已安装':'安装待恢复，请重新安装同一版本'}</small><p>本地标识：{i.localId}</p></article>)}</div>{!status.installations.length&&<p className="rc-empty">尚未安装在线资源。</p>}</>}
     </>}
-    </div></section></div>;
+    </div></CatalogViewport></section></div>;
 }
 
 export function ResourceAccountButton({onClick,className}){
