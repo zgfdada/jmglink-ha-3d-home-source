@@ -214,6 +214,7 @@ export function deriveRoomsFromWalls(walls, previousRooms = [], defaultFloorMate
             name: match?.name ?? `房间 ${previousRooms.length + index + 1}`,
             polygon,
             floorMaterialId: match?.floorMaterialId ?? defaultFloorMaterialId,
+            ...(match?.floorFinish && { floorFinish: { ...match.floorFinish } }),
             ceilingMaterialId: match?.ceilingMaterialId,
             haAreaId: match?.haAreaId,
             bindings: match?.bindings,

@@ -1,5 +1,7 @@
 import {placedModelDimensions,placementScale,footprintCorner,dragDeviceSize} from "../domain/placement-dimensions.js";
 import {PlacementDimensions} from "../components/placement-dimensions.jsx";
+import RoomFlooringPanel, {RoomFlooringIcon} from "../components/room-flooring-panel.jsx";
+import {floorPatternTile} from "../domain/room-flooring-texture.js";
 import {createProjectSaveSession,finishProjectSave} from "../domain/project-save-session.js";
 import {formatProjectSaveError} from "../domain/project-save-error.js";
 import SaveErrorToast from "../components/save-error-toast.jsx";
@@ -664,6 +666,7 @@ function Vt(s, i = [], o) {
         name: (y == null ? void 0 : y.name) ?? `房间 ${i.length + v + 1}`,
         polygon: f,
         floorMaterialId: (y == null ? void 0 : y.floorMaterialId) ?? o,
+        ...(y?.floorFinish && { floorFinish: { ...y.floorFinish } }),
         ceilingMaterialId: y == null ? void 0 : y.ceilingMaterialId,
         haAreaId: y == null ? void 0 : y.haAreaId,
         bindings: y == null ? void 0 : y.bindings,
@@ -912,7 +915,7 @@ function nr(s, i, o) {
     createdWallIds: y.map((S) => S.wall.id),
   };
 }
-const gc = new Set(["furniture", "device", "blueprint", "calibrate"]);
+const gc = new Set(["furniture", "device", "blueprint", "calibrate", "flooring"]);
 function cn(s) {
   return gc.has(s);
 }
@@ -1067,6 +1070,9 @@ const kc = {
   furniture: "左键选中家具；右键按住可从本体或控制点整体拖动",
 };
 function Cc(s) {
+  if (s.tool === "flooring") return s.view === "3d"
+    ? "双击房间地面，或在地砖面板切换房间"
+    : "点击平面图中的房间，或在地砖面板切换房间";
   return s.spacePanActive
     ? "松开空格返回当前工具"
     : s.lightStripStart
@@ -1360,6 +1366,13 @@ const Lc = x.lazy(() =>
           icon: ul,
           shortcut: "N",
           description: "放置窗体",
+        },
+        {
+          id: "flooring",
+          label: "地砖",
+          icon: RoomFlooringIcon,
+          shortcut: "T",
+          description: "设置房间地面铺装",
         },
       ],
     },
@@ -2944,6 +2957,7 @@ function vd({
   onOpenSettings: f,
 }) {
   var Fa, Ta, Ha, za, Ra, Oa, Va;
+  const floorPatternPrefix = x.useId();
   const haAreas = mt((e) => e.areas),
     v = mt((e) => e.saveProject),
     $ = mt((e) => e.importBlueprint),
@@ -2961,6 +2975,7 @@ function vd({
     [nt, it] = x.useState([]),
     [L, We] = x.useState("select"),
     [D, Is] = x.useState(),
+    [flooringRoomId, setFlooringRoomId] = x.useState(),
     [curtainSession, setCurtainSession] = x.useState(null),
     [overlapPick, setOverlapPick] = x.useState(false),
     [overlapMenu, setOverlapMenu] = x.useState(null),
@@ -3101,6 +3116,9 @@ function vd({
       P.floors.findIndex((e) => e.id === oe),
     ),
     b = P.floors[Re] ?? P.floors[0],
+    flooringRoom = L === "flooring"
+      ? b.rooms.find(room => room.id === flooringRoomId) ?? b.rooms[0]
+      : undefined,
     gs = P.floors.find(
       (e) => e.id === Le && e.id !== (b == null ? void 0 : b.id),
     ),
@@ -3565,6 +3583,7 @@ function vd({
     (D == null ? void 0 : D.type) === "device" && !w && me();
   }, [w, D == null ? void 0 : D.id, D == null ? void 0 : D.type]);
   const Qi = (e) => {
+      if (e === "flooring" && J) setFlooringRoomId(J.id);
       (We(e),
         Pe(void 0),
         De([]),
@@ -4520,6 +4539,20 @@ function vd({
     const modelId = device ? ws(device, i[device.entityId]).id : undefined;
     return moveEditorPlacement(floor, type, id, delta, Xe ? Pc : 0, dy, i, modelId);
   }
+  function updateRoomFloorFinish(finish) {
+    if (!flooringRoom || saveSession.current.blocked) return;
+    const roomId = flooringRoom.id;
+    F(floor => ({
+      ...floor,
+      rooms: floor.rooms.map(room => {
+        if (room.id !== roomId) return room;
+        const updated = {...room};
+        if (finish) updated.floorFinish = finish;
+        else delete updated.floorFinish;
+        return updated;
+      }),
+    }));
+  }
   function Lo(e) {
     return e.reduce((n, a) => {
       const r = n.at(-1);
@@ -4621,7 +4654,7 @@ function vd({
         }
         const m = r.key.toLowerCase(),
           g = vr.find((k) => k.shortcut.toLowerCase() === m);
-        if (g) {
+        if (g && !r.ctrlKey && !r.metaKey && !r.altKey) {
           (r.preventDefault(), Qi(g.id));
           return;
         }
@@ -4968,6 +5001,12 @@ function vd({
     var h, u;
     if (e.button !== 0 || Ae || Mt.current) {
       Mt.current = !1;
+      return;
+    }
+    if (L === "flooring") {
+      const point = Ws(e, false);
+      const room = b.rooms.find(item => _e(point, item.polygon));
+      if (room) setFlooringRoomId(room.id);
       return;
     }
     const n = ss(e, L !== "calibrate"),
@@ -6237,11 +6276,11 @@ function vd({
         : void 0,
     wallSplitPoint =
       A && wallLength > 0 ? pointAlongWall(A, wallSplitDistance) : void 0,
-    Dn = cn(L) && !D,
+    Dn = L === "flooring" || (cn(L) && !D),
     An = jc(L, ps, ot, Dn),
     Fn = Ut ? "保存中" : wt ? "保存失败" : Ue ? "待保存" : "已保存",
     Tn = Ec(o, d),
-    Us = L !== "wall" && L !== "calibrate" && L !== "pan",
+    Us = L !== "wall" && L !== "calibrate" && L !== "pan" && L !== "flooring",
     Sa = L === "select",
     Zo = yc(L, !!R),
     pt = we(te == null ? void 0 : te.id),
@@ -6302,6 +6341,7 @@ function vd({
     }),
     il = Cc({
       tool: L,
+      view: rt,
       selectionType: D == null ? void 0 : D.type,
       selectedEntityName: je == null ? void 0 : je.name,
       activeToolLabel: ut == null ? void 0 : ut.label,
@@ -6783,7 +6823,9 @@ function vd({
                             ? "家具"
                             : L === "device"
                               ? "设备"
-                              : "参考底图",
+                              : L === "flooring"
+                                ? "地砖"
+                                : "参考底图",
                       }),
                     ],
                   }),
@@ -6794,6 +6836,13 @@ function vd({
                     children: t.jsx(Yn, { size: 18 }),
                   }),
                 ],
+              }),
+              L === "flooring" && t.jsx(RoomFlooringPanel, {
+                room: flooringRoom,
+                rooms: b.rooms,
+                onRoom: setFlooringRoomId,
+                onChange: updateRoomFloorFinish,
+                readOnly: saveSession.current.blocked,
               }),
               (L === "blueprint" || L === "calibrate") &&
                 t.jsxs("div", {
@@ -7049,7 +7098,11 @@ function vd({
                         showGrid: !0,
                         quality: "balanced",
                         cameraResetKey: b.id,
-                        onDeviceSelect: bo,
+                        onDeviceSelect: L === "flooring" ? undefined : bo,
+                        onRoomFocus: L === "flooring" ? target => {
+                          if (target?.floorId === b.id) setFlooringRoomId(target.roomId);
+                        } : undefined,
+                        focusedRoom: flooringRoom && {floorId: b.id, roomId: flooringRoom.id},
                         editorSelection: {
                           primary: D && Jt(D) ? D : undefined,
                           selected: (type, id) => Jt({type, id}),
@@ -7057,6 +7110,7 @@ function vd({
                           onMove: !Us || Bs || saveSession.current.blocked ? undefined : (type, id, delta, dy) =>
                             F(floor => previewPlacementMove(floor, type, id, delta, dy)),
                           onPick: (type, id, extend) => {
+                            if (L === "flooring") return;
                             Xn();
                             We("select");
                             Ve({type, id}, extend);
@@ -7121,6 +7175,21 @@ function vd({
                     children: [
                       t.jsxs("defs", {
                         children: [
+                          b.rooms.map((room, index) => {
+                            if (!room.floorFinish) return null;
+                            const tile = floorPatternTile(room.floorFinish);
+                            if (!tile) return null;
+                            return t.jsx("pattern", {
+                              id: `${floorPatternPrefix}-floor-${index}`,
+                              patternUnits: "userSpaceOnUse",
+                              width: tile.widthM, height: tile.heightM,
+                              children: t.jsx("image", {
+                                href: tile.url,
+                                width: tile.widthM, height: tile.heightM,
+                                preserveAspectRatio: "none",
+                              }),
+                            }, room.id);
+                          }),
                           t.jsx("pattern", {
                             id: "minor-grid",
                             width: Xs,
@@ -7217,7 +7286,7 @@ function vd({
                             ),
                           ],
                         }),
-                      b.rooms.map((e) =>
+                      b.rooms.map((e, index) =>
                         t.jsxs(
                           "g",
                           {
@@ -7234,10 +7303,11 @@ function vd({
                             },
                             children: [
                               t.jsx("polygon", {
+                                style: e.floorFinish ? {fill: `url(#${floorPatternPrefix}-floor-${index}) #f7f8f6`} : undefined,
                                 points: e.polygon
                                   .map((n) => n.join(","))
                                   .join(" "),
-                                className: `room-shape ${Jt({ type: "room", id: e.id }) ? "selected" : ""} ${J && J.id !== e.id ? "dimmed" : ""}`,
+                                className: `room-shape ${flooringRoom?.id === e.id || Jt({ type: "room", id: e.id }) ? "selected" : ""} ${J && J.id !== e.id ? "dimmed" : ""}`,
                               }),
                               t.jsx("text", {
                                 x:
@@ -7247,7 +7317,7 @@ function vd({
                                   e.polygon.reduce((n, a) => n + a[1], 0) /
                                     e.polygon.length -
                                   0.08,
-                                className: `room-name ${(J == null ? void 0 : J.id) === e.id ? "selected" : ""}`,
+                                className: `room-name ${(flooringRoom ?? J)?.id === e.id ? "selected" : ""}`,
                                 children: e.name,
                               }),
                               t.jsxs("text", {
@@ -7258,7 +7328,7 @@ function vd({
                                   e.polygon.reduce((n, a) => n + a[1], 0) /
                                     e.polygon.length +
                                   0.2,
-                                className: `room-area ${(J == null ? void 0 : J.id) === e.id ? "selected" : ""}`,
+                                className: `room-area ${(flooringRoom ?? J)?.id === e.id ? "selected" : ""}`,
                                 children: [ri(e.polygon).toFixed(1), " m²"],
                               }),
                             ],
@@ -8890,7 +8960,7 @@ function vd({
                     children: [t.jsx(di, { size: 14 }), b.name],
                   }),
                   t.jsxs("span", {
-                    children: [pe.length || (D ? 1 : 0), " 个选中"],
+                    children: [flooringRoom ? 1 : pe.length || (D ? 1 : 0), " 个选中"],
                   }),
                   t.jsxs("span", {
                     className: ae ? "status-snap active" : "status-snap",

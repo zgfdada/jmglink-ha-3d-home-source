@@ -41,11 +41,18 @@ export type RoomCapabilityBindings = {
     shade?: Partial<Record<ShadeBindingRole, EntityBinding>>;
     security?: Partial<Record<SecurityBindingRole, EntityBinding>>;
 };
+export type FloorFinish = {
+    material: "wood" | "ceramic" | "stone" | "terrazzo";
+    style: "natural" | "warm" | "cool" | "dark";
+    lengthCm: number;
+    widthCm: number;
+};
 export type Room = {
     id: string;
     name: string;
     polygon: Vec2[];
     floorMaterialId?: string;
+    floorFinish?: FloorFinish;
     ceilingMaterialId?: string;
     haAreaId?: string;
     bindings?: RoomCapabilityBindings;

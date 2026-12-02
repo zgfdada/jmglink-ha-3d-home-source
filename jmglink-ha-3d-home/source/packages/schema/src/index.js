@@ -3,6 +3,7 @@ import {normalizePartMotionRules} from "./part-motion.js";
 import {normalizeCameraSettings} from './camera-settings.js';
 import { normalizeVanityMirrorCabinet } from "./vanity-mirror-cabinet.js";
 import { normalizeCurtainTrack } from "./curtain-track.js";
+import { normalizeFloorFinish } from "./room-flooring.js";
 
 export const CURRENT_PROJECT_VERSION = 7;
 const isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -371,11 +372,13 @@ export function normalizeFloorplanProject(value) {
         });
         const rooms = (Array.isArray(floor.rooms) ? floor.rooms : []).map((roomValue, roomIndex) => {
             const room = isRecord(roomValue) ? roomValue : {};
+            const floorFinish = normalizeFloorFinish(room.floorFinish);
             return {
                 id: text(room.id, `room-${index + 1}-${roomIndex + 1}`),
                 name: text(room.name, `房间 ${roomIndex + 1}`),
                 polygon: (Array.isArray(room.polygon) ? room.polygon : []).map((point) => vector2(point, [0, 0])),
                 floorMaterialId: optionalText(room.floorMaterialId),
+                ...(floorFinish && { floorFinish }),
                 ceilingMaterialId: optionalText(room.ceilingMaterialId),
                 haAreaId: optionalText(room.haAreaId),
                 bindings: normalizeRoomBindings(room.bindings),

@@ -14,6 +14,7 @@ import {useBeamSettings} from "../components/light-beam-settings.jsx";
 import {resolveBeamAngle} from "../domain/light-beam-settings.js";
 import OrbitStarfield from "../components/orbit-starfield.jsx";
 import {wallTintBlend} from "../domain/wall-appearance.js";
+import {floorPatternTile} from "../domain/room-flooring-texture.js";
 import {floorStackGap} from "../domain/floor-stack.js";
 import {isDoorSensorOpen} from "../domain/door-sensor.js";
 import {WALL_SHADOW_PROPS, SUN_SHADOW_PROPS, normalizeShadowIntensity} from '../domain/scene-shadows.js';
@@ -3647,6 +3648,7 @@ function Dt({
     ],
   });
 }
+const floorFinishRoughness = { wood: 0.72, ceramic: 0.36, stone: 0.57, terrazzo: 0.48 };
 function Rn({
   room: e,
   project: s,
@@ -3662,6 +3664,8 @@ function Rn({
   onFocus: h,
   onHover: m,
 }) {
+  const finish = e.floorFinish;
+  const tile = L.useMemo(() => floorPatternTile(finish), [finish?.material, finish?.style, finish?.lengthCm, finish?.widthCm]);
   const y = L.useMemo(() => {
       const p = e.polygon[0],
         v = new Le();
@@ -3726,6 +3730,15 @@ function Rn({
             ? $(E, k.glow, 0.06)
             : "#000000",
     M = n ? Math.max(g, l ? 0.052 + O * 0.078 : 0.008) : g;
+  // ShapeGeometry UVs are the floor coordinates in metres (x, -z). The
+  // texture's default flipY lines up its rows with the 2D plan's positive z.
+  const floorMap = tile && t.jsx("canvasTexture", {
+    attach: "map", args: [tile.canvas],
+    colorSpace: Xa.SRGBColorSpace, wrapS: Xa.RepeatWrapping, wrapT: Xa.RepeatWrapping,
+    repeat: [1 / tile.widthM, 1 / tile.heightM], anisotropy: 4,
+  });
+  const surfaceColor = tile ? (a || c ? $("#ffffff", E, a ? 0.23 : 0.12) : "#ffffff") : E;
+  const materialKey = tile ? "floor-finish" : "default-floor";
   return t.jsxs("group", {
     children: [
       t.jsxs("mesh", {
@@ -3743,16 +3756,18 @@ function Rn({
           t.jsx("shapeGeometry", { args: [y] }),
           j
             ? t.jsx("meshToonMaterial", {
-                color: E,
+                color: surfaceColor,
+                children: floorMap,
                 emissive: _,
                 emissiveIntensity: M * 0.58,
                 polygonOffset: !0,
                 polygonOffsetFactor: -1,
                 polygonOffsetUnits: -1,
-              })
+              }, materialKey)
             : t.jsx("meshPhysicalMaterial", {
-                color: E,
-                roughness: n ? (l ? 0.5 : 0.46) : 0.72,
+                color: surfaceColor,
+                children: floorMap,
+                roughness: tile ? floorFinishRoughness[finish.material] : n ? (l ? 0.5 : 0.46) : 0.72,
                 metalness: n ? 0.02 : 0.015,
                 clearcoat: n ? (l ? 0.18 : 0.2) : 0,
                 clearcoatRoughness: n ? 0.68 : 0.82,
@@ -3762,7 +3777,7 @@ function Rn({
                 polygonOffset: n,
                 polygonOffsetFactor: -1,
                 polygonOffsetUnits: -1,
-              }),
+              }, materialKey),
           d > 0 &&
             t.jsx(Y, {
               color:
