@@ -1,5 +1,9 @@
 # JMGLink HA 3D Home Custom
 
+> **本项目的 Custom 版可免费下载、安装、使用和更新。** 可直接从项目维护者的[官方安装仓库](https://github.com/zgfdada/jmglink-ha-3d-home-custom)获取。
+>
+> 使用交流请在 QQ 搜索 **图哥的小匣子交流群**，群号 **1080040413**。
+
 这是 Home Assistant 的 3D 家居可视化应用，保留 Ingress、Supervisor API、项目管理和 3D 控制能力。
 
 当前稳定 Add-on 版本为 `0.1.5-custom.40`，具体变化请查看 [版本更新日志](RELEASE_NOTES.md)。

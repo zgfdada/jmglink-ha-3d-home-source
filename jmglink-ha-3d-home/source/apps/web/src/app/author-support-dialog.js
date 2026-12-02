@@ -3,6 +3,7 @@
  * Original identifiers, TypeScript types, comments, and module boundaries were not present.
  */
 import { j as a } from "../vendor/three.js";
+import {community, wechatSupportQr} from "./project-community.js";
 function icon(name, paths) {
   return ({size = 24}) => a.jsx("svg", {
     width:size, height:size, viewBox:"0 0 24 24", fill:"none", stroke:"currentColor",
@@ -89,9 +90,9 @@ import "../vendor/hls.js";
   d = "977693919@qq.com",
   M = "mailto:" + d,
   R = "https://3dhome.web.700117.xyz/",
-  D = new URL("./support-wechat-pay.png",import.meta.url).href,
+  D = wechatSupportQr,
   T = [
-    {id:"qq-group",label:"QQ 交流群",src:new URL("./support-qq-group.png",import.meta.url).href},
+    {id:"qq-group",label:"QQ 交流群",src:community.qr},
     {id:"bilibili",label:"哔哩哔哩",src:new URL("./support-bilibili.png",import.meta.url).href},
   ];
 function E() {
@@ -329,9 +330,9 @@ function O({ onClose: s }) {
                     children: [
                       "本定制版由 ",
                       a.jsx("b", { children: "图哥（zgfdada）" }),
-                      " 持续维护。",
+                      " 持续维护，官方版本免费下载、安装、使用和更新。",
                       a.jsx("br", {}),
-                      "欢迎在 QQ 交流群反馈设备适配问题和使用建议。",
+                      `${community.name} · QQ 群号 ${community.number}`,
                     ],
                   }),
                   a.jsxs("div", {

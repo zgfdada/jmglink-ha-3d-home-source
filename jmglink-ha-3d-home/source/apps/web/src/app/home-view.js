@@ -2673,7 +2673,7 @@ function Qn({
   };
   const [styleDraft, setStyleDraft] = l.useState(null);
   const [discussionOpen,setDiscussionOpen]=l.useState(false);
-  const [resourceSettingsOpen,setResourceSettingsOpen]=l.useState(false);
+  const [systemConfigTab,setSystemConfigTab]=l.useState(null);
   const sceneAngle = l.useRef(null);
   const [shadowIntensity, setShadowIntensity] = l.useState(readShadowIntensity);
   const [celestialSettings,setCelestialSettings] = l.useState(readCelestialSettings);
@@ -3059,7 +3059,7 @@ function Qn({
       },
       [k, Q, F],
     );
-  const {rootRef:rotationRootRef,autoRotate:idleAutoRotate}=useIdleRotation(!orbit.enabled || sceneSuspended || walkthrough.mode!=='idle' || lightSettingsOpen || resourceSettingsOpen || discussionOpen || !!styleDraft || developmentMenuOpen || ee || E || !!v || !!L || !!q || !!cameraMonitorId, orbit.idleSeconds);
+  const {rootRef:rotationRootRef,autoRotate:idleAutoRotate}=useIdleRotation(!orbit.enabled || sceneSuspended || walkthrough.mode!=='idle' || lightSettingsOpen || systemConfigTab || discussionOpen || !!styleDraft || developmentMenuOpen || ee || E || !!v || !!L || !!q || !!cameraMonitorId, orbit.idleSeconds);
   const sidebarRef = useFloatingPanelDismiss(Ve, () => {G(false);k(undefined);ie(undefined);});
   const simulateAction=l.useCallback(action=>{
     const id=action.entityId;
@@ -3192,13 +3192,13 @@ function Qn({
             }),
           A && !sidebarVisible && walkthrough.mode === "idle" && e.jsx(HomePresence,{users:Ns,fallback:e.jsx(qt,{size:14})}),
           mt && e.jsx(On, { controls: ye, entityCount: _e, onChange: ds }),
-          e.jsxs("div", {className: "home-action-bar", children: [e.jsx(SidebarVisibilityToggle, {hidden: sidebarHidden, onToggleVisibility: toggleSidebarVisibility}), (ee || lightSettingsOpen) && e.jsx("div", {className:"home-tools-backdrop", onPointerDown:event=>event.stopPropagation(), onClick:()=>{I(false);setLightSettingsOpen(false);setResourceSettingsOpen(false);}}), e.jsxs("div", {
+          e.jsxs("div", {className: "home-action-bar", children: [e.jsx(SidebarVisibilityToggle, {hidden: sidebarHidden, onToggleVisibility: toggleSidebarVisibility}), (ee || lightSettingsOpen) && e.jsx("div", {className:"home-tools-backdrop", onPointerDown:event=>event.stopPropagation(), onClick:()=>{I(false);setLightSettingsOpen(false);setSystemConfigTab(null);}}), e.jsxs("div", {
             className: `home-tools ${ee ? "tools-open" : ""}`,
             "aria-label": "页面工具",
             children: [
               e.jsx("button", {
                 className: "home-tools-toggle",
-                onClick: () => {setLightSettingsOpen(false);setResourceSettingsOpen(false);I((n) => !n);},
+                onClick: () => {setLightSettingsOpen(false);setSystemConfigTab(null);I((n) => !n);},
                 "aria-label": ee ? "收起页面工具" : "展开页面工具",
                 "aria-expanded": ee,
                 "aria-haspopup": "menu",
@@ -3210,7 +3210,7 @@ function Qn({
                 role: "menu",
                 children: [
                   e.jsx("button", {className: "home-tools-item", role: "menuitem", onClick: () => {I(false);setLightSettingsOpen(true);}, children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"sun"}),e.jsx("span",{children:"环境光"})]})}),
-                  e.jsx("button",{className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);setResourceSettingsOpen(true);},children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"settings"}),e.jsx("span",{children:"系统配置"})]})}),
+                  e.jsx("button",{className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);setSystemConfigTab("资源中心");},children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"settings"}),e.jsx("span",{children:"系统配置"})]})}),
                   e.jsx("button", {className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);setLightSettingsOpen(false);if(walkthrough.mode!=='idle'){exitWalk();return;}k(void 0);ie(void 0);setWalkNotice('');setShowAllFloors(false);setWalkthrough({mode:'placing',spawn:null});},children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"walk"}),e.jsx("span",{children:walkthrough.mode==='idle'?'室内漫游':'退出室内漫游'})]})}),
                   e.jsxs("button", {
                     className: `home-tools-item quality-dock-action quality-${g}`,
@@ -3239,6 +3239,7 @@ function Qn({
                     e.jsx("button",{className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);onOpenSidebarDevelopmentCenter?.(showAllFloors ? SIDEBAR_OVERVIEW_ID : $);},children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"sidebar"}),e.jsx("span",{children:"侧边栏开发中心"})]})})
                   ]}),
                   e.jsx("button",{className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);setDiscussionOpen(true)},children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"discussion"}),e.jsx("span",{children:"需求及建议"})]})}),
+                  e.jsx("button",{className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);setSystemConfigTab("关于项目");},children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"about"}),e.jsx("span",{children:"免费使用与官方交流"})]})}),
                   Xe &&
                     a !== "loading" &&
                     e.jsxs("button", {
@@ -3257,7 +3258,7 @@ function Qn({
                 ],
               }),
             ],
-          }), discussionOpen && e.jsx(DiscussionDialog,{onClose:()=>setDiscussionOpen(false)}), resourceSettingsOpen && e.jsx(SystemConfig,{onClose:()=>setResourceSettingsOpen(false)}), styleDraft && e.jsx(HomeStyleEditor, {
+          }), discussionOpen && e.jsx(DiscussionDialog,{onClose:()=>setDiscussionOpen(false)}), systemConfigTab && e.jsx(SystemConfig,{initialTab:systemConfigTab,onClose:()=>setSystemConfigTab(null)}), styleDraft && e.jsx(HomeStyleEditor, {
             draft: styleDraft, styles: ue, onChange: setStyleDraft, onCancel: () => setStyleDraft(null),
             onCaptureAngle: () => sceneAngle.current?.(),
             onApply: () => {
