@@ -10,9 +10,9 @@ async function component(name) {
     entryPoints: [fileURLToPath(panelFile)], bundle: true, write: false,
     platform: "node", format: "esm", loader: {".css": "empty"},
   });
-  return (await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`)).default;
+  return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`);
 }
-const [RoomFlooringPanel, CabinetFinishesEditor] = await Promise.all([
+const [{default: RoomFlooringPanel, RoomFloorPattern}, {default: CabinetFinishesEditor}] = await Promise.all([
   component("room-flooring-panel"), component("cabinet-finishes-editor"),
 ]);
 
@@ -22,6 +22,18 @@ function nodes(element) {
   if (typeof element.type === "function") return nodes(element.type(element.props));
   return [element, ...nodes(element.props.children)];
 }
+
+test("the plan rotates the actual-size image around the shared plan origin", () => {
+  const tile = {widthM: 1.2, heightM: 0.2, url: "sample.png"};
+  for (const angle of [0, 37, 90, 270]) {
+    const pattern = RoomFloorPattern({id: "living", tile: {...tile, rotationDeg: angle}});
+    assert.equal(pattern.props.patternUnits, "userSpaceOnUse");
+    assert.equal(pattern.props.patternTransform, angle ? `rotate(${angle})` : undefined);
+    assert.deepEqual([pattern.props.width, pattern.props.height], [1.2, 0.2]);
+    assert.equal(pattern.props.children.props.href, tile.url);
+  }
+  assert.equal(RoomFloorPattern({id: "empty", tile: null}), null);
+});
 
 function textContent(element) {
   if (Array.isArray(element)) return element.map(textContent).join("");
@@ -42,12 +54,12 @@ test("an untouched room shows both selectors, retains its original floor, and wo
   const original = { id: "office", name: "书房" };
   const view = panel(original, next => changes.push(next));
   assert.deepEqual(changes, []);
-  assert.deepEqual(view.all.filter(el => el.type === "legend").map(textContent), ["质地", "风格", "铺法", "单块尺寸"]);
-  assert.deepEqual(view.all.filter(el => el.type === "fieldset").map(el => el.props.disabled), [false, true, true, true]);
+  assert.deepEqual(view.all.filter(el => el.type === "legend").map(textContent), ["质地", "风格", "铺法", "铺装方向", "单块尺寸"]);
+  assert.deepEqual(view.all.filter(el => el.type === "fieldset").map(el => el.props.disabled), [false, true, true, true, true]);
   assert.equal(view.button("木质").props["aria-pressed"], false);
   view.button("木质").props.onClick();
   assert.equal(changes.length, 1);
-  assert.deepEqual(changes[0].materialSettings.wood, { style: "natural", pattern: "staggered", lengthCm: 120, widthCm: 20 });
+  assert.deepEqual(changes[0].materialSettings.wood, { style: "natural", pattern: "staggered", lengthCm: 120, widthCm: 20, rotationDeg: 0 });
 });
 
 test("each material restores its own style, pattern and dimensions within each room", () => {
@@ -65,19 +77,22 @@ test("each material restores its own style, pattern and dimensions within each r
   render().button("蜂蜜橡木").props.onClick();
   render().button("人字拼").props.onClick();
   render().button("90 × 15").props.onClick();
+  render().button("180°").props.onClick();
   render().button("陶瓷").props.onClick();
   assert.equal(render().button("水泥灰").props["aria-pressed"], true);
+  assert.equal(render().button("0°").props["aria-pressed"], true);
   assert.equal(rooms[0].floorFinish.widthCm, 70);
   render().button("木质").props.onClick();
   assert.equal(render().button("蜂蜜橡木").props["aria-pressed"], true);
   assert.equal(render().button("人字拼").props["aria-pressed"], true);
   assert.equal(render().button("90 × 15").props["aria-pressed"], true);
+  assert.equal(render().button("180°").props["aria-pressed"], true);
   const livingFinish = rooms[0].floorFinish;
   render().all.find(el => el.type === "select").props.onChange({ target: { value: "kitchen" } });
   assert.equal(render().button("天然石材").props["aria-pressed"], true);
   assert.equal(render().button("深墨石纹").props["aria-pressed"], true);
   render().button("陶瓷").props.onClick();
-  assert.deepEqual(rooms[1].floorFinish.materialSettings.ceramic, { style: "natural", pattern: "straight", lengthCm: 60, widthCm: 60 });
+  assert.deepEqual(rooms[1].floorFinish.materialSettings.ceramic, { style: "natural", pattern: "straight", lengthCm: 60, widthCm: 60, rotationDeg: 0 });
   const field = render().input("单块宽度（厘米）");
   const invalid = { value: "", valueAsNumber: NaN };
   field.props.onBlur({ currentTarget: invalid });
@@ -85,14 +100,43 @@ test("each material restores its own style, pattern and dimensions within each r
   field.props.onBlur({ currentTarget: { valueAsNumber: 800 } });
   assert.equal(rooms[1].floorFinish.widthCm, 300);
   render().button("30 × 30").props.onClick();
-  assert.deepEqual(rooms[1].floorFinish.materialSettings.ceramic, { style: "natural", pattern: "straight", lengthCm: 30, widthCm: 30 });
+  assert.deepEqual(rooms[1].floorFinish.materialSettings.ceramic, { style: "natural", pattern: "straight", lengthCm: 30, widthCm: 30, rotationDeg: 0 });
   render().button("恢复原地面").props.onClick();
   assert.equal(rooms[1].floorFinish, undefined);
   assert.strictEqual(rooms[0].floorFinish, livingFinish);
 });
 
+test("direction presets and custom degrees commit once and retain their clockwise orientation", () => {
+  const room = {id: "office", name: "书房", floorFinish: {material: "wood"}};
+  const changes = [];
+  const render = () => panel(room, next => { changes.push(next); room.floorFinish = next; });
+  const angles = [0, 90, 180, 270];
+  const initial = render();
+  for (const angle of angles) {
+    const preset = initial.button(angle + "°");
+    assert.equal(preset.props["aria-pressed"], angle === 0);
+    assert.equal(nodes(preset).find(el => el.type === "path").props.transform, `rotate(${angle} 8 8)`);
+  }
+  initial.button("90°").props.onClick();
+  assert.equal(render().button("90°").props["aria-pressed"], true);
+  const input = () => render().input("自定义铺装角度");
+  const draft = {value: "45", valueAsNumber: 45};
+  draft.blur = () => input().props.onBlur({currentTarget: draft});
+  input().props.onKeyDown({key: "4", currentTarget: draft});
+  assert.equal(room.floorFinish.rotationDeg, 90);
+  input().props.onKeyDown({key: "Enter", preventDefault() {}, currentTarget: draft});
+  assert.equal(room.floorFinish.rotationDeg, 45);
+  assert.equal(input().props.defaultValue, 45);
+  assert.ok(angles.every(angle => render().button(angle + "°").props["aria-pressed"] === false));
+  input().props.onBlur({currentTarget: {valueAsNumber: -315}});
+  const empty = {value: "", valueAsNumber: NaN};
+  input().props.onBlur({currentTarget: empty});
+  assert.equal(Number(empty.value), 45);
+  assert.equal(changes.length, 2);
+});
+
 test("whole-house paving requires opening its dedicated confirmation and permits cancellation", () => {
-  const room = {id: "living", name: "客厅", floorFinish: {material: "wood", style: "dark", pattern: "chevron"}};
+  const room = {id: "living", name: "客厅", floorFinish: {material: "wood", style: "dark", pattern: "chevron", rotationDeg: 45}};
   const changes = [], applied = [];
   const props = {onApplyWholeHouse: finish => applied.push(finish)};
   const view = panel(room, change => changes.push(change), [room], () => {}, props);
@@ -111,6 +155,7 @@ test("whole-house paving requires opening its dedicated confirmation and permits
   view.button("确认通铺").props.onClick(event);
   assert.equal(applied.length, 1);
   assert.equal(applied[0].pattern, "chevron");
+  assert.equal(applied[0].rotationDeg, 45);
   const readOnly = panel(room, () => {}, [room], () => {}, {...props, readOnly: true});
   assert.equal(readOnly.button("全屋通铺").props.disabled, true);
   assert.equal(readOnly.button("确认通铺"), undefined);
@@ -146,6 +191,7 @@ test("self-leveling flooring hides tiling controls and retains room selection, s
   const initial = render();
   assert.deepEqual(initial.all.filter(el => el.type === "legend").map(textContent), ["质地", "风格"]);
   assert.equal(initial.input("单块长度（厘米）"), undefined);
+  assert.equal(initial.input("自定义铺装角度"), undefined);
   assert.ok(initial.all.some(el => el.type === "select" && el.props.value === room.id));
   const alternative = resin.styles.find(style => style.id !== room.floorFinish.style);
   initial.button(alternative.label).props.onClick();

@@ -3668,7 +3668,7 @@ function Rn({
   onHover: m,
 }) {
   const finish = e.floorFinish;
-  const tile = L.useMemo(() => floorPatternTile(finish), [finish?.material, finish?.style, finish?.pattern, finish?.lengthCm, finish?.widthCm]);
+  const tile = L.useMemo(() => floorPatternTile(finish), [finish?.material, finish?.style, finish?.pattern, finish?.lengthCm, finish?.widthCm, finish?.rotationDeg]);
   const y = L.useMemo(() => {
       const p = e.polygon[0],
         v = new Le();
@@ -3733,11 +3733,12 @@ function Rn({
             ? $(E, k.glow, 0.06)
             : "#000000",
     M = n ? Math.max(g, l ? 0.052 + O * 0.078 : 0.008) : g;
-  // ShapeGeometry UVs are the floor coordinates in metres (x, -z). The
-  // texture's default flipY lines up its rows with the 2D plan's positive z.
+  // ShapeGeometry UVs are in world metres (x, -z). A clockwise plan angle
+  // becomes negative here. Three rotates about (0,0) before applying repeat.
   const floorMap = tile && t.jsx("canvasTexture", {
     attach: "map", args: [tile.canvas],
     colorSpace: Xa.SRGBColorSpace, wrapS: Xa.RepeatWrapping, wrapT: Xa.RepeatWrapping,
+    rotation: -Xa.MathUtils.degToRad(tile.rotationDeg),
     repeat: [1 / tile.widthM, 1 / tile.heightM], anisotropy: 4,
   });
   const surfaceColor = tile ? (a || c ? $("#ffffff", E, a ? 0.23 : 0.12) : "#ffffff") : E;

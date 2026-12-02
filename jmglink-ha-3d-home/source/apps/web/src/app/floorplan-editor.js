@@ -1,6 +1,6 @@
 import {placedModelDimensions,placementScale,footprintCorner,dragDeviceSize} from "../domain/placement-dimensions.js";
 import {PlacementDimensions} from "../components/placement-dimensions.jsx";
-import RoomFlooringPanel, {RoomFlooringIcon} from "../components/room-flooring-panel.jsx";
+import RoomFlooringPanel, {RoomFlooringIcon, RoomFloorPattern} from "../components/room-flooring-panel.jsx";
 import CabinetFinishesEditor from "../components/cabinet-finishes-editor.jsx";
 import {floorPatternTile} from "../domain/room-flooring-texture.js";
 import {applyWholeHouseFlooring} from "../domain/whole-house-flooring.js";
@@ -7182,21 +7182,11 @@ function vd({
                     children: [
                       t.jsxs("defs", {
                         children: [
-                          b.rooms.map((room, index) => {
-                            if (!room.floorFinish) return null;
-                            const tile = floorPatternTile(room.floorFinish);
-                            if (!tile) return null;
-                            return t.jsx("pattern", {
+                          b.rooms.map((room, index) =>
+                            room.floorFinish && t.jsx(RoomFloorPattern, {
                               id: `${floorPatternPrefix}-floor-${index}`,
-                              patternUnits: "userSpaceOnUse",
-                              width: tile.widthM, height: tile.heightM,
-                              children: t.jsx("image", {
-                                href: tile.url,
-                                width: tile.widthM, height: tile.heightM,
-                                preserveAspectRatio: "none",
-                              }),
-                            }, room.id);
-                          }),
+                              tile: floorPatternTile(room.floorFinish),
+                            }, room.id)),
                           t.jsx("pattern", {
                             id: "minor-grid",
                             width: Xs,

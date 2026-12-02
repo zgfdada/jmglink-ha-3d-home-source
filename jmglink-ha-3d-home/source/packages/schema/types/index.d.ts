@@ -46,11 +46,13 @@ export type FloorMaterialId = TiledFloorMaterialId | "selfLeveling";
 export type FloorPattern = "straight" | "staggered" | "herringbone" | "chevron";
 export type TiledFloorSettings = {
     style: string;
+    /** Clockwise in plan around the project origin, in degrees. Older projects default to zero. */
+    rotationDeg?: number;
     lengthCm: number;
     widthCm: number;
     pattern?: FloorPattern;
 };
-export type SeamlessFloorSettings = { style: string; lengthCm?: never; widthCm?: never; pattern?: never };
+export type SeamlessFloorSettings = { style: string; lengthCm?: never; widthCm?: never; pattern?: never; rotationDeg?: never };
 export type FloorMaterialSettings = TiledFloorSettings | SeamlessFloorSettings;
 export type FloorFinish = ((TiledFloorSettings & { material: TiledFloorMaterialId }) |
     (SeamlessFloorSettings & { material: "selfLeveling" })) & {

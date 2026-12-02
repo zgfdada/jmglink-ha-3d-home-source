@@ -62,6 +62,7 @@ function normalizeSettings(material, value) {
         pattern: FLOOR_PATTERNS.some(item => item.id === value?.pattern) ? value.pattern : material.pattern,
         lengthCm: tileDimension(value?.lengthCm, material.lengthCm),
         widthCm: tileDimension(value?.widthCm, material.widthCm),
+        rotationDeg: Number.isFinite(value?.rotationDeg) ? ((Math.round(value.rotationDeg) % 360) + 360) % 360 : 0,
     };
 }
 
@@ -106,6 +107,6 @@ export function applyRoomFloorFinish(existing, source) {
     const current = normalizeFloorFinish(existing);
     if (current?.material === next.material && current.style === next.style &&
         current.pattern === next.pattern && current.lengthCm === next.lengthCm &&
-        current.widthCm === next.widthCm) return existing;
+        current.widthCm === next.widthCm && current.rotationDeg === next.rotationDeg) return existing;
     return withActiveSettings(next.material, next.materialSettings[next.material], current?.materialSettings);
 }

@@ -37,6 +37,21 @@ function recordingCanvas() {
   return canvas;
 }
 
+test("changing direction reuses the same plank artwork and physical size", t => {
+  const original = globalThis.document;
+  globalThis.document = { createElement: recordingCanvas };
+  t.after(() => original === undefined ? delete globalThis.document : globalThis.document = original);
+  const finish = {material: "wood", style: "natural", lengthCm: 120, widthCm: 20, pattern: "herringbone"};
+  const legacy = floorPatternTile(finish);
+  assert.equal(legacy.rotationDeg, 0);
+  finish.rotationDeg = -90;
+  const rotated = floorPatternTile(finish);
+  assert.equal(rotated.rotationDeg, 270);
+  assert.equal(rotated.canvas, legacy.canvas);
+  assert.deepEqual([rotated.widthM, rotated.heightM], [legacy.widthM, legacy.heightM]);
+  assert.equal(floorPatternTile({material: "selfLeveling", rotationDeg: 45}).rotationDeg, 0);
+});
+
 test("continuous mineral and resin finishes cover the entire surface without grout or a unit-size dependency", t => {
   const original = globalThis.document;
   globalThis.document = { createElement: recordingCanvas };
@@ -186,32 +201,53 @@ test("all four bonds produce distinct artwork and diagonal geometry follows the 
   }
 });
 
-test("the editor and home scene use the shared repeat on an irregular room and keep legacy floor materials", async t => {
+test("editor and home rotate the shared flooring repeat in world metres across adjacent rooms and keep legacy floors", async t => {
   const original = globalThis.document;
   globalThis.document = { createElement: recordingCanvas };
   t.after(() => original === undefined ? delete globalThis.document : globalThis.document = original);
   const source = await readFile(new URL("../apps/web/src/app/scene.js", import.meta.url), "utf8");
   const roomComponent = source.slice(source.indexOf("const floorFinishRoughness"), source.indexOf("const FurnitureColorOverride"));
   const jsx = (type, props) => ({ type, props });
+  const memos = [];
+  let hook = 0;
+  const useMemo = (fn, deps) => {
+    const i = hook++;
+    if (!memos[i] || deps.some((value, j) => !Object.is(value, memos[i].deps[j]))) {
+      memos[i] = { value: fn(), deps };
+    }
+    return memos[i].value;
+  };
   const bindings = {
-    t: { jsx, jsxs: jsx }, L: { useMemo: fn => fn(), useContext: () => null },
+    t: { jsx, jsxs: jsx }, L: { useMemo, useContext: () => null },
     Xa: THREE, Le: THREE.Shape, Ps: () => [0, 0], floorPatternTile,
     ue: () => "glass", ge: () => ({}), HomeStyleOverrides: {}, Bt: () => "#bbbbbb",
     Te: () => "#aa9966", Qe: value => value, $: color => color, Y: {},
   };
   const render = new Function(...Object.keys(bindings), roomComponent + "\nreturn Rn;")(...Object.values(bindings));
   const polygon = [[-2, 1], [3, 1], [3, 2.4], [0.2, 2.4], [0.2, 4], [-2, 4]];
-  const roomMesh = (floorFinish, presentation, points = polygon) => render({ room: { polygon: points, floorFinish }, presentation }).props.children[0];
+  const roomMesh = (floorFinish, presentation, points = polygon) => {
+    hook = 0;
+    return render({ room: { polygon: points, floorFinish }, presentation }).props.children[0];
+  };
   for (const presentation of [false, true]) {
     assert.equal(roomMesh(undefined, presentation).props.children[1].props.children, null);
   }
-  const repeat = n => (n % 1 + 1) % 1;
+  const samePhase = (sample, expected) => {
+    const delta = sample - expected;
+    assert.ok(Math.abs(delta - Math.round(delta)) < 1e-6, "UV phase " + sample + " vs " + expected);
+  };
   const neighbor = [[3, 1], [4.1, 1], [4.1, 2.4], [3, 2.4]];
   const finishes = ["straight", "staggered", "herringbone", "chevron"].map(pattern =>
     ({ material: "stone", style: "cool", lengthCm: 90, widthCm: 60, pattern }));
   finishes.push({ material: "selfLeveling", style: "dove" });
+  finishes.push({ material: "selfLeveling", style: "dove", rotationDeg: 90 });
+  for (const rotationDeg of [90, 37, -65]) {
+    finishes.push({material: "wood", style: "warm", lengthCm: 150, widthCm: 15, pattern: "straight", rotationDeg});
+  }
   for (const finish of finishes) {
     const tile = floorPatternTile(finish);
+    const angle = (finish.material === "selfLeveling" ? 0 : finish.rotationDeg ?? 0) * Math.PI / 180;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
     for (const presentation of [false, true]) {
       for (const room of [polygon, neighbor]) {
         const [shapeNode, material] = roomMesh(finish, presentation, room).props.children;
@@ -224,12 +260,23 @@ test("the editor and home scene use the shared repeat on an irregular room and k
         map.wrapS = props.wrapS;
         map.wrapT = props.wrapT;
         map.repeat.set(...props.repeat);
+        map.rotation = props.rotation ?? 0;
         map.updateMatrix();
         for (let i = 0; i < geo.attributes.position.count; i++) {
           const pos = geo.attributes.position;
           const uv = map.transformUv(new THREE.Vector2().fromBufferAttribute(geo.attributes.uv, i));
-          assert.ok(Math.abs(repeat(uv.x) - repeat(pos.getX(i) / tile.widthM)) < 1e-6);
-          assert.ok(Math.abs(repeat(uv.y) - repeat(-pos.getY(i) / tile.heightM)) < 1e-6);
+          const x = pos.getX(i), z = -pos.getY(i);
+          samePhase(uv.x, (cos * x + sin * z) / tile.widthM);
+          samePhase(uv.y, (-sin * x + cos * z) / tile.heightM);
+        }
+        // Walk through one horizontal then one vertical repeat in the rotated
+        // plan; both displacements must land back on the same source texel.
+        const origin = new THREE.Vector2(0.19, -0.63);
+        const initial = map.transformUv(origin.clone());
+        for (const [dx,dz] of [[tile.widthM*cos, tile.widthM*sin], [-tile.heightM*sin, tile.heightM*cos]]) {
+          const after = map.transformUv(new THREE.Vector2(origin.x + dx, origin.y - dz));
+          samePhase(after.x, initial.x);
+          samePhase(after.y, initial.y);
         }
         geo.dispose();
         map.dispose();

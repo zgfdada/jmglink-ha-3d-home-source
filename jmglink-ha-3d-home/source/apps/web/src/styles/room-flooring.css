@@ -34,6 +34,16 @@
 .room-flooring-materials .room-flooring-swatch { height: 34px; }
 .room-flooring-patterns svg { width: 100%; height: 24px; color: var(--muted); border-radius: 4px; background: var(--surface); }
 .room-flooring-patterns [aria-pressed=true] svg { color: var(--selection); }
+.room-flooring-directions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.room-flooring-directions button {
+  display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 32px; padding: 4px 3px;
+  font-variant-numeric: tabular-nums;
+}
+.room-flooring-angle-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; margin-top: 8px; }
+.room-flooring-angle { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.room-flooring-angle .room-flooring-number { width: 90px; min-height: 32px; padding: 0 6px; }
+.room-flooring-angle svg { flex-shrink: 0; color: var(--selection); }
+.room-flooring-angle-row small { color: var(--muted); font-size: 11px; }
 .room-flooring-styles button { display: flex; align-items: center; text-align: left; line-height: 1.3; overflow-wrap: anywhere; gap: 6px; padding: 4px 6px; min-height: 36px; }
 .room-flooring-styles .room-flooring-swatch { width: 33px; height: 26px; flex-shrink: 0; background-size: auto 140%; }
 .room-flooring-collection { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 3px 8px; margin: 0 0 6px; font-size: 11px; color: var(--muted); }

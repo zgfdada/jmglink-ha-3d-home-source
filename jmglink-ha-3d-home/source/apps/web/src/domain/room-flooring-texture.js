@@ -326,7 +326,7 @@ function patternArtwork(finish, layout) {
 export function floorPatternTile(value) {
   const finish = normalizeFloorFinish(value);
   if (!finish) return null;
-  const key = [finish.material, finish.style, finish.pattern, finish.lengthCm, finish.widthCm].join(":");
+  const key = [finish.material, finish.style, finish.pattern, finish.lengthCm, finish.widthCm, finish.rotationDeg].join(":");
   const active = liveFinishes.get(value);
   if (active?.key === key) return active.tile;
   const layout = floorPatternLayout(finish);
@@ -335,6 +335,7 @@ export function floorPatternTile(value) {
   const tile = {
     canvas: source.canvas,
     roughness: source.roughness,
+    rotationDeg: finish.rotationDeg ?? 0,
     widthM: layout.widthCm / 100,
     heightM: layout.heightCm / 100,
     get url() { return source.url; },

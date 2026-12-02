@@ -34,6 +34,14 @@ export function RoomFlooringIcon({size = 20}) {
   </svg>;
 }
 
+export function RoomFloorPattern({id, tile}) {
+  if (!tile) return null;
+  return <pattern id={id} patternUnits="userSpaceOnUse" width={tile.widthM} height={tile.heightM}
+    patternTransform={tile.rotationDeg ? `rotate(${tile.rotationDeg})` : undefined}>
+    <image href={tile.url} width={tile.widthM} height={tile.heightM} preserveAspectRatio="none" />
+  </pattern>;
+}
+
 function Swatch({finish, color}) {
   const tile = floorPatternTile(finish);
   return <span aria-hidden="true" className="room-flooring-swatch"
@@ -66,6 +74,51 @@ function SizeField({label, value, onCommit}) {
       <span>cm</span>
     </span>
   </label>;
+}
+
+function DirectionArrow({angle}) {
+  return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+    <path d="M2 8h11m-5-5 5 5-5 5" transform={`rotate(${angle} 8 8)`}
+      fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>;
+}
+
+function DirectionField({finish, readOnly, onChange}) {
+  const value = finish?.rotationDeg;
+  function commit(angle) {
+    if (!finish || readOnly || !Number.isFinite(angle)) return value ?? "";
+    const next = updateFloorFinish(finish, {rotationDeg: angle});
+    if (next.rotationDeg !== value) onChange(next);
+    return next.rotationDeg;
+  }
+  return <fieldset disabled={readOnly || !finish}>
+    <legend>铺装方向</legend>
+    <div className="room-flooring-directions">
+      {[0, 90, 180, 270].map(angle => <button key={angle} type="button"
+        aria-pressed={value === angle} onClick={() => commit(angle)}>
+        <DirectionArrow angle={angle} />{angle}°
+      </button>)}
+    </div>
+    <div className="room-flooring-angle-row">
+      <label className="room-flooring-angle">
+        <span>自定义角度</span>
+        <span className="room-flooring-number">
+          {value != null && <DirectionArrow angle={value} />}
+          <input key={value} type="number" inputMode="decimal" step="1" defaultValue={value ?? ""}
+            aria-label="自定义铺装角度"
+            onKeyDown={event => {
+              if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
+            }}
+            onBlur={event => {
+              const input = event.currentTarget;
+              input.value = commit(input.valueAsNumber);
+            }} />
+          <span>°</span>
+        </span>
+      </label>
+      <small>户型图向右为 0°，顺时针旋转</small>
+    </div>
+  </fieldset>;
 }
 
 function WholeHouseAction({finish, onApply, disabled}) {
@@ -150,6 +203,7 @@ export default function RoomFlooringPanel({rooms, room, onRoom, onChange, onAppl
           </button>)}
         </div>
       </fieldset>
+      <DirectionField key={`${room.id}:${material?.id ?? ""}`} finish={finish} readOnly={readOnly} onChange={onChange} />
       <fieldset disabled={readOnly || !material}>
         <legend>单块尺寸</legend>
         {material && <div className="room-flooring-sizes">
@@ -166,7 +220,7 @@ export default function RoomFlooringPanel({rooms, room, onRoom, onChange, onAppl
       </fieldset>
     </>}
     {material && <div className="room-flooring-actions">
-      <WholeHouseAction key={[room.id, finish.material, finish.style, finish.pattern, finish.lengthCm, finish.widthCm].join(":")}
+      <WholeHouseAction key={[room.id, finish.material, finish.style, finish.pattern, finish.rotationDeg, finish.lengthCm, finish.widthCm].join(":")}
         finish={finish} onApply={onApplyWholeHouse} disabled={readOnly} />
       <button type="button" disabled={readOnly} className="room-flooring-reset" onClick={() => onChange(undefined)}>恢复原地面</button>
     </div>}
