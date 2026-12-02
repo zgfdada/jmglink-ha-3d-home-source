@@ -4,6 +4,7 @@ import {normalizeCameraSettings} from './camera-settings.js';
 import { normalizeVanityMirrorCabinet } from "./vanity-mirror-cabinet.js";
 import { normalizeCurtainTrack } from "./curtain-track.js";
 import { normalizeFloorFinish } from "./room-flooring.js";
+import { normalizeCabinetColor, normalizeCabinetFinishes } from "./cabinet-finishes.js";
 
 export const CURRENT_PROJECT_VERSION = 7;
 const isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -205,6 +206,8 @@ export function normalizeFurniture(value, floorId) {
     const defaultCabinetWidth = finite(source.width, sourceSize.width, 0.2, 20);
     const cabinetSegments = kind === "cabinet" ? normalizeCabinetSegments(source.cabinetSegments, defaultCabinetWidth, cabinetDepth) : undefined;
     const cabinetBounds = kind === "cabinet" ? getCabinetBounds(cabinetSegments) : undefined;
+    const cabinetFinishes = kind === "cabinet" ? normalizeCabinetFinishes(source.cabinetFinishes) : undefined;
+    const cabinetColor = kind === "cabinet" ? normalizeCabinetColor(source.color) : undefined;
     const cabinetHeight = finite(source.height, size.height, 0.2, 12);
     const cabinetDoorCount = kind === "cabinet" ? Math.max(1, Math.min(12, Math.round(finite(source.cabinetDoorCount, 3, 1, 12)))) : undefined;
     const cabinetSectionOneHeight = kind === "cabinet" && cabinetStyle === "segmented" ? finite(source.cabinetSectionOneHeight, cabinetHeight * 0.38, 0.1, Math.max(0.1, cabinetHeight - 0.1)) : undefined;
@@ -230,6 +233,8 @@ export function normalizeFurniture(value, floorId) {
         ...(vanityDimensions ? { vanityHeight: vanityDimensions.vanityHeight, basinWidth: vanityDimensions.basinWidth, basinDepth: vanityDimensions.basinDepth, mirrorWidth: vanityDimensions.mirrorWidth, mirrorDepth: vanityDimensions.mirrorDepth, mirrorHeight: vanityDimensions.mirrorHeight, mirrorGap: vanityDimensions.mirrorGap } : {}),
         ...(kind === "shower_enclosure" ? { showerStyle, showerCornerCut } : {}),
         ...(kind === "cabinet" ? { cabinetDepth, cabinetSegments, cabinetStyle: cabinetStyle ?? "base", cabinetDoorCount, ...(cabinetStyle === "segmented" ? { cabinetSectionOneHeight, cabinetHollowHeight, cabinetUpperDepth } : {}) } : {}),
+        ...(cabinetFinishes && { cabinetFinishes }),
+        ...(cabinetColor && { color: cabinetColor }),
         elevation: finite(source.elevation, 0, 0, 12),
         modelId: typeof source.modelId === "string" && source.modelId ? source.modelId : undefined,
         name: optionalText(source.name),

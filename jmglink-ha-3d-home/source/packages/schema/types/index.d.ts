@@ -41,11 +41,17 @@ export type RoomCapabilityBindings = {
     shade?: Partial<Record<ShadeBindingRole, EntityBinding>>;
     security?: Partial<Record<SecurityBindingRole, EntityBinding>>;
 };
-export type FloorFinish = {
-    material: "wood" | "ceramic" | "stone" | "terrazzo";
+export type FloorMaterialId = "wood" | "ceramic" | "stone" | "terrazzo";
+export type FloorPattern = "straight" | "staggered" | "herringbone" | "chevron";
+export type FloorMaterialSettings = {
     style: "natural" | "warm" | "cool" | "dark";
     lengthCm: number;
     widthCm: number;
+    pattern?: FloorPattern;
+};
+export type FloorFinish = FloorMaterialSettings & {
+    material: FloorMaterialId;
+    materialSettings?: Partial<Record<FloorMaterialId, FloorMaterialSettings>>;
 };
 export type Room = {
     id: string;
@@ -118,6 +124,9 @@ export type CabinetSegment = {
     isDoorFront?: boolean;
 };
 export type CabinetStyle = "base" | "tall" | "tv" | "shelf" | "sideboard" | "shoe" | "bedside" | "segmented";
+export type CabinetFinishMaterial = "matte" | "wood" | "lacquer" | "metal";
+export type CabinetPartFinish = { color?: string; material?: CabinetFinishMaterial };
+export type CabinetFinishes = { body?: CabinetPartFinish; doors?: CabinetPartFinish };
 export type FurniturePlacement = {
     id: string;
     kind: FurnitureKind;
@@ -146,6 +155,9 @@ export type FurniturePlacement = {
     cabinetSegments?: CabinetSegment[];
     /** Visual construction applied to the selected cabinet door/front edge. */
     cabinetStyle?: CabinetStyle;
+    /** Legacy cabinet color; per-part overrides take precedence. */
+    color?: string;
+    cabinetFinishes?: CabinetFinishes;
     /** Number of visible doors/panels across each configured cabinet front. */
     cabinetDoorCount?: number;
     /** Height of the lower section for segmented cabinets. */

@@ -1,7 +1,9 @@
 import {placedModelDimensions,placementScale,footprintCorner,dragDeviceSize} from "../domain/placement-dimensions.js";
 import {PlacementDimensions} from "../components/placement-dimensions.jsx";
 import RoomFlooringPanel, {RoomFlooringIcon} from "../components/room-flooring-panel.jsx";
+import CabinetFinishesEditor from "../components/cabinet-finishes-editor.jsx";
 import {floorPatternTile} from "../domain/room-flooring-texture.js";
+import {applyWholeHouseFlooring} from "../domain/whole-house-flooring.js";
 import {createProjectSaveSession,finishProjectSave} from "../domain/project-save-session.js";
 import {formatProjectSaveError} from "../domain/project-save-error.js";
 import SaveErrorToast from "../components/save-error-toast.jsx";
@@ -6842,6 +6844,11 @@ function vd({
                 rooms: b.rooms,
                 onRoom: setFlooringRoomId,
                 onChange: updateRoomFloorFinish,
+                onApplyWholeHouse: finish => {
+                  if (!flooringRoom || saveSession.current.blocked) return;
+                  const next = applyWholeHouseFlooring(P, finish);
+                  if (next !== P) ht(project => project === P ? next : applyWholeHouseFlooring(project, finish));
+                },
                 readOnly: saveSession.current.blocked,
               }),
               (L === "blueprint" || L === "calibrate") &&
@@ -9748,6 +9755,20 @@ function vd({
                         }),
                       ],
                     }),
+                    R.kind === "cabinet" && t.jsx(CabinetFinishesEditor, {
+                      value: R.cabinetFinishes,
+                      readOnly: saveSession.current.blocked,
+                      onChange: cabinetFinishes => F(floor => ({
+                        ...floor,
+                        furniture: floor.furniture.map(item => {
+                          if (item.id !== R.id) return item;
+                          if (cabinetFinishes) return {...item, cabinetFinishes};
+                          const updated = {...item};
+                          delete updated.cabinetFinishes;
+                          return updated;
+                        }),
+                      })),
+                    }, R.id),
                     t.jsxs("div", {
                       className: "property-section",
                       children: [

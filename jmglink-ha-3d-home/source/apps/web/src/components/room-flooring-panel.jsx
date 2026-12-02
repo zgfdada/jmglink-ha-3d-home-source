@@ -1,14 +1,30 @@
 import {a as React} from "../vendor/react.js";
-import {FLOOR_MATERIALS, FLOOR_STYLES, MIN_FLOOR_TILE_CM, MAX_FLOOR_TILE_CM} from "../../../../packages/schema/src/room-flooring.js";
+import {
+  FLOOR_MATERIALS, FLOOR_PATTERNS, MIN_FLOOR_TILE_CM, MAX_FLOOR_TILE_CM,
+  normalizeFloorFinish, switchFloorMaterial, updateFloorFinish,
+} from "../../../../packages/schema/src/room-flooring.js";
 import {floorPatternTile} from "../domain/room-flooring-texture.js";
 import "../styles/room-flooring.css";
 
-const sizes = {
-  wood: [[90, 15], [120, 20], [150, 22]],
-  ceramic: [[30, 30], [60, 60], [80, 80]],
-  stone: [[60, 60], [90, 60], [120, 60]],
-  terrazzo: [[30, 30], [60, 60], [90, 90]],
+const patternSketch = {
+  straight: "M0 8h48M0 16h48M8 0v24M24 0v24M40 0v24",
+  staggered: "M0 8h48M0 16h48M8 0v8m16-8v8m16-8v8M0 8v8m16-8v8m16-8v8m16-8v8M8 16v8m16-8v8m16-8v8",
+  chevron: "M0 0v24M16 0v24M32 0v24M48 0v24M-16 0 0 12 16 0 32 12 48 0m-64 8L0 20 16 8l16 12L48 8m-64 8L0 28l16-12 16 12 16-12M0 4 16-8 32 4 48-8",
 };
+
+// A diagonal band of horizontal boards interlocks with the next band of vertical boards.
+function herringboneSketch() {
+  const boards = [];
+  for (let row = -4; row < 9; row++) {
+    for (let col = -3; col < 12; col++) {
+      const band = ((row + col) % 4 + 4) % 4;
+      if (band === 0) boards.push(`M${col * 6} ${row * 6}h12v6h-12z`);
+      if (band === 2) boards.push(`M${col * 6} ${row * 6}h6v12h-6z`);
+    }
+  }
+  return boards.join("");
+}
+patternSketch.herringbone = herringboneSketch();
 
 export function RoomFlooringIcon({size = 20}) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24"
@@ -44,19 +60,32 @@ function SizeField({label, value, onCommit}) {
   </label>;
 }
 
-export default function RoomFlooringPanel({rooms, room, onRoom, onChange, readOnly}) {
+function WholeHouseAction({finish, onApply, disabled}) {
+  if (disabled || !onApply) return <button type="button" disabled>全屋通铺</button>;
+  function close(event) {
+    event.currentTarget.closest("details").open = false;
+  }
+  return <details className="room-flooring-whole-house">
+    <summary>全屋通铺</summary>
+    <div className="room-flooring-confirm">
+      <p>将当前地砖铺到所有楼层的每个房间，覆盖已有铺装。</p>
+      <button type="button" onClick={close}>取消</button>
+      <button type="button" className="room-flooring-apply" onClick={event => {
+        close(event);
+        onApply(finish);
+      }}>确认通铺</button>
+    </div>
+  </details>;
+}
+
+export default function RoomFlooringPanel({rooms, room, onRoom, onChange, onApplyWholeHouse, readOnly}) {
   if (!room) return <p className="resource-panel-content room-flooring-empty">画出闭合的墙体后，即可为房间铺设地砖。</p>;
-  const finish = room.floorFinish;
+  const finish = normalizeFloorFinish(room.floorFinish);
   const material = FLOOR_MATERIALS.find(item => item.id === finish?.material);
-  const styleId = finish?.style ?? "natural";
   const sampleMaterial = material ?? FLOOR_MATERIALS[0];
-  function chooseMaterial(next) {
-    if (next.id === material?.id) return;
-    const useDefaultSize = !material ||
-      (finish.lengthCm === material.lengthCm && finish.widthCm === material.widthCm);
-    onChange({material: next.id, style: styleId,
-      lengthCm: useDefaultSize ? next.lengthCm : finish.lengthCm,
-      widthCm: useDefaultSize ? next.widthCm : finish.widthCm});
+  const sample = finish ?? switchFloorMaterial(undefined, sampleMaterial.id);
+  function update(patch) {
+    onChange(updateFloorFinish(finish, patch));
   }
   return <div className="resource-panel-content room-flooring-panel">
     <label className="room-flooring-room">
@@ -69,8 +98,8 @@ export default function RoomFlooringPanel({rooms, room, onRoom, onChange, readOn
       <legend>质地</legend>
       <div className="room-flooring-materials">
         {FLOOR_MATERIALS.map(item => <button key={item.id} type="button" aria-pressed={item.id === material?.id}
-          onClick={() => chooseMaterial(item)}>
-          <Swatch finish={{material: item.id, style: styleId, lengthCm: item.lengthCm, widthCm: item.widthCm}} />
+          onClick={() => { if (item.id !== material?.id) onChange(switchFloorMaterial(finish, item.id)); }}>
+          <Swatch finish={switchFloorMaterial(finish, item.id)} />
           <strong>{item.label}</strong>
         </button>)}
       </div>
@@ -79,26 +108,42 @@ export default function RoomFlooringPanel({rooms, room, onRoom, onChange, readOn
     <fieldset disabled={readOnly || !material}>
       <legend>风格</legend>
       <div className="room-flooring-styles">
-        {FLOOR_STYLES.map(style => <button key={style.id} type="button" aria-pressed={!!material && style.id === styleId}
-          onClick={() => { if (style.id !== styleId) onChange({...finish, style: style.id}); }}>
-          <Swatch finish={{...sampleMaterial, material: sampleMaterial.id, style: style.id}} />{style.label}
+        {sampleMaterial.styles.map(style => <button key={style.id} type="button" aria-pressed={style.id === finish?.style}
+          onClick={() => { if (style.id !== finish?.style) update({style: style.id}); }}>
+          <Swatch finish={{...sample, style: style.id}} />{style.label}
+        </button>)}
+      </div>
+    </fieldset>
+    <fieldset disabled={readOnly || !material}>
+      <legend>铺法</legend>
+      <div className="room-flooring-patterns">
+        {FLOOR_PATTERNS.map(pattern => <button key={pattern.id} type="button" aria-pressed={pattern.id === finish?.pattern}
+          onClick={() => { if (pattern.id !== finish?.pattern) update({pattern: pattern.id}); }}>
+          <svg aria-hidden="true" viewBox="0 0 48 24" width="48" height="24">
+            <path d={patternSketch[pattern.id]} transform={pattern.id === "herringbone" ? "rotate(45 24 12)" : undefined}
+              fill="none" stroke="currentColor" strokeWidth="1.25" />
+          </svg>{pattern.label}
         </button>)}
       </div>
     </fieldset>
     <fieldset disabled={readOnly || !material}>
       <legend>单块尺寸</legend>
       {material && <div className="room-flooring-sizes">
-        {sizes[material.id].map(([lengthCm,widthCm]) => {
+        {material.sizes.map(([lengthCm,widthCm]) => {
           const active = finish.lengthCm === lengthCm && finish.widthCm === widthCm;
-          return <button key={lengthCm} type="button" aria-pressed={active}
-            onClick={() => { if (!active) onChange({...finish,lengthCm,widthCm}); }}>{lengthCm} × {widthCm}</button>;
+          return <button key={`${lengthCm}x${widthCm}`} type="button" aria-pressed={active}
+            onClick={() => { if (!active) update({lengthCm,widthCm}); }}>{lengthCm} × {widthCm}</button>;
         })}
       </div>}
       <div className="room-flooring-dimensions" key={room.id}>
-        <SizeField label="长度" value={finish?.lengthCm} onCommit={lengthCm => onChange({...finish,lengthCm})} />
-        <SizeField label="宽度" value={finish?.widthCm} onCommit={widthCm => onChange({...finish,widthCm})} />
+        <SizeField label="长度" value={finish?.lengthCm} onCommit={lengthCm => update({lengthCm})} />
+        <SizeField label="宽度" value={finish?.widthCm} onCommit={widthCm => update({widthCm})} />
       </div>
     </fieldset>
-    {material && <button type="button" disabled={readOnly} className="room-flooring-reset" onClick={() => onChange(undefined)}>恢复原地面</button>}
+    {material && <div className="room-flooring-actions">
+      <WholeHouseAction key={[room.id, finish.material, finish.style, finish.pattern, finish.lengthCm, finish.widthCm].join(":")}
+        finish={finish} onApply={onApplyWholeHouse} disabled={readOnly} />
+      <button type="button" disabled={readOnly} className="room-flooring-reset" onClick={() => onChange(undefined)}>恢复原地面</button>
+    </div>}
   </div>;
 }

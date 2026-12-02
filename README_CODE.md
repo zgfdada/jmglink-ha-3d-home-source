@@ -1,5 +1,7 @@
 # 开发说明
 
+房间的 `floorFinish` 保存当前铺装，`materialSettings` 按质地保存该房间的其他搭配。schema 中的 `room-flooring.js` 统一处理旧数据和质地切换。全屋通铺通过一次项目级修改更新各房间，平面图和 3D 场景使用同一套基于户型坐标生成的拼缝。内置柜子在 `cabinetFinishes.body` 和 `cabinetFinishes.doors` 中分别保存可选的颜色和材质，渲染时逐项继承默认外观。
+
 场景外观的颜色补偿通过 FloorLightOcclusion 向家具和设备材质传递同一个值，补偿沿用漫反射底色及贴图，跳过镜面、透射和已有自发光的材质。延迟加载的模型沿用相同规则。
 
 灯型回归从实际选择器提取全部light模型，并检查switch.light别名映射；新增灯型必须纳入覆盖。FixtureShellMaterial.glowEnabled区分灯罩和支撑部件；灯带采用连续面光源，用模型世界矩阵换算光源宽高并维持总输出。吊灯、壁灯、落地灯和圆形吸顶灯的灯罩复用开关、调光与变色过渡。巡检与8101部署证据见docs/灯型效果巡检-20261110.md及docs/deployment.md。

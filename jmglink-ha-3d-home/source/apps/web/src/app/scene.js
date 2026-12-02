@@ -49,6 +49,7 @@ import * as Xa from "three";
 import {acquireSceneModel} from "../domain/model-assets.js";
 import { normalizeFurnitureElevation } from "../domain/furniture.js";
 import { createCabinetBodyGeometry } from "../domain/cabinet-body-geometry.js";
+import { cabinetSurfaceProps } from "../domain/cabinet-surface-material.js";
 import { createStableRoundedBoxGeometry, STABLE_SURFACE_EDGE_PROPS } from "../domain/stable-surface-geometry.js";
 import "../styles/missing-device-placements.css";
 import { missingDevicePlacements } from "../domain/missing-device-placement.js";
@@ -3665,7 +3666,7 @@ function Rn({
   onHover: m,
 }) {
   const finish = e.floorFinish;
-  const tile = L.useMemo(() => floorPatternTile(finish), [finish?.material, finish?.style, finish?.lengthCm, finish?.widthCm]);
+  const tile = L.useMemo(() => floorPatternTile(finish), [finish?.material, finish?.style, finish?.pattern, finish?.lengthCm, finish?.widthCm]);
   const y = L.useMemo(() => {
       const p = e.polygon[0],
         v = new Le();
@@ -3828,6 +3829,7 @@ function H({
   color: r,
   roughness: o = 0.72,
   presentation: n = !1,
+  cabinetSurface,
 }) {
   const roundedGeometry = L.useMemo(
     () => n ? createStableRoundedBoxGeometry(s) : null,
@@ -3838,14 +3840,16 @@ function H({
   const i = ue(),
     a = i === "cartoon" && n,
     c = i === "cream" && n,
-    l = explicitFurnitureColor ? r : a
+    l = cabinetSurface?.color || (explicitFurnitureColor ? r : a
       ? qe(r)
       : c
         ? $(qe(r), "#fff3df", 0.2)
         : n
           ? $(qe(r), "#eef5ff", 0.24)
-          : qe(r),
-    f = a
+          : qe(r)),
+    f = cabinetSurface?.material
+      ? t.jsx("meshPhysicalMaterial", { color: l, ...cabinetSurfaceProps(cabinetSurface) }, cabinetSurface.material)
+      : a
       ? t.jsx("meshToonMaterial", { color: l })
       : t.jsx("meshPhysicalMaterial", {
           color: l,
@@ -9148,7 +9152,7 @@ function CinemaSpeaker({ item, active }) {
 function Furniture(props) {
   const style = L.useContext(HomeStyleOverrides);
   return t.jsx(FurnitureColorOverride.Provider, {
-    value: style?.ambientFurnitureColor ?? "",
+    value: (props.item.kind === "cabinet" && props.item.color) || style?.ambientFurnitureColor || "",
     children: t.jsx(FurnitureBody, props),
   });
 }
@@ -9541,7 +9545,13 @@ function FurnitureBody({
                     ]
                   : [{ key: "body", bottom: 0, height: e.height }],
               frontSegments = segments.filter((segment) => segment.isDoorFront),
-              frontBox = (key, position, size, color = h, roughness = 0.48) =>
+              bodyFinish = e.cabinetFinishes?.body,
+              bodyMaterial = (color, roughness) => t.jsx(
+                bodyFinish?.material ? "meshPhysicalMaterial" : "meshStandardMaterial",
+                { color, roughness, metalness: a ? 0.006 : 0.018, side: Xa.DoubleSide, ...cabinetSurfaceProps(bodyFinish) },
+                bodyFinish?.material ?? "default",
+              ),
+              frontBox = (key, position, size, color = h, roughness = 0.48, cabinetSurface) =>
                 t.jsx(
                   H,
                   {
@@ -9550,9 +9560,12 @@ function FurnitureBody({
                     size,
                     color,
                     roughness,
+                    cabinetSurface,
                   },
                   key,
                 ),
+              doorPanel = (key, position, size, color, roughness) =>
+                frontBox(key, position, size, color, roughness, e.cabinetFinishes?.doors),
               renderFront = (segment) => {
                 const getFrontMetrics = (sourceSegment = segment) => {
                     const start = sourceSegment.start,
@@ -9586,6 +9599,7 @@ function FurnitureBody({
                         [0, e.height * ratio, 0],
                         [faceWidth, 0.026, 0.05],
                         h,
+                        0.48, bodyFinish,
                       ),
                     ),
                     ...Array.from(
@@ -9600,13 +9614,14 @@ function FurnitureBody({
                           ],
                           [0.026, e.height * 0.9, 0.05],
                           h,
+                          0.48, bodyFinish,
                         ),
                     ),
                   ];
                 } else if (style === "shoe") {
                   details = [0.24, 0.42, 0.6, 0.78].flatMap((ratio, index) => [
                     ...Array.from({ length: doorCount }, (_, doorIndex) =>
-                      frontBox(
+                      doorPanel(
                         `shoe-panel-${index}-${doorIndex}`,
                         [
                           ((doorIndex + 0.5) / doorCount - 0.5) * faceWidth,
@@ -9628,7 +9643,7 @@ function FurnitureBody({
                 } else if (style === "bedside") {
                   details = [0.34, 0.68].flatMap((ratio, index) => [
                     ...Array.from({ length: doorCount }, (_, doorIndex) =>
-                      frontBox(
+                      doorPanel(
                         `bedside-drawer-${index}-${doorIndex}`,
                         [
                           ((doorIndex + 0.5) / doorCount - 0.5) * faceWidth,
@@ -9648,7 +9663,7 @@ function FurnitureBody({
                   ]);
                 } else if (style === "tv") {
                   details = Array.from({ length: doorCount }, (_, index) =>
-                    frontBox(
+                    doorPanel(
                       `tv-drawer-${index}`,
                       [
                         ((index + 0.5) / doorCount - 0.5) * faceWidth,
@@ -9661,7 +9676,7 @@ function FurnitureBody({
                   );
                 } else if (style === "tall") {
                   details = Array.from({ length: doorCount }, (_, index) =>
-                    frontBox(
+                    doorPanel(
                       `tall-panel-${index}`,
                       [
                         ((index + 0.5) / doorCount - 0.5) * faceWidth,
@@ -9682,7 +9697,7 @@ function FurnitureBody({
                     ) ?? segment,
                   );
                   details = Array.from({ length: doorCount }, (_, index) =>
-                    frontBox(
+                    doorPanel(
                       `segmented-lower-${index}`,
                       [
                         ((index + 0.5) / doorCount - 0.5) * faceWidth,
@@ -9701,7 +9716,7 @@ function FurnitureBody({
                     ),
                   );
                   upperDetails = Array.from({ length: doorCount }, (_, index) =>
-                    frontBox(
+                    doorPanel(
                       `segmented-upper-${index}`,
                       [
                         ((index + 0.5) / doorCount - 0.5) *
@@ -9723,7 +9738,7 @@ function FurnitureBody({
                 } else {
                   const divisions = doorCount;
                   details = Array.from({ length: divisions }, (_, index) =>
-                    frontBox(
+                    doorPanel(
                       `${style}-panel-${index}`,
                       [
                         ((index + 0.5) / divisions - 0.5) * faceWidth,
@@ -9774,12 +9789,7 @@ function FurnitureBody({
                           points: part.key === "upper" ? upperPoints : points,
                           height: part.height,
                         }),
-                        t.jsx("meshStandardMaterial", {
-                          color: cabinetBodyColor,
-                          roughness: a ? 0.64 : r ? 0.44 : 0.58,
-                          metalness: a ? 0.006 : 0.018,
-                          side: Xa.DoubleSide,
-                        }),
+                        bodyMaterial(cabinetBodyColor, a ? 0.64 : r ? 0.44 : 0.58),
                       ],
                     },
                     part.key,
@@ -9843,12 +9853,7 @@ function FurnitureBody({
                               },
                             ],
                           }),
-                          t.jsx("meshStandardMaterial", {
-                            color: cabinetBodyColor,
-                            roughness: a ? 0.64 : r ? 0.44 : 0.58,
-                            metalness: a ? 0.006 : 0.018,
-                            side: Xa.DoubleSide,
-                          }),
+                          bodyMaterial(cabinetBodyColor, a ? 0.64 : r ? 0.44 : 0.58),
                         ],
                       }),
                     },
@@ -9923,12 +9928,7 @@ function FurnitureBody({
                                     },
                                   ],
                                 }),
-                                t.jsx("meshStandardMaterial", {
-                                  color: cabinetBodyColor,
-                                  roughness: a ? 0.64 : r ? 0.44 : 0.58,
-                                  metalness: a ? 0.006 : 0.018,
-                                  side: Xa.DoubleSide,
-                                }),
+                                bodyMaterial(cabinetBodyColor, a ? 0.64 : r ? 0.44 : 0.58),
                               ],
                             }),
                           ],
@@ -9945,12 +9945,7 @@ function FurnitureBody({
                         e.cabinetStyle === "segmented" ? upperShape : shape,
                       ],
                     }),
-                    t.jsx("meshStandardMaterial", {
-                      color: cabinetTopColor,
-                      roughness: a ? 0.64 : r ? 0.44 : 0.5,
-                      metalness: a ? 0.006 : 0.018,
-                      side: Xa.DoubleSide,
-                    }),
+                    bodyMaterial(cabinetTopColor, a ? 0.64 : r ? 0.44 : 0.5),
                   ],
                 }),
                 frontSegments.map(renderFront),

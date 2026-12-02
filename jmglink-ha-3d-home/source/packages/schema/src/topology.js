@@ -1,3 +1,5 @@
+import { normalizeFloorFinish } from "./room-flooring.js";
+
 const EPSILON = 1e-5;
 const MIN_ROOM_AREA = 0.25;
 const KEY_PRECISION = 10_000;
@@ -209,12 +211,13 @@ export function deriveRoomsFromWalls(walls, previousRooms = [], defaultFloorMate
             .sort((a, b) => distanceSquared(center, a.center) - distanceSquared(center, b.center))[0]?.room;
         if (match)
             usedRoomIds.add(match.id);
+        const floorFinish = normalizeFloorFinish(match?.floorFinish);
         return {
             id: match?.id ?? stableRoomId(polygon),
             name: match?.name ?? `房间 ${previousRooms.length + index + 1}`,
             polygon,
             floorMaterialId: match?.floorMaterialId ?? defaultFloorMaterialId,
-            ...(match?.floorFinish && { floorFinish: { ...match.floorFinish } }),
+            ...(floorFinish && { floorFinish }),
             ceilingMaterialId: match?.ceilingMaterialId,
             haAreaId: match?.haAreaId,
             bindings: match?.bindings,

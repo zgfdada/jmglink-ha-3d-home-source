@@ -1,14 +1,13 @@
 import { normalizeFloorFinish } from "../../../../packages/schema/src/room-flooring.js";
 
-// Each swatch uses the same artwork as the room. The images depend on material
-// and style only; the physical repeat is set separately for each installation.
 const palettes = {
-  wood: { natural: "#bf986e", warm: "#d7ba96", cool: "#a79c90", dark: "#795840" },
-  ceramic: { natural: "#d7cbb7", warm: "#eddfc7", cool: "#b5bfc4", dark: "#686b70" },
-  stone: { natural: "#cbc7bd", warm: "#e0caae", cool: "#b6c0c5", dark: "#6b6b70" },
-  terrazzo: { natural: "#c4b9ab", warm: "#dec6b3", cool: "#b4c0c0", dark: "#626265" },
+  wood: { natural: "#cba880", warm: "#bd8d58", cool: "#a1978c", dark: "#73513d" },
+  ceramic: { natural: "#e5e1da", warm: "#ede0c6", cool: "#aab4bb", dark: "#585c61" },
+  stone: { natural: "#d8d3ca", warm: "#d9b998", cool: "#afb8c3", dark: "#535864" },
+  terrazzo: { natural: "#cabfac", warm: "#d9bb9f", cool: "#aab8b9", dark: "#505053" },
 };
 const artwork = new Map();
+const MAX_CACHED_PATTERNS = 24;
 
 function randomSequence(seed) {
   let state = seed;
@@ -53,8 +52,32 @@ function stoneVeins(ctx, w, h, random) {
   }
 }
 
-const chips = ["#504f4d", "#f6f2de", "#91765c", "#a6a499", "#ddd2bc"];
-function terrazzoChips(ctx, w, h, random) {
+function travertine(ctx, w, h, random) {
+  for (let i = 0; i < 12; i++) {
+    const y = h * random();
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.bezierCurveTo(w * 0.4, y - 3, w * 0.7, y + 4, w, y + 2);
+    ctx.lineWidth = 1 + 2 * random();
+    ctx.strokeStyle = i % 2 ? "rgba(123,91,61,.12)" : "rgba(255,245,221,.25)";
+    ctx.stroke();
+  }
+  ctx.fillStyle = "rgba(103,75,48,.22)";
+  for (let i = 0; i < 50; i++) {
+    ctx.beginPath();
+    ctx.ellipse(w * random(), h * random(), 0.5 + random() * 2, 0.4 + random(), 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+const terrazzoAggregates = {
+  natural: ["#8c826d", "#f6f2de", "#bfa381", "#a6a499", "#ddd2bc"],
+  warm: ["#a36852", "#f4dcbb", "#997760", "#b98e74", "#dfc0a5"],
+  cool: ["#596c72", "#e7eae3", "#92a7a9", "#7e888b", "#b7bab4"],
+  dark: ["#c3c5bc", "#dee0d4", "#b3987b", "#767c79", "#85877c"],
+};
+function terrazzoChips(ctx, w, h, random, style) {
+  const chips = terrazzoAggregates[style];
   for (let i = 0; i < 160; i++) {
     const x = random() * w, y = random() * h;
     const radius = 0.6 + random() ** 1.7 * 3.7;
@@ -69,15 +92,14 @@ function terrazzoChips(ctx, w, h, random) {
   }
 }
 
-function drawPiece(ctx, material, base, x, y, w, h, seed) {
+function drawPiece(ctx, material, style, w, h, seed) {
   const random = randomSequence(seed);
   ctx.save();
-  ctx.translate(x, y);
   const joint = material === "wood" ? 0.9 : 1.7;
   ctx.beginPath();
   ctx.rect(joint / 2, joint / 2, w - joint, h - joint);
   ctx.clip();
-  ctx.fillStyle = base;
+  ctx.fillStyle = palettes[material][style];
   ctx.fillRect(0, 0, w, h);
   const glaze = ctx.createLinearGradient(0, 0, w, h);
   glaze.addColorStop(0, `rgba(255,255,255,${0.05 + random() * 0.13})`);
@@ -85,36 +107,99 @@ function drawPiece(ctx, material, base, x, y, w, h, seed) {
   ctx.fillStyle = glaze;
   ctx.fillRect(0, 0, w, h);
   if (material === "wood") woodGrain(ctx, w, h, random);
-  if (material === "stone") stoneVeins(ctx, w, h, random);
-  if (material === "terrazzo") terrazzoChips(ctx, w, h, random);
+  if (material === "stone") {
+    if (style === "warm") travertine(ctx, w, h, random);
+    else stoneVeins(ctx, w, h, random);
+  }
+  if (material === "terrazzo") terrazzoChips(ctx, w, h, random, style);
   ctx.restore();
 }
 
-function patternArtwork(material, style) {
-  const key = material + ":" + style;
-  if (artwork.has(key)) return artwork.get(key);
+// Coordinates are in centimetres. A board starts at (x,y), extends along
+// (ux,uy), then across (vx,vy). This keeps square ends on a herringbone
+// installation and puts mitred ends on chevron boards.
+export function floorPatternLayout({ material, pattern, lengthCm, widthCm }) {
+  const boards = [];
+  function board(x, y, ux, uy, vx, vy) {
+    boards.push({ x, y, ux, uy, vx, vy });
+  }
+  if (pattern === "herringbone" || pattern === "chevron") {
+    const l = lengthCm * Math.SQRT1_2;
+    const w = widthCm * Math.SQRT1_2;
+    for (let row = 0; row < 2; row++) {
+      const y = row * 2 * w;
+      if (pattern === "herringbone") {
+        board(0, y, l, -l, w, w);
+        board(l, y - l, l, l, w, -w);
+      } else {
+        board(0, y, l, -l, 0, 2 * w);
+        board(l, y - l, l, l, 0, 2 * w);
+      }
+    }
+    return { widthCm: 2 * l, heightCm: 4 * w, boards };
+  }
+  const rows = material === "wood" ? 4 : 2;
+  for (let row = 0; row < rows; row++) {
+    const offset = pattern === "staggered" && row % 2 ? 0.5 : 0;
+    for (let col = 0; col < 2; col++) {
+      board((col + offset) * lengthCm, row * widthCm, lengthCm, 0, 0, widthCm);
+    }
+  }
+  return { widthCm: 2 * lengthCm, heightCm: rows * widthCm, boards };
+}
+
+// Draw all periodic images that intersect the atlas, including both halves
+// of any board cut by its edge. A long diagonal plank can cross many rows.
+function drawWrappedBoard(ctx, brush, board, layout, sx, sy) {
+  const { x, y, ux, uy, vx, vy } = board;
+  const { widthCm, heightCm } = layout;
+  const xMin = x + Math.min(0, ux) + Math.min(0, vx);
+  const xMax = x + Math.max(0, ux) + Math.max(0, vx);
+  const yMin = y + Math.min(0, uy) + Math.min(0, vy);
+  const yMax = y + Math.max(0, uy) + Math.max(0, vy);
+  for (let row = Math.floor(-yMax / heightCm) + 1; row < 1 - yMin / heightCm; row++) {
+    for (let col = Math.floor(-xMax / widthCm) + 1; col < 1 - xMin / widthCm; col++) {
+      ctx.setTransform(ux * sx / brush.width, uy * sy / brush.width,
+        vx * sx / brush.height, vy * sy / brush.height,
+        (x + col * widthCm) * sx, (y + row * heightCm) * sy);
+      ctx.drawImage(brush, 0, 0);
+    }
+  }
+}
+
+function patternArtwork(finish, layout) {
+  const { material, style, pattern } = finish;
+  const diagonal = pattern === "herringbone" || pattern === "chevron";
+  const aspect = layout.widthCm / layout.heightCm;
+  const key = [material, style, pattern, diagonal ? aspect : ""].join(":");
+  if (artwork.has(key)) {
+    const source = artwork.get(key);
+    artwork.delete(key);
+    artwork.set(key, source);
+    return source;
+  }
   const canvas = globalThis.document?.createElement("canvas");
   if (!canvas) return null;
   const wood = material === "wood";
-  const rows = wood ? 4 : 2, columns = 2;
-  canvas.width = wood ? 512 : 256;
-  canvas.height = 256;
+  canvas.width = diagonal ? Math.max(64, Math.round(512 * Math.min(1, aspect))) : wood ? 512 : 256;
+  canvas.height = diagonal ? Math.max(64, Math.round(512 * Math.min(1, 1 / aspect))) : 256;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  const w = canvas.width / columns, h = canvas.height / rows;
-  const base = palettes[material][style];
   ctx.fillStyle = style === "dark" ? "#39383a" : wood ? "#856c53" : "#98958c";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  for (let row = 0; row < rows; row++) {
-    const offset = wood && row % 2 ? 0.5 : 0;
-    for (let col = offset ? -1 : 0; col < columns; col++) {
-      // The two ends of a staggered board use the same grain across the repeat boundary.
-      const board = (col + columns) % columns;
-      drawPiece(ctx, material, base, (col + offset) * w, row * h, w, h, 317 + row * 13951 + board * 7229);
-    }
-  }
+  const brush = document.createElement("canvas");
+  brush.width = wood ? 256 : 128;
+  brush.height = wood ? 64 : 128;
+  const piece = brush.getContext("2d");
+  if (!piece) return null;
+  layout.boards.forEach((board, i) => {
+    piece.clearRect(0, 0, brush.width, brush.height);
+    drawPiece(piece, material, style, brush.width, brush.height, 317 + i * 7229);
+    drawWrappedBoard(ctx, brush, board, layout, canvas.width / layout.widthCm, canvas.height / layout.heightCm);
+  });
   let url;
-  const source = { canvas, columns, rows, get url() { return url ??= canvas.toDataURL("image/png"); } };
+  const source = { canvas, get url() { return url ??= canvas.toDataURL("image/png"); } };
+  if (artwork.size >= MAX_CACHED_PATTERNS) artwork.delete(artwork.keys().next().value);
   artwork.set(key, source);
   return source;
 }
@@ -122,12 +207,13 @@ function patternArtwork(material, style) {
 export function floorPatternTile(value) {
   const finish = normalizeFloorFinish(value);
   if (!finish) return null;
-  const source = patternArtwork(finish.material, finish.style);
+  const layout = floorPatternLayout(finish);
+  const source = patternArtwork(finish, layout);
   if (!source) return null;
   return {
     canvas: source.canvas,
-    widthM: source.columns * finish.lengthCm / 100,
-    heightM: source.rows * finish.widthCm / 100,
+    widthM: layout.widthCm / 100,
+    heightM: layout.heightCm / 100,
     get url() { return source.url; },
   };
 }

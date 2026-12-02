@@ -1,7 +1,7 @@
 .room-flooring-panel {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
   padding: 14px;
   overflow-y: auto;
 }
@@ -9,34 +9,45 @@
 .room-flooring-panel legend, .room-flooring-room > span {
   padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 700; color: var(--ink);
 }
-.room-flooring-room { display: grid; }
+.room-flooring-room { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.room-flooring-room > span { margin: 0; }
 .room-flooring-room select, .room-flooring-number {
   width: 100%; min-width: 0; min-height: 36px; padding: 0 9px;
   border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface);
 }
-.room-flooring-materials, .room-flooring-styles, .room-flooring-dimensions {
+.room-flooring-materials, .room-flooring-patterns, .room-flooring-styles, .room-flooring-dimensions {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;
 }
-.room-flooring-panel button {
+.room-flooring-materials, .room-flooring-patterns { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.room-flooring-panel button, .room-flooring-whole-house summary {
   border: 1px solid var(--line); border-radius: 8px; color: var(--ink);
   background: var(--panel); font-size: 12px; font-weight: 600;
 }
 .room-flooring-panel button:hover:not(:disabled), .room-flooring-panel button[aria-pressed=true] {
   background: var(--accent-soft); border-color: var(--accent); color: var(--selection);
 }
-.room-flooring-materials button { display: grid; gap: 5px; padding: 5px 5px 7px; }
+.room-flooring-materials button, .room-flooring-patterns button { display: grid; align-content: start; justify-items: stretch; gap: 4px; min-width: 0; padding: 4px 3px 5px; }
 .room-flooring-swatch { display: block; background-color: var(--surface); background-size: auto 65%; background-position: 45% 55%; border-radius: 5px; }
 .room-flooring-panel fieldset:disabled :is(button, .room-flooring-number) { opacity: .55; }
-.room-flooring-materials .room-flooring-swatch { height: 38px; }
+.room-flooring-materials .room-flooring-swatch { height: 34px; }
+.room-flooring-patterns svg { width: 100%; height: 24px; color: var(--muted); border-radius: 4px; background: var(--surface); }
+.room-flooring-patterns [aria-pressed=true] svg { color: var(--selection); }
 .room-flooring-styles button { display: flex; align-items: center; gap: 7px; padding: 5px 7px; min-height: 34px; }
 .room-flooring-styles .room-flooring-swatch { width: 21px; height: 21px; flex-shrink: 0; }
 .room-flooring-sizes { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px; }
-.room-flooring-sizes button, .room-flooring-reset { min-height: 31px; padding: 4px 9px; }
+.room-flooring-sizes button, .room-flooring-actions button, .room-flooring-whole-house summary { min-height: 31px; padding: 4px 9px; }
 .room-flooring-dimension { display: grid; gap: 4px; min-width: 0; font-size: 12px; color: var(--muted); }
 .room-flooring-number { display: flex; align-items: center; gap: 5px; }
 .room-flooring-number:focus-within { outline: 2px solid var(--accent); }
 .room-flooring-number input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); }
-.room-flooring-reset { align-self: flex-start; }
+.room-flooring-actions { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.room-flooring-whole-house summary { display: inline-flex; align-items: center; cursor: pointer; list-style: none; color: var(--selection); border-color: var(--accent); }
+.room-flooring-whole-house summary::-webkit-details-marker { display: none; }
+.room-flooring-whole-house[open] { flex-basis: 100%; }
+.room-flooring-confirm { margin-top: 6px; padding: 9px; border-radius: 8px; background: var(--surface); }
+.room-flooring-confirm p { margin: 0 0 7px; color: var(--ink); font-size: 12px; line-height: 1.5; }
+.room-flooring-confirm button + button { margin-left: 6px; }
+.room-flooring-panel .room-flooring-apply { color: var(--selection); border-color: var(--accent); background: var(--accent-soft); }
 .room-flooring-original, .room-flooring-empty { font-size: 12px; line-height: 1.6; color: var(--muted); margin: 0; }
 .plan-stage.tool-flooring .floorplan-canvas { cursor: crosshair; }
 .plan-stage.tool-flooring .floorplan-canvas * { pointer-events: none !important; }

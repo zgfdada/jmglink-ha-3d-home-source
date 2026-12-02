@@ -1,16 +1,38 @@
+function materialStyles(natural, warm, cool, dark) {
+    return Object.entries({ natural, warm, cool, dark }).map(([id, label]) => ({ id, label }));
+}
+
 export const FLOOR_MATERIALS = [
-    { id: "wood", label: "木质", lengthCm: 120, widthCm: 20 },
-    { id: "ceramic", label: "陶瓷", lengthCm: 60, widthCm: 60 },
-    { id: "stone", label: "天然石材", lengthCm: 90, widthCm: 60 },
-    { id: "terrazzo", label: "水磨石", lengthCm: 60, widthCm: 60 },
+    {
+        id: "wood", label: "木质", lengthCm: 120, widthCm: 20, pattern: "staggered",
+        styles: materialStyles("原木", "蜂蜜橡木", "烟灰橡木", "深胡桃"),
+        sizes: [[90, 15], [120, 20], [150, 22]],
+    },
+    {
+        id: "ceramic", label: "陶瓷", lengthCm: 60, widthCm: 60, pattern: "straight",
+        styles: materialStyles("素白", "奶油釉", "水泥灰", "炭黑釉"),
+        sizes: [[30, 30], [60, 60], [80, 80]],
+    },
+    {
+        id: "stone", label: "天然石材", lengthCm: 90, widthCm: 60, pattern: "straight",
+        styles: materialStyles("浅色大理石", "暖米洞石", "冷灰石纹", "深墨石纹"),
+        sizes: [[60, 60], [90, 60], [120, 60]],
+    },
+    {
+        id: "terrazzo", label: "水磨石", lengthCm: 60, widthCm: 60, pattern: "straight",
+        styles: materialStyles("本色米粒", "暖沙碎石", "灰调碎石", "黑底碎石"),
+        sizes: [[30, 30], [60, 60], [90, 90]],
+    },
 ];
 
-export const FLOOR_STYLES = [
-    { id: "natural", label: "自然原色" },
-    { id: "warm", label: "奶油暖色" },
-    { id: "cool", label: "现代灰调" },
-    { id: "dark", label: "沉稳深色" },
+export const FLOOR_PATTERNS = [
+    { id: "straight", label: "正铺" },
+    { id: "staggered", label: "错缝铺" },
+    { id: "herringbone", label: "人字拼" },
+    { id: "chevron", label: "鱼骨拼" },
 ];
+// Earlier clients presented these colour families before offering material-specific styles.
+export const FLOOR_STYLES = materialStyles("自然原色", "奶油暖色", "现代灰调", "沉稳深色");
 
 export const MIN_FLOOR_TILE_CM = 5;
 export const MAX_FLOOR_TILE_CM = 300;
@@ -21,13 +43,56 @@ function tileDimension(value, fallback) {
         : fallback;
 }
 
+function normalizeSettings(material, value) {
+    return {
+        style: material.styles.some(item => item.id === value?.style) ? value.style : "natural",
+        pattern: FLOOR_PATTERNS.some(item => item.id === value?.pattern) ? value.pattern : material.pattern,
+        lengthCm: tileDimension(value?.lengthCm, material.lengthCm),
+        widthCm: tileDimension(value?.widthCm, material.widthCm),
+    };
+}
+
+function withActiveSettings(material, settings, history) {
+    return { material, ...settings, materialSettings: { ...history, [material]: settings } };
+}
+
 export function normalizeFloorFinish(value) {
     const material = FLOOR_MATERIALS.find(item => item.id === value?.material);
     if (!material) return undefined;
-    return {
-        material: material.id,
-        style: FLOOR_STYLES.some(item => item.id === value.style) ? value.style : "natural",
-        lengthCm: tileDimension(value.lengthCm, material.lengthCm),
-        widthCm: tileDimension(value.widthCm, material.widthCm),
-    };
+    const history = {};
+    for (const item of FLOOR_MATERIALS) {
+        const saved = value.materialSettings?.[item.id];
+        if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+            history[item.id] = normalizeSettings(item, saved);
+        }
+    }
+    const active = normalizeSettings(material, { ...history[material.id], ...value });
+    return withActiveSettings(material.id, active, history);
+}
+
+export function switchFloorMaterial(finish, materialId) {
+    const material = FLOOR_MATERIALS.find(item => item.id === materialId);
+    if (!material || finish?.material === materialId) return finish;
+    const history = normalizeFloorFinish(finish)?.materialSettings;
+    const settings = history?.[materialId] ?? normalizeSettings(material);
+    return withActiveSettings(materialId, settings, history);
+}
+
+export function updateFloorFinish(finish, patch) {
+    const material = FLOOR_MATERIALS.find(item => item.id === finish?.material);
+    if (!material) return finish;
+    const history = normalizeFloorFinish(finish).materialSettings;
+    const settings = normalizeSettings(material, { ...history[material.id], ...patch });
+    return withActiveSettings(material.id, settings, history);
+}
+
+// Copy the visible finish, not the source room's choices for other materials.
+export function applyRoomFloorFinish(existing, source) {
+    const next = normalizeFloorFinish(source);
+    if (!next) return existing;
+    const current = normalizeFloorFinish(existing);
+    if (current?.material === next.material && current.style === next.style &&
+        current.pattern === next.pattern && current.lengthCm === next.lengthCm &&
+        current.widthCm === next.widthCm) return existing;
+    return withActiveSettings(next.material, next.materialSettings[next.material], current?.materialSettings);
 }

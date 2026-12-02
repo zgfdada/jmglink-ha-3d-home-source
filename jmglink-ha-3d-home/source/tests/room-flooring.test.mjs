@@ -3,27 +3,69 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { normalizeFloorFinish } from "../packages/schema/src/room-flooring.js";
+import { applyRoomFloorFinish, FLOOR_MATERIALS, FLOOR_PATTERNS, normalizeFloorFinish, switchFloorMaterial, updateFloorFinish } from "../packages/schema/src/room-flooring.js";
 import { deriveRoomsFromWalls, normalizeFloorplanProject, sampleProject } from "../packages/schema/src/index.js";
 import { ProjectStore } from "../apps/server/src/projects/ProjectStore.js";
 
 const wood = { material: "wood", style: "cool", lengthCm: 135, widthCm: 18 };
 const ceramic = { material: "ceramic", style: "warm", lengthCm: 75.5, widthCm: 75.5 };
 
+function active(finish) {
+    const { materialSettings, ...current } = finish;
+    return current;
+}
+
 test("room flooring uses independent material, style and physical dimensions", () => {
-    assert.deepEqual(normalizeFloorFinish(wood), wood);
-    assert.deepEqual(normalizeFloorFinish(ceramic), ceramic);
-    assert.deepEqual(normalizeFloorFinish({ material: "wood", style: "unknown", widthCm: Infinity }),
-        { material: "wood", style: "natural", lengthCm: 120, widthCm: 20 });
-    assert.deepEqual(normalizeFloorFinish({ material: "stone", style: "dark", lengthCm: 0, widthCm: 12000 }),
-        { material: "stone", style: "dark", lengthCm: 5, widthCm: 300 });
+    assert.deepEqual(active(normalizeFloorFinish(wood)), { ...wood, pattern: "staggered" });
+    assert.deepEqual(active(normalizeFloorFinish(ceramic)), { ...ceramic, pattern: "straight" });
+    assert.deepEqual(active(normalizeFloorFinish({ material: "wood", style: "unknown", widthCm: Infinity, pattern: "invalid" })),
+        { material: "wood", style: "natural", lengthCm: 120, widthCm: 20, pattern: "staggered" });
+    assert.deepEqual(active(normalizeFloorFinish({ material: "stone", style: "dark", lengthCm: 0, widthCm: 12000 })),
+        { material: "stone", style: "dark", lengthCm: 5, widthCm: 300, pattern: "straight" });
     assert.equal(normalizeFloorFinish(null), undefined);
     assert.equal(normalizeFloorFinish({ material: "unknown" }), undefined);
 });
 
+test("each material supplies its own styles, sizes and initial pattern", () => {
+    assert.deepEqual(FLOOR_PATTERNS.map(p => p.id), ["straight", "staggered", "herringbone", "chevron"]);
+    for (const material of FLOOR_MATERIALS) {
+        const initial = switchFloorMaterial(undefined, material.id);
+        assert.ok(material.styles.some(style => style.id === initial.style));
+        assert.ok(material.sizes.some(([length, width]) => length === initial.lengthCm && width === initial.widthCm));
+    }
+    const labels = FLOOR_MATERIALS.flatMap(material => material.styles.map(style => style.label));
+    assert.equal(new Set(labels).size, labels.length);
+});
+
+test("material switching remembers custom sizes, style and layout independently", () => {
+    const first = updateFloorFinish(wood, { pattern: "chevron" });
+    const tile = switchFloorMaterial(first, "ceramic");
+    assert.deepEqual(active(tile), { material: "ceramic", style: "natural", lengthCm: 60, widthCm: 60, pattern: "straight" });
+    const second = updateFloorFinish(tile, { ...ceramic, pattern: "herringbone" });
+    const saved = normalizeFloorFinish(JSON.parse(JSON.stringify(second)));
+    const restored = switchFloorMaterial(saved, "wood");
+    assert.deepEqual(active(restored), { ...wood, pattern: "chevron" });
+    assert.deepEqual(active(switchFloorMaterial(restored, "ceramic")), { ...ceramic, pattern: "herringbone" });
+    assert.equal(first.materialSettings.ceramic, undefined);
+});
+
+test("whole-floor application uses only the source's active material and keeps target history", () => {
+    const source = updateFloorFinish(switchFloorMaterial(wood, "ceramic"), { ...ceramic, pattern: "herringbone" });
+    const target = normalizeFloorFinish({ ...wood, style: "dark", widthCm: 15 });
+    const result = applyRoomFloorFinish(target, source);
+    assert.deepEqual(active(result), active(source));
+    assert.deepEqual(active(switchFloorMaterial(result, "wood")), active(target));
+    assert.equal(applyRoomFloorFinish(result, source), result);
+    assert.equal(applyRoomFloorFinish(wood, normalizeFloorFinish(wood)), wood);
+    assert.equal(applyRoomFloorFinish(target, { material: "invalid" }), target);
+    assert.deepEqual(Object.keys(applyRoomFloorFinish(undefined, source).materialSettings), ["ceramic"]);
+});
+
 function verifyRooms(rooms) {
-    assert.deepEqual(rooms.find(room => room.id === "living").floorFinish, wood);
-    assert.deepEqual(rooms.find(room => room.id === "bedroom").floorFinish, ceramic);
+    const living = rooms.find(room => room.id === "living").floorFinish;
+    assert.deepEqual(active(living), { ...wood, pattern: "chevron" });
+    assert.deepEqual(active(switchFloorMaterial(living, "ceramic")), { ...ceramic, pattern: "herringbone" });
+    assert.deepEqual(active(rooms.find(room => room.id === "bedroom").floorFinish), { ...ceramic, pattern: "straight" });
     const kitchen = rooms.find(room => room.id === "kitchen");
     assert.equal(Object.hasOwn(kitchen, "floorFinish"), false);
     assert.equal(kitchen.floorMaterialId, "oak-floor");
@@ -31,7 +73,8 @@ function verifyRooms(rooms) {
 
 function furnishFloors(project) {
     const rooms = project.floors[0].rooms;
-    rooms.find(room => room.id === "living").floorFinish = { ...wood };
+    const tile = updateFloorFinish(ceramic, { pattern: "herringbone" });
+    rooms.find(room => room.id === "living").floorFinish = updateFloorFinish(switchFloorMaterial(tile, "wood"), { ...wood, pattern: "chevron" });
     rooms.find(room => room.id === "bedroom").floorFinish = { ...ceramic };
     return project;
 }
