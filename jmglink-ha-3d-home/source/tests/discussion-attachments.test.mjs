@@ -7,6 +7,20 @@ import {validateDraft, rasterType} from '../apps/web/src/app/discussion-attachme
 const MiB=1024*1024;
 const id='00000000-0000-4000-8000-000000000010';
 
+test('客户端分别转发三种话题状态，兼容旧归档参数',async t=>{
+  const app=Fastify();
+  t.after(()=>app.close());
+  registerDiscussionProxy(app,{async ensureDefaultUser(){},async request(route){return {route}}});
+  for(const state of ['active','pending','archived']){
+    const response=await app.inject('/api/resource-center/discussions?offset=30&state='+state);
+    const query=new URL(response.json().route,'http://localhost').searchParams;
+    assert.equal(query.get('state'),state);
+    assert.equal(query.get('offset'),'30');
+    assert.equal(query.has('archived'),state==='archived');
+  }
+  assert.equal((await app.inject('/api/resource-center/discussions?state=other')).statusCode,400);
+});
+
 test('讨论代理允许完整附件草稿，并按鉴权请求读取原件',async t=>{
   const app=Fastify({bodyLimit:MiB});
   t.after(()=>app.close());

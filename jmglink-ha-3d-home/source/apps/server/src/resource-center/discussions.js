@@ -12,6 +12,12 @@ export function registerDiscussionProxy(app,store) {
       const params=new URLSearchParams();
       if(method==='GET' && !attachment && req.query?.offset)params.set('offset',req.query.offset);
       if(method==='GET' && !attachment && id && req.query?.filter)params.set('filter',req.query.filter);
+      if(method==='GET' && suffix==='' && req.query?.state!==undefined){
+        const state=req.query.state;
+        if(!['active','pending','archived'].includes(state))throw Object.assign(Error('无效的话题状态'),{statusCode:400});
+        params.set('state',state);
+        if(state==='archived')params.set('archived','1');
+      }
       const query=params.size?'?'+params:'';
       if(attachment)reply.header('Cache-Control','private, no-store');
       return store.request('/v1/discussions'+suffix.replace(':id',id||'')+query,{method,body:method==='POST'?req.body:undefined,...(attachment?{limit:14*MiB}:{})});
