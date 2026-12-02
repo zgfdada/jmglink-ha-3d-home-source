@@ -1,8 +1,9 @@
-import { Mesh, Vector3 } from "three";
+import { Vector3 } from "three";
 import { a as React } from "../vendor/react.js";
 import { b as useFrame } from "../vendor/three.js";
 import { ignoreSceneEffectRaycast } from "../domain/scene-picking.js";
 import { usesScreenHeightHandle } from "../domain/editor-placement-gesture.js";
+import { createEditorGizmoVisibility } from "../domain/editor-gizmo-visibility.js";
 
 const QUARTER_TURN = Math.PI / 2;
 const handles = [
@@ -14,17 +15,6 @@ const handles = [
 const heightRotations = [[0, 0, 0], [Math.PI, 0, 0]];
 const colors = {x: "#e85055", z: "#3282ef", y: "#22885b"};
 const activeColors = {x: "#e52e35", z: "#0e64dc", y: "#087c4b"};
-
-// Overlay handles draw over the selected model. Prioritise only real hits on
-// the handle, preserving both the world hit point and order at arrow crossings.
-function hitHandle(raycaster, hits) {
-  const start = hits.length;
-  Mesh.prototype.raycast.call(this, raycaster, hits);
-  for (let i = start; i < hits.length; i++) {
-    const hit = hits[i];
-    hit.distance = 0.00001 * hit.distance / (1 + hit.distance);
-  }
-}
 
 function Arrow({axis, rotation, activeAxis, hoveredAxis, setHoveredAxis, onAxisDown}) {
   const locked = activeAxis === axis;
@@ -44,7 +34,7 @@ function Arrow({axis, rotation, activeAxis, hoveredAxis, setHoveredAxis, onAxisD
       <coneGeometry args={[0.10, 0.28, 16]} />
       <meshBasicMaterial {...material} />
     </mesh>
-    <mesh position={[0, 0.60, 0]} raycast={hitHandle}
+    <mesh position={[0, 0.60, 0]} userData={{editorMoveHandle: true}}
       onPointerOver={event => {event.stopPropagation(); setHoveredAxis(axis);}}
       onPointerOut={() => setHoveredAxis(null)}
       onPointerDown={event => {
@@ -59,14 +49,18 @@ function Arrow({axis, rotation, activeAxis, hoveredAxis, setHoveredAxis, onAxisD
   </group>;
 }
 
-export default function EditorMoveAxes({position, size, activeAxis, onAxisDown}) {
+export default function EditorMoveAxes({position, size, activeAxis, onAxisDown, wallRoot, wallRevision}) {
   const root = React.useRef(null);
   const heightPair = React.useRef(null);
   const cameraPoint = React.useMemo(() => new Vector3(), []);
+  const isPivotVisible = React.useMemo(createEditorGizmoVisibility, []);
   const [hoveredAxis, setHoveredAxis] = React.useState(null);
   useFrame(({camera, size: viewport}) => {
     if (!root.current || !heightPair.current || !viewport.height) return;
-    root.current.getWorldPosition(cameraPoint).applyMatrix4(camera.matrixWorldInverse);
+    root.current.getWorldPosition(cameraPoint);
+    root.current.visible = isPivotVisible(camera, cameraPoint, wallRoot?.current, wallRevision);
+    if (!root.current.visible) return;
+    cameraPoint.applyMatrix4(camera.matrixWorldInverse);
     const depth = camera.isOrthographicCamera ? 1 : Math.max(camera.near, -cameraPoint.z);
     const metresPerPixel = 2 * depth / (camera.projectionMatrix.elements[5] * viewport.height);
     // Keep small devices grabbable when zoomed out and leave room for the model when zoomed in.

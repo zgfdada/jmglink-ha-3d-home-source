@@ -22,7 +22,7 @@ import {resolveMoonlight} from '../../../../packages/schema/src/moonlight.js';
 import {normalizeCelestialSettings,celestialIntensity} from '../domain/celestial-light-settings.js';
 import FirstPersonController from '../components/first-person-controller.jsx';
 import RecoverableSceneCanvas from '../components/recoverable-scene-canvas.jsx';
-import { disableSceneEffectPicking, configureDeviceModelPicking, ignoreSceneEffectRaycast } from "../domain/scene-picking.js";
+import { disableSceneEffectPicking, configureDeviceModelPicking, filterEditorPlacementHits, ignoreSceneEffectRaycast } from "../domain/scene-picking.js";
 import {createPartMotionEngine} from "../domain/part-motion-engine.js";
 import {motionCapabilityValues} from "../../../../packages/schema/src/part-motion.js";
 import {deviceCapabilityEntities} from '../../../../packages/schema/src/associated-entities.js';
@@ -3868,6 +3868,18 @@ function H({
     ],
   });
 }
+// R3F only includes interactive surfaces in its pointer event raycast. Attach
+// this to the rendered solids, so a doorway or a cutaway stays open.
+const stopEditorWallPointer = event => event.stopPropagation();
+function editorWallPickingProps(enabled) {
+  return enabled ? {
+    userData: { editorWallOccluder: true },
+    onPointerDown: stopEditorWallPointer,
+    onClick: stopEditorWallPointer,
+    onPointerMove: stopEditorWallPointer,
+    onPointerOver: stopEditorWallPointer,
+  } : undefined;
+}
 function Fn({
   x: e,
   y: s,
@@ -3879,6 +3891,7 @@ function Fn({
   theme: c = "day",
   presentationMode: l = "overview",
   showEdges: f = !0,
+  editorPicking = false,
 }) {
   if (r <= 0.01 || o <= 0.01) return null;
   const u = ue(),
@@ -3901,6 +3914,7 @@ function Fn({
       : 0.14;
   return t.jsxs("mesh", {
     position: [e, s, 0],
+    ...editorWallPickingProps(editorPicking),
     castShadow: !0,
     receiveShadow: !0,
     children: [
@@ -3933,6 +3947,7 @@ function Fn({
 }
 function Hn({
   opening: e,
+  editorPicking = false,
   wallLength: s,
   wallOpacity = 1,
   wallDepth: r,
@@ -3954,6 +3969,7 @@ function Hn({
     b = f ? 0.055 : u ? 0.105 : o ? 0.08 : 0,
     j = ({ x: M, y: p, width: v, height: P, depth: T = r + 0.035 }) =>
       t.jsxs("mesh", {
+        ...editorWallPickingProps(editorPicking),
         position: [M, p, 0],
         castShadow: !o,
         receiveShadow: !0,
@@ -3993,6 +4009,7 @@ function Hn({
       W = o ? 0.01 : 0.016,
       te = ({ x: Q, y: Z, width: ye, height: ae, opacity: Us = F }) =>
         t.jsxs("mesh", {
+          ...editorWallPickingProps(editorPicking),
           position: [Q, Z, M + 0.006],
           renderOrder: 8,
           children: [
@@ -4119,6 +4136,7 @@ function Hn({
         rotation: [0, d, 0],
         children: [
           t.jsxs(D, {
+            ...editorWallPickingProps(editorPicking),
             position: [(-C * N) / 2, e.height / 2, O * 0.03],
             args: [N, e.height * 0.97, 0.045],
             radius: o ? 0.028 : 0.012,
@@ -4141,6 +4159,7 @@ function Hn({
             ],
           }),
           t.jsxs("mesh", {
+            ...editorWallPickingProps(editorPicking),
             position: [-C * N * 0.82, e.height * 0.54, O * 0.065],
             children: [
               t.jsx("sphereGeometry", { args: [0.035, 16, 8] }),
@@ -4160,6 +4179,7 @@ function Hn({
 }
 function Bn({
   wall: e,
+  editorPicking = false,
   wallOpacity = 0.55,
   walkthrough = false,
   color: s,
@@ -4245,6 +4265,7 @@ function Bn({
       t.jsxs("mesh", {
         position: [0, 0, -w / 2],
         ...WALL_SHADOW_PROPS,
+        ...editorWallPickingProps(editorPicking),
         children: [
           t.jsx("meshDepthMaterial",{attach:"customDepthMaterial",depthPacking:Xa.RGBADepthPacking,side:J}),
           t.jsx("extrudeGeometry", {
@@ -4316,6 +4337,7 @@ function Bn({
           {
             children: t.jsx(Hn, {
               opening: walkthrough && M.type === 'door' ? {...M,hasLeaf:false} : M,
+              editorPicking,
               wallLength: h,
               wallOpacity: surfaceOpacity,
               wallDepth: w,
@@ -4335,6 +4357,7 @@ function Bn({
           return t.jsx(
             Fn,
             {
+              editorPicking,
               x: (v + P) / 2 - h / 2,
               y: 0.045,
               width: P - v,
@@ -8254,6 +8277,7 @@ function withEditorMoveAxes(body, editor, type, item, origin, model) {
     body,
     t.jsx(EditorMoveAxes, {
       position: [origin[0], y, origin[2]], size, activeAxis: target.axis ?? null,
+      wallRoot: editor.wallRoot, wallRevision: editor.wallRevision,
       onAxisDown: (event, axis) => editor.beginDrag(event, type, item.id, axis),
     }),
   ] });
@@ -10681,6 +10705,7 @@ function EditorWallTop({ wall, height, maxHeight, onChange }) {
   }
   return t.jsxs("mesh", {
     position: [(wall.start[0] + wall.end[0]) / 2, height + 0.014, (wall.start[1] + wall.end[1]) / 2],
+    userData: { editorWallResizeHandle: true },
     rotation: [0, -Math.atan2(dz, dx), 0],
     onPointerDown: begin,
     onClick: event => event.stopPropagation(),
@@ -10704,7 +10729,7 @@ function EditorWallTop({ wall, height, maxHeight, onChange }) {
     ],
   });
 }
-function useEditorPlacementDrag(floor, selection) {
+function useEditorPlacementDrag(floor, selection, wallRoot, wallRevision) {
   const { camera, controls, gl, invalidate } = tt();
   const activeDrag = L.useRef(null);
   const moved = L.useRef(false);
@@ -10744,7 +10769,7 @@ function useEditorPlacementDrag(floor, selection) {
   return {
     floor: preview && selection ? selection.previewMove(floor, preview.type, preview.id, preview.delta, preview.dy) : floor,
     selection: selection && {
-      ...selection, beginDrag, moveTarget: preview ?? selection.primary,
+      ...selection, beginDrag, wallRoot, wallRevision, moveTarget: preview ?? selection.primary,
       onPick(type, id, extend) {
         if (!moved.current) selection.onPick(type, id, extend);
       },
@@ -10781,7 +10806,12 @@ function fi({
   hoveredRoomKey: G,
   setHoveredRoomKey: C,
 }) {
-  const {floor: e, selection: editorSelection} = useEditorPlacementDrag(floor, selection);
+  const wallRoot = L.useRef(null);
+  const displayHeight = editorWalls?.heights?.[floor.id];
+  const wallRevision = L.useMemo(() => ({}), [
+    floor.walls, floor.openings, floor.height, displayHeight, o, l, f, u, wallOpacity, walkthrough, r,
+  ]);
+  const {floor: e, selection: editorSelection} = useEditorPlacementDrag(floor, selection, wallRoot, wallRevision);
   const style = L.useContext(HomeStyleOverrides);
   const connected = Ie((state) => state.connection?.connected === true);
   const knownEntities = Ie((state) => state.entities);
@@ -10811,7 +10841,6 @@ function fi({
         W = (S.start[0] + S.end[0]) / 2,
         ee = (S.start[1] + S.end[1]) / 2,
         K = (B && ee > v) || (R && W > p);
-      const displayHeight = editorWalls?.heights?.[e.id];
       if (displayHeight !== undefined) return Math.min(e.height, Math.max(0, displayHeight));
       return !l && o === "cutaway" && K
         ? Math.min(0.72, wallHeight)
@@ -10919,17 +10948,18 @@ function fi({
           S.id,
         );
       }),
-      P.map((S) => {
+      t.jsx("group", { ref: wallRoot, children: P.map((S) => {
         const height = T(S);
         return t.jsxs(t.Fragment, { children: [
           height > 0.001 && t.jsx(Bn,
           {
             wall: S,
+            editorPicking: !!editorSelection,
             wallOpacity,
             walkthrough,
             openings: e.openings.filter((B) => B.wallId === S.id),
             renderHeight: height,
-            clipOpeningModels: editorWalls?.heights?.[e.id] !== undefined,
+            clipOpeningModels: displayHeight !== undefined,
             color: Te(s, S.materialId, "#f3f1ed"),
             theme: c,
             presentation: l,
@@ -10944,7 +10974,7 @@ function fi({
             onChange: next => editorWalls.onChange(e.id, next),
           }),
         ] }, S.id);
-      }),
+      }) }),
       e.furniture.map((S) =>
         t.jsx(
           ci,
@@ -11948,7 +11978,8 @@ function _a({
         toneMappingExposure: FIXTURE_BLOOM.exposure,
         powerPreference: "high-performance",
       },
-      onCreated: ({ gl: Z }) => {
+      onCreated: ({ gl: Z, setEvents }) => {
+        if (editorSelection) setEvents({ filter: filterEditorPlacementHits });
         ((Z.shadowMap.enabled = R.shadows),
           (Z.shadowMap.type = Xa.PCFShadowMap),
           (Z.outputColorSpace = Zt));

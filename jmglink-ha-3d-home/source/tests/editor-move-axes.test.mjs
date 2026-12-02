@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { transformSync } from "esbuild";
 import * as THREE from "three";
 import * as scenePicking from "../apps/web/src/domain/scene-picking.js";
+import * as gizmoVisibility from "../apps/web/src/domain/editor-gizmo-visibility.js";
 import * as placementGesture from "../apps/web/src/domain/editor-placement-gesture.js";
 
 const url = new URL("../apps/web/src/components/editor-move-axes.jsx", import.meta.url);
@@ -23,6 +24,7 @@ new Function("require", "module", "exports", code)(name => {
   if (name.includes("vendor/react")) return {a: React};
   if (name.includes("vendor/three")) return {b(callback) {renderFrame = callback;}};
   if (name.includes("scene-picking")) return scenePicking;
+  if (name.includes("editor-gizmo-visibility")) return gizmoVisibility;
   if (name.includes("editor-placement-gesture")) return placementGesture;
   throw Error(name);
 }, module, module.exports);
@@ -84,14 +86,16 @@ test("top view separates the height pair from the other axes and points up on sc
   assert.deepEqual(height.quaternion.toArray(), [0, 0, 0, 1]);
 });
 
-test("arrow handles can be hit through an object without losing the actual world hit point", () => {
+test("arrow handles keep their real distance and take priority over a visible model", () => {
   const tree = EditorMoveAxes({position: [0, 0, 0], size: 1, onAxisDown() {}});
   const proxy = descendants(tree).find(node => node.type === "mesh" && node.props.onPointerDown);
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1, 12));
-  mesh.raycast = proxy.props.raycast;
+  mesh.userData = proxy.props.userData;
   const ray = new THREE.Raycaster(new THREE.Vector3(0, 0, 5), new THREE.Vector3(0, 0, -1));
   const [hit] = ray.intersectObject(mesh);
-  assert.ok(hit.distance < 0.001, "overlay has picking priority");
+  assert.ok(Math.abs(hit.distance - 4.9) < 1e-5);
+  const modelHit = { object: new THREE.Object3D(), distance: 4 };
+  assert.deepEqual(scenePicking.filterEditorPlacementHits([modelHit, hit]), [hit, modelHit]);
   assert.ok(Math.abs(hit.point.z - 0.1) < 1e-5, "the gesture still receives the true surface point");
   ray.ray.origin.x = 1;
   assert.deepEqual(ray.intersectObject(mesh), []);

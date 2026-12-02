@@ -1,6 +1,30 @@
 // Light beams and selection decorations are visual effects, not device surfaces.
 export function ignoreSceneEffectRaycast() {}
 
+// R3F supplies nearest-first intersections before dispatching them to parents.
+// Handles take priority over the model they edit, up to the first wall surface.
+export function filterEditorPlacementHits(hits) {
+  const handles = [];
+  const surfaces = [];
+  for (const hit of hits) {
+    let handle = false;
+    let wall = false;
+    let hidden = false;
+    for (let node = hit.object; node; node = node.parent) {
+      if (node.visible === false) {
+        hidden = true;
+        break;
+      }
+      handle ||= node.userData?.editorMoveHandle === true;
+      wall ||= node.userData?.editorWallOccluder === true || node.userData?.editorWallResizeHandle === true;
+    }
+    if (hidden) continue;
+    (handle ? handles : surfaces).push(hit);
+    if (wall) break;
+  }
+  return handles.concat(surfaces);
+}
+
 export function disableSceneEffectPicking(root) {
   if (root) root.userData.sceneVisualEffect = true;
   root?.traverse((object) => {
