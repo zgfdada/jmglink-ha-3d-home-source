@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { ProjectStore } from "../apps/server/src/projects/ProjectStore.js";
-import { CABINET_FINISH_MATERIALS, normalizeCabinetFinishes } from "../packages/schema/src/cabinet-finishes.js";
+import {
+    CABINET_FINISH_MATERIALS, CABINET_FINISH_STYLES, getCabinetFinishStyle, normalizeCabinetFinishes,
+} from "../packages/schema/src/cabinet-finishes.js";
 import { normalizeFurniture } from "../packages/schema/src/index.js";
 
 test("body and door overrides can be set or cleared independently", () => {
@@ -33,6 +35,28 @@ test("legacy cabinet conversion preserves its shape and fallback color", () => {
     }
 });
 
+test("body and door styles are independent of each other and of explicit colours", () => {
+    assert.equal(new Set(CABINET_FINISH_STYLES.map(item => item.motif)).size, 8);
+    for (const style of CABINET_FINISH_STYLES) {
+        assert.equal(getCabinetFinishStyle({ style: style.id }), style);
+        assert.ok(CABINET_FINISH_MATERIALS.some(material => material.id === style.material));
+        assert.match(style.color, /^#[a-f0-9]{6}$/);
+    }
+    const configured = normalizeCabinetFinishes({
+        body: { style: "nordic", material: "wood" }, doors: { style: "shaker", color: "#aBC" },
+    });
+    assert.deepEqual(configured, { body: { style: "nordic" }, doors: { style: "shaker", color: "#aabbcc" } });
+    assert.deepEqual(normalizeCabinetFinishes({ ...configured, doors: { ...configured.doors, style: "", material: "" } }),
+        { body: { style: "nordic" }, doors: { color: "#aabbcc" } });
+    assert.deepEqual(normalizeCabinetFinishes({ ...configured, doors: { ...configured.doors, color: null } }),
+        { body: { style: "nordic" }, doors: { style: "shaker" } });
+    for (const input of [undefined, { material: "metal" }, { style: "not-a-style" }]) {
+        assert.equal(getCabinetFinishStyle(input), undefined);
+    }
+    assert.deepEqual(normalizeCabinetFinishes({ body: { style: "unknown", material: "metal" } }),
+        { body: { material: "metal" } });
+});
+
 test("custom cabinet finishes survive saving, reopening and resetting the project", async t => {
     const dir = await mkdtemp(path.join(tmpdir(), "ha3d-cabinet-finishes-"));
     t.after(() => rm(dir, { recursive: true, force: true }));
@@ -49,6 +73,10 @@ test("custom cabinet finishes survive saving, reopening and resetting the projec
     assert.equal(cabinet.kind, "cabinet");
     assert.equal(cabinet.cabinetStyle, "tall");
     assert.deepEqual(cabinet.cabinetFinishes, { body: { color: "#aabbcc", material: "wood" }, doors: { material: "metal" } });
+    cabinet.cabinetFinishes = { ...cabinet.cabinetFinishes, doors: { style: "fluted", color: "#321", material: "metal" } };
+    await reopened.saveProject(saved);
+    const restyled = (await ProjectStore.create(dir)).getProject().floors[0].furniture[0];
+    assert.deepEqual(restyled.cabinetFinishes, { body: { color: "#aabbcc", material: "wood" }, doors: { style: "fluted", color: "#332211" } });
     cabinet.cabinetFinishes = { body: {}, doors: {} };
     await reopened.saveProject(saved);
     const cleared = (await ProjectStore.create(dir)).getProject().floors[0].furniture[0];

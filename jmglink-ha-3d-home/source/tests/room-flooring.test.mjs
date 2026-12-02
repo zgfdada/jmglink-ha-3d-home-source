@@ -31,10 +31,47 @@ test("each material supplies its own styles, sizes and initial pattern", () => {
     for (const material of FLOOR_MATERIALS) {
         const initial = switchFloorMaterial(undefined, material.id);
         assert.ok(material.styles.some(style => style.id === initial.style));
-        assert.ok(material.sizes.some(([length, width]) => length === initial.lengthCm && width === initial.widthCm));
+        if (material.continuous) {
+            assert.deepEqual(Object.keys(active(initial)).sort(), ["material", "style"]);
+        } else {
+            assert.ok(material.sizes.some(([length, width]) => length === initial.lengthCm && width === initial.widthCm));
+        }
     }
     const labels = FLOOR_MATERIALS.flatMap(material => material.styles.map(style => style.label));
     assert.equal(new Set(labels).size, labels.length);
+});
+
+test("seamless flooring drops tile-only dimensions, preserves the previous tiled finish and supports whole-house use", () => {
+    const planks = updateFloorFinish(wood, {pattern: "chevron"});
+    const poured = updateFloorFinish(switchFloorMaterial(planks, "selfLeveling"), {
+        style: "rust", lengthCm: 80, widthCm: 80, pattern: "herringbone",
+    });
+    assert.deepEqual(active(poured), {material: "selfLeveling", style: "rust"});
+    assert.deepEqual(poured.materialSettings.selfLeveling, {style: "rust"});
+    const restored = switchFloorMaterial(poured, "wood");
+    assert.deepEqual(active(restored), active(planks));
+    assert.deepEqual(active(switchFloorMaterial(restored, "selfLeveling")), active(poured));
+    const installed = applyRoomFloorFinish(ceramic, poured);
+    assert.deepEqual(active(installed), active(poured));
+    assert.deepEqual(active(switchFloorMaterial(installed, "ceramic")), active(normalizeFloorFinish(ceramic)));
+    assert.equal(applyRoomFloorFinish(installed, poured), installed);
+    const example = structuredClone(sampleProject);
+    example.floors[0].rooms[0].floorFinish = poured;
+    assert.deepEqual(normalizeFloorplanProject(JSON.parse(JSON.stringify(example))).floors[0].rooms[0].floorFinish, poured);
+});
+
+test("every material has a referenced collection and its individual catalogue styles survive a round trip", () => {
+    assert.deepEqual(FLOOR_MATERIALS.map(m => m.id), ["wood", "ceramic", "stone", "terrazzo", "selfLeveling"]);
+    for (const material of FLOOR_MATERIALS) {
+        assert.ok(material.collection.brand);
+        assert.match(material.collection.url, /^https:\/\//);
+        assert.ok(material.styles.filter(style => style.ref).length >= 6);
+        assert.equal(new Set(material.styles.map(style => style.id)).size, material.styles.length);
+        for (const style of material.styles) {
+            assert.equal(normalizeFloorFinish({material: material.id, style: style.id}).style, style.id);
+            if (style.ref) assert.match(style.color, /^#[\da-f]{6}$/i);
+        }
+    }
 });
 
 test("material switching remembers custom sizes, style and layout independently", () => {

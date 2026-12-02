@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { FLOOR_MATERIALS } from "../packages/schema/src/room-flooring.js";
 
 async function component(name) {
   const panelFile = new URL(`../apps/web/src/components/${name}.jsx`, import.meta.url);
@@ -115,28 +116,82 @@ test("whole-house paving requires opening its dedicated confirmation and permits
   assert.equal(readOnly.button("确认通铺"), undefined);
 });
 
-test("cabinet body and doors can independently set and inherit materials and colours", () => {
-  let value;
+test("style swatches retain original finishes and link the selected series reference", () => {
+  const room = {id: "office", name: "书房", floorFinish: {material: "terrazzo", style: "dark"}};
+  const render = () => panel(room, next => {room.floorFinish = next;});
+  assert.equal(render().button("黑底碎石").props["aria-pressed"], true);
+  render().button("天蓝彩砾").props.onClick();
+  assert.equal(room.floorFinish.style, "sky-confetti");
+  const active = render();
+  assert.equal(active.button("天蓝彩砾").props["aria-pressed"], true);
+  assert.deepEqual(active.all.filter(el => el.type === "a").map(el => el.props.href), [
+    "https://agglotech.com/en_US/colors/colours/",
+    "https://agglotech.com/en_US/reg-4390-blue-sky/",
+  ]);
+  active.button("陶瓷").props.onClick();
+  render().button("鼠尾草绿").props.onClick();
+  assert.equal(room.floorFinish.style, "clay-sage");
+  assert.ok(render().all.some(el => el.type === "a" && el.props.href ===
+    "https://www.marazzigroup.com/collections/terratech-collection/"));
+});
+
+test("self-leveling flooring hides tiling controls and retains room selection, style, and whole-house paving", () => {
+  const resin = FLOOR_MATERIALS.find(entry => entry.id === "selfLeveling");
+  const room = {id: "hall", name: "门厅", floorFinish: {material: "wood", style: "warm", pattern: "chevron", lengthCm: 100, widthCm: 14}};
+  let applied;
+  const render = () => panel(room, next => {room.floorFinish = next;}, [room], () => {}, {
+    onApplyWholeHouse: finish => { applied = finish; },
+  });
+  render().button(resin.label).props.onClick();
+  const initial = render();
+  assert.deepEqual(initial.all.filter(el => el.type === "legend").map(textContent), ["质地", "风格"]);
+  assert.equal(initial.input("单块长度（厘米）"), undefined);
+  assert.ok(initial.all.some(el => el.type === "select" && el.props.value === room.id));
+  const alternative = resin.styles.find(style => style.id !== room.floorFinish.style);
+  initial.button(alternative.label).props.onClick();
+  assert.equal(render().button(alternative.label).props["aria-pressed"], true);
+  const disclosure = {open: true};
+  render().button("确认通铺").props.onClick({currentTarget: {closest: () => disclosure}});
+  assert.equal(applied.material, "selfLeveling");
+  assert.equal(applied.style, alternative.id);
+  render().button("木质").props.onClick();
+  assert.equal(render().button("鱼骨拼").props["aria-pressed"], true);
+  assert.equal(render().input("单块长度（厘米）").props.defaultValue, 100);
+});
+
+test("cabinet finishes show the saved legacy material and keep custom colours when styles change", () => {
+  let value = {doors: {material: "lacquer", color: "#d1ead1"}};
   const render = (readOnly = false) => nodes(CabinetFinishesEditor({
     value, readOnly, onChange: next => { value = next; },
   }));
   const control = name => render().find(el => el.props["aria-label"] === name);
-  const setMaterial = (part, material) => control(part + "材质").props.onChange({target: {value: material}});
+  const setStyle = (part, label) => control(part + "风格：" + label).props.onClick();
   const setColor = (part, color) => {
     const picker = {};
     control(part + "颜色").ref(picker);
     picker.onchange({target: {value: color}});
   };
-  setMaterial("柜体", "wood");
+  const closed = render().filter(el => el.type === "details");
+  assert.ok(closed.length === 2 && closed.every(el => !el.props.open));
+  assert.ok(control("柜门饰面风格：原有烤漆"));
+  assert.ok(control("柜体饰面风格：跟随场景"));
+  const sampleMotif = label => nodes(control("柜体风格：" + label)).find(el => el.props["data-motif"]).props["data-motif"];
+  assert.deepEqual(["现代极简", "北欧浅橡", "中古胡桃", "竖纹格栅", "经典框线"].map(sampleMotif),
+    ["slab", "oak", "walnut", "fluted", "shaker"]);
+  setStyle("柜体", "北欧浅橡");
   setColor("柜体", "#AA8844");
-  setMaterial("柜门", "lacquer");
-  setColor("柜门", "#d1ead1");
-  assert.deepEqual(value, {body: {material: "wood", color: "#aa8844"}, doors: {material: "lacquer", color: "#d1ead1"}});
+  assert.deepEqual(value.doors, {material: "lacquer", color: "#d1ead1"});
+  setStyle("柜门", "经典框线");
+  assert.deepEqual(value, {body: {style: "nordic", color: "#aa8844"}, doors: {style: "shaker", color: "#d1ead1"}});
+  assert.ok(control("柜门饰面风格：经典框线"));
+  assert.equal(control("柜门风格：经典框线").props["aria-pressed"], true);
+  const doorSwatch = nodes(control("柜门饰面风格：经典框线")).find(el => el.props["data-motif"] === "shaker");
+  assert.equal(doorSwatch.props.style["--cabinet-sample-color"], "#d1ead1");
   control("恢复柜体默认色").props.onClick();
-  setMaterial("柜门", "");
-  assert.deepEqual(value, {body: {material: "wood"}, doors: {color: "#d1ead1"}});
+  setStyle("柜门", "跟随场景");
+  assert.deepEqual(value, {body: {style: "nordic"}, doors: {color: "#d1ead1"}});
   assert.ok(render(true).filter(el => el.type === "fieldset").every(el => el.props.disabled));
-  setMaterial("柜体", "");
+  setStyle("柜体", "跟随场景");
   control("恢复柜门默认色").props.onClick();
   assert.equal(value, undefined);
 });

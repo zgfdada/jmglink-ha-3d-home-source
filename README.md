@@ -217,7 +217,17 @@ docker compose -f docker-compose.release.yml up -d
 
 在房间布局编辑器的「绘制 → 地砖」中，点击平面图中的房间，或在 3D 视图双击地面，即可设置铺装。木质、陶瓷、天然石材和水磨石各有自己的风格与规格。每个房间分别记住每种质地上次使用的风格、单块长宽和拼法。可选正铺、错缝铺、人字拼、鱼骨拼。选「全屋通铺」并确认后，当前方案会应用到所有楼层的房间，相邻房间的接缝对齐，可一次撤销。
 
-选中内置柜子，在属性里分别设置「柜体」和「柜门」的颜色与材质。柜体包含侧板、顶板和层板，柜门设置也作用于抽屉面板。材质可选哑光、木纹、烤漆和金属，每个部位的颜色与材质均可单独恢复默认值。
+选「无缝自流平」可以给房间铺整面连续地坪。矿物微纹和树脂纯色均可跨房间通铺。地面风格面板提供品牌目录及款名或编号，供查阅实物样板；编辑器使用本地绘制的近似色与纹理。
+
+| 地面质地 | 官方参考系列 |
+| --- | --- |
+| 木质 | [Kährs Wood Flooring](https://www.kahrs.com/us/floors/wood-flooring) |
+| 陶瓷 | [Marazzi Terratech](https://www.marazzigroup.com/collections/terratech-collection/) |
+| 天然石材 | [Levantina 天然石材图册](https://www.levantina.com/files/453ca4173fd89b2702e6231a652c6550/20006898/1/marble-catalogue-levantina-20252026.pdf) |
+| 水磨石 | [Agglotech Colours](https://agglotech.com/en_US/colors/colours/) |
+| 无缝自流平 | [Arturo Concreta](https://int.arturoflooring.com/detail/product/16356/arturo-concreta)、[Arturo PU2030](https://int.arturoflooring.com/detail/product/16646/arturo-pu2030) |
+
+选中内置柜子，在属性里分别展开「柜体」和「柜门」的饰面风格，可以用浅橡木搭配框线柜门，也可以给抽屉面板选竖纹。同一风格可另选颜色。恢复默认颜色会回到该风格的配色，恢复默认风格会保留自选颜色。
 
 轮廓描边固定为原始粗细的 10%，工具菜单不再提供调整入口。开发入口统一收在「开发与编辑」下，房间编辑入口名称为「房间布局编辑」。
 

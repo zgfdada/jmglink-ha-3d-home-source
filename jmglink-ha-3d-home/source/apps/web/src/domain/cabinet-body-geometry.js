@@ -34,3 +34,21 @@ export function createCabinetBodyGeometry(points, height) {
   shape.closePath();
   return new ExtrudeGeometry(shape, { depth: height, bevelEnabled: false, curveSegments: 1 });
 }
+
+export function cabinetOutwardSign(segments) {
+  const area = segments.reduce((sum, { start, end }) => sum + start[0] * end[1] - end[0] * start[1], 0);
+  return area < 0 ? -1 : 1;
+}
+
+// Place trim on each solid end panel. In local trim coordinates -Z faces out.
+export function cabinetCaseProfiles(segments, bottom, height) {
+  const sign = cabinetOutwardSign(segments);
+  return segments.filter(segment => !segment.isDoorFront).map(({id, start, end}) => {
+    const dx = end[0] - start[0], dz = end[1] - start[1];
+    return {
+      id, width: Math.hypot(dx, dz), height,
+      position: [(start[0] + end[0]) / 2, bottom + height / 2, (start[1] + end[1]) / 2],
+      rotation: [0, -Math.atan2(sign * dz, sign * dx), 0],
+    };
+  });
+}

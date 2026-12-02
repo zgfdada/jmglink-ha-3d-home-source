@@ -1,6 +1,6 @@
 # 开发说明
 
-房间的 `floorFinish` 保存当前铺装，`materialSettings` 按质地保存该房间的其他搭配。schema 中的 `room-flooring.js` 统一处理旧数据和质地切换。全屋通铺通过一次项目级修改更新各房间，平面图和 3D 场景使用同一套基于户型坐标生成的拼缝。内置柜子在 `cabinetFinishes.body` 和 `cabinetFinishes.doors` 中分别保存可选的颜色和材质，渲染时逐项继承默认外观。
+房间的 `floorFinish` 保存当前铺装，`materialSettings` 按质地保存该房间的其他搭配。schema 中的 `room-flooring.js` 统一处理旧数据和质地切换；`selfLeveling` 的活动设置只保存风格，其他质地同时保存长宽与拼法。品牌参考名称、链接与本地色样位于 `floor-style-collections/`。全屋通铺通过一次项目修改更新各房间，二维和三维使用同一套户型坐标采样。内置柜子的 `cabinetFinishes.body` 与 `doors` 各自保存可选的 `style` 和 `color`。历史 `material` 设置沿用原表面效果，切换到新风格后采用对应板纹和线型。
 
 场景外观的颜色补偿通过 FloorLightOcclusion 向家具和设备材质传递同一个值，补偿沿用漫反射底色及贴图，跳过镜面、透射和已有自发光的材质。延迟加载的模型沿用相同规则。
 

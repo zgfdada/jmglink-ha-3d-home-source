@@ -3,25 +3,75 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import * as THREE from "three";
+import { FLOOR_MATERIALS } from "../packages/schema/src/room-flooring.js";
 import { floorPatternLayout, floorPatternTile } from "../apps/web/src/domain/room-flooring-texture.js";
 
 // Record drawing commands instead of depending on a browser or a native canvas
 // binding. This also distinguishes truly different artwork from extra labels.
 function recordingCanvas() {
   const hash = createHash("sha256");
-  const record = (...args) => hash.update(JSON.stringify(args));
+  const geometry = createHash("sha256");
+  const canvas = { toDataURL: () => hash.copy().digest("hex") };
+  const record = (...args) => {
+    const command = JSON.stringify(args);
+    hash.update(command);
+    if (!["fillStyle", "strokeStyle", "stop", "drawImage"].includes(args[0])) geometry.update(command);
+  };
+  canvas.geometry = () => geometry.copy().digest("hex");
   const gradient = { addColorStop: (...args) => record("stop", ...args) };
   const ctx = new Proxy({}, {
     set(target, key, value) { record(key, value); target[key] = value; return true; },
     get(target, key) {
       if (key in target) return target[key];
       if (key === "createLinearGradient") return (...args) => { record(key, ...args); return gradient; };
-      if (key === "drawImage") return (brush, ...args) => record(key, brush.toDataURL(), ...args);
+      if (key === "drawImage") return (brush, ...args) => {
+        record(key, brush.toDataURL(), ...args);
+        geometry.update(brush.geometry());
+      };
+      if (key === "createImageData") return (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
+      if (key === "putImageData") return image => { canvas.pixels = image.data; hash.update(image.data); };
       return (...args) => record(key, ...args);
     },
   });
-  return { getContext: () => ctx, toDataURL: () => hash.copy().digest("hex") };
+  canvas.getContext = () => ctx;
+  return canvas;
 }
+
+test("continuous mineral and resin finishes cover the entire surface without grout or a unit-size dependency", t => {
+  const original = globalThis.document;
+  globalThis.document = { createElement: recordingCanvas };
+  t.after(() => original === undefined ? delete globalThis.document : globalThis.document = original);
+  const material = FLOOR_MATERIALS.find(item => item.id === "selfLeveling");
+  assert.ok(material, "self-leveling material registered");
+  const textures = new Map();
+  for (const style of material.styles) {
+    const finish = { material: material.id, style: style.id };
+    const layout = floorPatternLayout(finish);
+    assert.deepEqual(layout.boards, []);
+    const tile = floorPatternTile(finish);
+    assert.ok(tile.widthM > 0 && tile.widthM === tile.heightM);
+    const malformed = floorPatternTile({ ...finish, pattern: "chevron", widthCm: Infinity, lengthCm: -100 });
+    assert.equal(malformed.canvas, tile.canvas);
+    assert.equal(malformed.widthM, tile.widthM);
+    const { width, height, pixels } = tile.canvas;
+    const channel = (x, y) => pixels[(y * width + x) * 4];
+    let wrapChange = 0, totalChange = 0;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        assert.equal(pixels[(y * width + x) * 4 + 3], 255);
+        totalChange += Math.abs(channel(x,y) - channel((x + 1) % width, y));
+        totalChange += Math.abs(channel(x,y) - channel(x, (y + 1) % height));
+      }
+      wrapChange += Math.abs(channel(0,y) - channel(width-1,y));
+    }
+    for (let x = 0; x < width; x++) wrapChange += Math.abs(channel(x,0) - channel(x,height-1));
+    assert.ok(totalChange > 0, "visible mineral/resin surface texture");
+    assert.ok(wrapChange / (width + height) < 2.5 * totalChange / (2 * width * height) + 0.1,
+      "wrapped edges blend as smoothly as pixels within the surface");
+    textures.set(style.motif, tile.roughness);
+  }
+  assert.ok(textures.get("mineral") > textures.get("resin"));
+});
 
 test("the same finish is reused across rooms and resizing changes only the physical repeat", t => {
   const original = globalThis.document;
@@ -42,6 +92,32 @@ test("the same finish is reused across rooms and resizing changes only the physi
   assert.equal(samples.size, 16);
   assert.equal(floorPatternTile(undefined), null);
   assert.equal(floorPatternTile({ material: "unknown" }), null);
+});
+
+test("the expanded catalog renders every colour and motif and keeps active rooms cached beyond the global limit", t => {
+  const original = globalThis.document;
+  globalThis.document = { createElement: recordingCanvas };
+  t.after(() => original === undefined ? delete globalThis.document : globalThis.document = original);
+  const rooms = [];
+  for (const material of FLOOR_MATERIALS) {
+    const colours = new Set(), representativeShapes = new Map();
+    for (const entry of material.styles) {
+      const finish = { material: material.id, style: entry.id };
+      const tile = floorPatternTile(finish);
+      rooms.push({ finish, tile });
+      colours.add(tile.url);
+      if (entry.motif && !material.continuous && !representativeShapes.has(entry.motif)) {
+        representativeShapes.set(entry.motif, tile.canvas.geometry());
+      }
+    }
+    assert.equal(colours.size, material.styles.length, material.id + " swatches");
+    assert.equal(new Set(representativeShapes.values()).size, representativeShapes.size, material.id + " texture motifs");
+  }
+  assert.ok(rooms.length > 24);
+  for (const room of rooms) assert.equal(floorPatternTile(room.finish), room.tile);
+  const { finish, tile } = rooms[0];
+  finish.style = FLOOR_MATERIALS[0].styles[1].id;
+  assert.notEqual(floorPatternTile(finish).canvas, tile.canvas);
 });
 
 function coveringBoards(layout, px, py) {
@@ -131,13 +207,16 @@ test("the editor and home scene use the shared repeat on an irregular room and k
   }
   const repeat = n => (n % 1 + 1) % 1;
   const neighbor = [[3, 1], [4.1, 1], [4.1, 2.4], [3, 2.4]];
-  for (const pattern of ["straight", "staggered", "herringbone", "chevron"]) {
-    const finish = { material: "stone", style: "cool", lengthCm: 90, widthCm: 60, pattern };
+  const finishes = ["straight", "staggered", "herringbone", "chevron"].map(pattern =>
+    ({ material: "stone", style: "cool", lengthCm: 90, widthCm: 60, pattern }));
+  finishes.push({ material: "selfLeveling", style: "dove" });
+  for (const finish of finishes) {
     const tile = floorPatternTile(finish);
     for (const presentation of [false, true]) {
       for (const room of [polygon, neighbor]) {
         const [shapeNode, material] = roomMesh(finish, presentation, room).props.children;
         assert.equal(material.props.children.type, "canvasTexture");
+        if (finish.material === "selfLeveling") assert.equal(material.props.roughness, tile.roughness);
         const props = material.props.children.props;
         assert.equal(props.args[0], tile.canvas);
         const geo = new THREE.ShapeGeometry(...shapeNode.props.args);

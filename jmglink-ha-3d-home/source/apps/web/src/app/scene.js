@@ -48,8 +48,10 @@ import { a as L } from "../vendor/react.js";
 import * as Xa from "three";
 import {acquireSceneModel} from "../domain/model-assets.js";
 import { normalizeFurnitureElevation } from "../domain/furniture.js";
-import { createCabinetBodyGeometry } from "../domain/cabinet-body-geometry.js";
+import { cabinetCaseProfiles, cabinetOutwardSign, createCabinetBodyGeometry } from "../domain/cabinet-body-geometry.js";
 import { cabinetSurfaceProps } from "../domain/cabinet-surface-material.js";
+import CabinetDoorProfile from "../components/cabinet-door-profile.jsx";
+import { getCabinetFinishStyle } from "../../../../packages/schema/src/cabinet-finishes.js";
 import { createStableRoundedBoxGeometry, STABLE_SURFACE_EDGE_PROPS } from "../domain/stable-surface-geometry.js";
 import "../styles/missing-device-placements.css";
 import { missingDevicePlacements } from "../domain/missing-device-placement.js";
@@ -3768,7 +3770,7 @@ function Rn({
             : t.jsx("meshPhysicalMaterial", {
                 color: surfaceColor,
                 children: floorMap,
-                roughness: tile ? floorFinishRoughness[finish.material] : n ? (l ? 0.5 : 0.46) : 0.72,
+                roughness: tile ? (tile.roughness ?? floorFinishRoughness[finish.material]) : n ? (l ? 0.5 : 0.46) : 0.72,
                 metalness: n ? 0.02 : 0.015,
                 clearcoat: n ? (l ? 0.18 : 0.2) : 0,
                 clearcoatRoughness: n ? 0.68 : 0.82,
@@ -3840,15 +3842,16 @@ function H({
   const i = ue(),
     a = i === "cartoon" && n,
     c = i === "cream" && n,
-    l = cabinetSurface?.color || (explicitFurnitureColor ? r : a
+    surfaceProps = cabinetSurface && cabinetSurfaceProps(cabinetSurface),
+    l = surfaceProps?.color || (explicitFurnitureColor ? r : a
       ? qe(r)
       : c
         ? $(qe(r), "#fff3df", 0.2)
         : n
           ? $(qe(r), "#eef5ff", 0.24)
           : qe(r)),
-    f = cabinetSurface?.material
-      ? t.jsx("meshPhysicalMaterial", { color: l, ...cabinetSurfaceProps(cabinetSurface) }, cabinetSurface.material)
+    f = cabinetSurface?.style || cabinetSurface?.material
+      ? t.jsx("meshPhysicalMaterial", { color: l, ...surfaceProps }, cabinetSurface.style ?? cabinetSurface.material)
       : a
       ? t.jsx("meshToonMaterial", { color: l })
       : t.jsx("meshPhysicalMaterial", {
@@ -9545,11 +9548,13 @@ function FurnitureBody({
                     ]
                   : [{ key: "body", bottom: 0, height: e.height }],
               frontSegments = segments.filter((segment) => segment.isDoorFront),
+              outwardSign = cabinetOutwardSign(segments),
               bodyFinish = e.cabinetFinishes?.body,
+              caseMotif = getCabinetFinishStyle(bodyFinish)?.motif,
               bodyMaterial = (color, roughness) => t.jsx(
-                bodyFinish?.material ? "meshPhysicalMaterial" : "meshStandardMaterial",
+                bodyFinish?.style || bodyFinish?.material ? "meshPhysicalMaterial" : "meshStandardMaterial",
                 { color, roughness, metalness: a ? 0.006 : 0.018, side: Xa.DoubleSide, ...cabinetSurfaceProps(bodyFinish) },
-                bodyFinish?.material ?? "default",
+                bodyFinish?.style ?? bodyFinish?.material ?? "default",
               ),
               frontBox = (key, position, size, color = h, roughness = 0.48, cabinetSurface) =>
                 t.jsx(
@@ -9564,8 +9569,21 @@ function FurnitureBody({
                   },
                   key,
                 ),
-              doorPanel = (key, position, size, color, roughness) =>
-                frontBox(key, position, size, color, roughness, e.cabinetFinishes?.doors),
+              doorFinish = e.cabinetFinishes?.doors,
+              doorMotif = getCabinetFinishStyle(doorFinish)?.motif,
+              doorPanel = (key, position, size, color = h, roughness = 0.48) => {
+                const panel = frontBox(key, position, size, color, roughness, doorFinish);
+                if (doorMotif !== "shaker" && doorMotif !== "moulded") return panel;
+                // The enclosing segment rotates local -Z to its outward normal.
+                return t.jsxs(t.Fragment, { children: [
+                  panel,
+                  t.jsx(CabinetDoorProfile, {
+                    width: size[0], height: size[1], motif: doorMotif,
+                    position: [position[0], position[1], position[2] - size[2] / 2],
+                    materialProps: {color, roughness, ...cabinetSurfaceProps(doorFinish)},
+                  }),
+                ] }, key);
+              },
               renderFront = (segment) => {
                 const getFrontMetrics = (sourceSegment = segment) => {
                     const start = sourceSegment.start,
@@ -9573,8 +9591,8 @@ function FurnitureBody({
                       dx = end[0] - start[0],
                       dz = end[1] - start[1],
                       length = Math.max(0.001, Math.hypot(dx, dz)),
-                      angle = Math.atan2(dz, dx),
-                      outward = [dz / length, -dx / length];
+                      angle = Math.atan2(dz * outwardSign, dx * outwardSign),
+                      outward = [dz * outwardSign / length, -dx * outwardSign / length];
                     return {
                       angle,
                       center: [
@@ -9794,6 +9812,14 @@ function FurnitureBody({
                     },
                     part.key,
                   ),
+                ),
+                (caseMotif === "shaker" || caseMotif === "moulded") && bodyRanges.flatMap(part =>
+                  cabinetCaseProfiles(part.key === "upper" ? upperSegments : segments, part.bottom, part.height).map(({id, ...profile}) =>
+                    t.jsx(CabinetDoorProfile, {
+                      ...profile, motif: caseMotif,
+                      materialProps: {color: cabinetBodyColor, ...cabinetSurfaceProps(bodyFinish)},
+                    }, part.key + "-" + id)
+                  )
                 ),
                 connectorPanels.map((panel) => {
                   const profile = new Xa.Shape();

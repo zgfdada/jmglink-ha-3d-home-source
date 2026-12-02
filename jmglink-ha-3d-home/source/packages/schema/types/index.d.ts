@@ -41,17 +41,20 @@ export type RoomCapabilityBindings = {
     shade?: Partial<Record<ShadeBindingRole, EntityBinding>>;
     security?: Partial<Record<SecurityBindingRole, EntityBinding>>;
 };
-export type FloorMaterialId = "wood" | "ceramic" | "stone" | "terrazzo";
+export type TiledFloorMaterialId = "wood" | "ceramic" | "stone" | "terrazzo";
+export type FloorMaterialId = TiledFloorMaterialId | "selfLeveling";
 export type FloorPattern = "straight" | "staggered" | "herringbone" | "chevron";
-export type FloorMaterialSettings = {
-    style: "natural" | "warm" | "cool" | "dark";
+export type TiledFloorSettings = {
+    style: string;
     lengthCm: number;
     widthCm: number;
     pattern?: FloorPattern;
 };
-export type FloorFinish = FloorMaterialSettings & {
-    material: FloorMaterialId;
-    materialSettings?: Partial<Record<FloorMaterialId, FloorMaterialSettings>>;
+export type SeamlessFloorSettings = { style: string; lengthCm?: never; widthCm?: never; pattern?: never };
+export type FloorMaterialSettings = TiledFloorSettings | SeamlessFloorSettings;
+export type FloorFinish = ((TiledFloorSettings & { material: TiledFloorMaterialId }) |
+    (SeamlessFloorSettings & { material: "selfLeveling" })) & {
+    materialSettings?: Partial<Record<TiledFloorMaterialId, TiledFloorSettings>> & { selfLeveling?: SeamlessFloorSettings };
 };
 export type Room = {
     id: string;
@@ -125,7 +128,13 @@ export type CabinetSegment = {
 };
 export type CabinetStyle = "base" | "tall" | "tv" | "shelf" | "sideboard" | "shoe" | "bedside" | "segmented";
 export type CabinetFinishMaterial = "matte" | "wood" | "lacquer" | "metal";
-export type CabinetPartFinish = { color?: string; material?: CabinetFinishMaterial };
+export type CabinetFinishStyle = "minimalist" | "nordic" | "walnut" | "fluted" | "shaker" | "cream" | "industrial" | "heritage";
+export type CabinetPartFinish = {
+    style?: CabinetFinishStyle;
+    color?: string;
+    /** Retained for earlier cabinets that only override the finish material. */
+    material?: CabinetFinishMaterial;
+};
 export type CabinetFinishes = { body?: CabinetPartFinish; doors?: CabinetPartFinish };
 export type FurniturePlacement = {
     id: string;

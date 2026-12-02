@@ -34,10 +34,18 @@ export function RoomFlooringIcon({size = 20}) {
   </svg>;
 }
 
-function Swatch({finish}) {
+function Swatch({finish, color}) {
   const tile = floorPatternTile(finish);
   return <span aria-hidden="true" className="room-flooring-swatch"
-    style={tile?.url ? {backgroundImage: `url("${tile.url}")`} : undefined} />;
+    style={{backgroundColor: color, backgroundImage: tile?.url ? `url("${tile.url}")` : undefined}} />;
+}
+
+function StyleOptions({styles, finish, selected, onSelect}) {
+  return <div className="room-flooring-styles">{styles.map(style =>
+    <button key={style.id} type="button" aria-pressed={selected === style.id}
+      onClick={() => { if (selected !== style.id) onSelect({style: style.id}); }}>
+      <Swatch finish={{...finish, style: style.id}} color={style.color} /><span>{style.label}</span>
+    </button>)}</div>;
 }
 
 function SizeField({label, value, onCommit}) {
@@ -68,7 +76,7 @@ function WholeHouseAction({finish, onApply, disabled}) {
   return <details className="room-flooring-whole-house">
     <summary>全屋通铺</summary>
     <div className="room-flooring-confirm">
-      <p>将当前地砖铺到所有楼层的每个房间，覆盖已有铺装。</p>
+      <p>将当前铺装应用到所有楼层的每个房间，覆盖已有铺装。</p>
       <button type="button" onClick={close}>取消</button>
       <button type="button" className="room-flooring-apply" onClick={event => {
         close(event);
@@ -84,6 +92,10 @@ export default function RoomFlooringPanel({rooms, room, onRoom, onChange, onAppl
   const material = FLOOR_MATERIALS.find(item => item.id === finish?.material);
   const sampleMaterial = material ?? FLOOR_MATERIALS[0];
   const sample = finish ?? switchFloorMaterial(undefined, sampleMaterial.id);
+  const baseStyles = sampleMaterial.styles.filter(style => !style.ref);
+  const seriesStyles = material?.styles.filter(style => style.ref) ?? [];
+  const selectedStyle = material?.styles.find(style => style.id === finish.style);
+  const collection = material?.collection;
   function update(patch) {
     onChange(updateFloorFinish(finish, patch));
   }
@@ -97,49 +109,62 @@ export default function RoomFlooringPanel({rooms, room, onRoom, onChange, onAppl
     <fieldset disabled={readOnly}>
       <legend>质地</legend>
       <div className="room-flooring-materials">
-        {FLOOR_MATERIALS.map(item => <button key={item.id} type="button" aria-pressed={item.id === material?.id}
-          onClick={() => { if (item.id !== material?.id) onChange(switchFloorMaterial(finish, item.id)); }}>
-          <Swatch finish={switchFloorMaterial(finish, item.id)} />
-          <strong>{item.label}</strong>
-        </button>)}
+        {FLOOR_MATERIALS.map(item => {
+          const materialSample = switchFloorMaterial(finish, item.id);
+          const color = item.styles.find(style => style.id === materialSample.style)?.color;
+          return <button key={item.id} type="button" aria-pressed={item.id === material?.id}
+            onClick={() => { if (item.id !== material?.id) onChange(materialSample); }}>
+            <Swatch finish={materialSample} color={color} />
+            <strong>{item.label}</strong>
+          </button>;
+        })}
       </div>
     </fieldset>
     {!material && <p className="room-flooring-original">当前使用原地面。选择质地开始铺装。</p>}
     <fieldset disabled={readOnly || !material}>
       <legend>风格</legend>
-      <div className="room-flooring-styles">
-        {sampleMaterial.styles.map(style => <button key={style.id} type="button" aria-pressed={style.id === finish?.style}
-          onClick={() => { if (style.id !== finish?.style) update({style: style.id}); }}>
-          <Swatch finish={{...sample, style: style.id}} />{style.label}
-        </button>)}
-      </div>
+      {baseStyles.length > 0 && <StyleOptions styles={baseStyles} finish={sample} selected={finish?.style} onSelect={update} />}
+      {seriesStyles.length > 0 && <>
+        {collection && <div className="room-flooring-collection">
+          <span>系列参考</span>
+          <a href={collection.url} target="_blank" rel="noopener noreferrer">{collection.brand} · {collection.collection} ↗</a>
+        </div>}
+        <StyleOptions styles={seriesStyles} finish={sample} selected={finish?.style} onSelect={update} />
+        {selectedStyle?.ref && <p className="room-flooring-reference">参考款式{' '}
+          {selectedStyle.url
+            ? <a href={selectedStyle.url} target="_blank" rel="noopener noreferrer">{selectedStyle.ref} ↗</a>
+            : selectedStyle.ref}
+        </p>}
+      </>}
     </fieldset>
-    <fieldset disabled={readOnly || !material}>
-      <legend>铺法</legend>
-      <div className="room-flooring-patterns">
-        {FLOOR_PATTERNS.map(pattern => <button key={pattern.id} type="button" aria-pressed={pattern.id === finish?.pattern}
-          onClick={() => { if (pattern.id !== finish?.pattern) update({pattern: pattern.id}); }}>
-          <svg aria-hidden="true" viewBox="0 0 48 24" width="48" height="24">
-            <path d={patternSketch[pattern.id]} transform={pattern.id === "herringbone" ? "rotate(45 24 12)" : undefined}
-              fill="none" stroke="currentColor" strokeWidth="1.25" />
-          </svg>{pattern.label}
-        </button>)}
-      </div>
-    </fieldset>
-    <fieldset disabled={readOnly || !material}>
-      <legend>单块尺寸</legend>
-      {material && <div className="room-flooring-sizes">
-        {material.sizes.map(([lengthCm,widthCm]) => {
-          const active = finish.lengthCm === lengthCm && finish.widthCm === widthCm;
-          return <button key={`${lengthCm}x${widthCm}`} type="button" aria-pressed={active}
-            onClick={() => { if (!active) update({lengthCm,widthCm}); }}>{lengthCm} × {widthCm}</button>;
-        })}
-      </div>}
-      <div className="room-flooring-dimensions" key={room.id}>
-        <SizeField label="长度" value={finish?.lengthCm} onCommit={lengthCm => update({lengthCm})} />
-        <SizeField label="宽度" value={finish?.widthCm} onCommit={widthCm => update({widthCm})} />
-      </div>
-    </fieldset>
+    {!material?.continuous && <>
+      <fieldset disabled={readOnly || !material}>
+        <legend>铺法</legend>
+        <div className="room-flooring-patterns">
+          {FLOOR_PATTERNS.map(pattern => <button key={pattern.id} type="button" aria-pressed={pattern.id === finish?.pattern}
+            onClick={() => { if (pattern.id !== finish?.pattern) update({pattern: pattern.id}); }}>
+            <svg aria-hidden="true" viewBox="0 0 48 24" width="48" height="24">
+              <path d={patternSketch[pattern.id]} transform={pattern.id === "herringbone" ? "rotate(45 24 12)" : undefined}
+                fill="none" stroke="currentColor" strokeWidth="1.25" />
+            </svg>{pattern.label}
+          </button>)}
+        </div>
+      </fieldset>
+      <fieldset disabled={readOnly || !material}>
+        <legend>单块尺寸</legend>
+        {material && <div className="room-flooring-sizes">
+          {material.sizes.map(([lengthCm,widthCm]) => {
+            const active = finish.lengthCm === lengthCm && finish.widthCm === widthCm;
+            return <button key={`${lengthCm}x${widthCm}`} type="button" aria-pressed={active}
+              onClick={() => { if (!active) update({lengthCm,widthCm}); }}>{lengthCm} × {widthCm}</button>;
+          })}
+        </div>}
+        <div className="room-flooring-dimensions" key={room.id}>
+          <SizeField label="长度" value={finish?.lengthCm} onCommit={lengthCm => update({lengthCm})} />
+          <SizeField label="宽度" value={finish?.widthCm} onCommit={widthCm => update({widthCm})} />
+        </div>
+      </fieldset>
+    </>}
     {material && <div className="room-flooring-actions">
       <WholeHouseAction key={[room.id, finish.material, finish.style, finish.pattern, finish.lengthCm, finish.widthCm].join(":")}
         finish={finish} onApply={onApplyWholeHouse} disabled={readOnly} />

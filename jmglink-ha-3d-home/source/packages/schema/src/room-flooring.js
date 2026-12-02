@@ -1,28 +1,39 @@
+import woodCollection from "./floor-style-collections/wood.js";
+import ceramicCollection from "./floor-style-collections/ceramic.js";
+import stoneCollection from "./floor-style-collections/stone.js";
+import terrazzoCollection from "./floor-style-collections/terrazzo.js";
+import seamlessCollection from "./floor-style-collections/self-leveling.js";
+
 function materialStyles(natural, warm, cool, dark) {
     return Object.entries({ natural, warm, cool, dark }).map(([id, label]) => ({ id, label }));
+}
+
+function catalogue({brand, collection, url, styles}, originals = []) {
+    return { collection: {brand, collection, url}, styles: [...originals, ...styles] };
 }
 
 export const FLOOR_MATERIALS = [
     {
         id: "wood", label: "木质", lengthCm: 120, widthCm: 20, pattern: "staggered",
-        styles: materialStyles("原木", "蜂蜜橡木", "烟灰橡木", "深胡桃"),
+        ...catalogue(woodCollection, materialStyles("原木", "蜂蜜橡木", "烟灰橡木", "深胡桃")),
         sizes: [[90, 15], [120, 20], [150, 22]],
     },
     {
         id: "ceramic", label: "陶瓷", lengthCm: 60, widthCm: 60, pattern: "straight",
-        styles: materialStyles("素白", "奶油釉", "水泥灰", "炭黑釉"),
+        ...catalogue(ceramicCollection, materialStyles("素白", "奶油釉", "水泥灰", "炭黑釉")),
         sizes: [[30, 30], [60, 60], [80, 80]],
     },
     {
         id: "stone", label: "天然石材", lengthCm: 90, widthCm: 60, pattern: "straight",
-        styles: materialStyles("浅色大理石", "暖米洞石", "冷灰石纹", "深墨石纹"),
+        ...catalogue(stoneCollection, materialStyles("浅色大理石", "暖米洞石", "冷灰石纹", "深墨石纹")),
         sizes: [[60, 60], [90, 60], [120, 60]],
     },
     {
         id: "terrazzo", label: "水磨石", lengthCm: 60, widthCm: 60, pattern: "straight",
-        styles: materialStyles("本色米粒", "暖沙碎石", "灰调碎石", "黑底碎石"),
+        ...catalogue(terrazzoCollection, materialStyles("本色米粒", "暖沙碎石", "灰调碎石", "黑底碎石")),
         sizes: [[30, 30], [60, 60], [90, 90]],
     },
+    { id: "selfLeveling", label: "无缝自流平", continuous: true, ...catalogue(seamlessCollection) },
 ];
 
 export const FLOOR_PATTERNS = [
@@ -44,8 +55,10 @@ function tileDimension(value, fallback) {
 }
 
 function normalizeSettings(material, value) {
+    const style = material.styles.some(item => item.id === value?.style) ? value.style : material.styles[0].id;
+    if (material.continuous) return { style };
     return {
-        style: material.styles.some(item => item.id === value?.style) ? value.style : "natural",
+        style,
         pattern: FLOOR_PATTERNS.some(item => item.id === value?.pattern) ? value.pattern : material.pattern,
         lengthCm: tileDimension(value?.lengthCm, material.lengthCm),
         widthCm: tileDimension(value?.widthCm, material.widthCm),
