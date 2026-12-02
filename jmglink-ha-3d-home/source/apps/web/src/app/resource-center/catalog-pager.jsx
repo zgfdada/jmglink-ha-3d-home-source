@@ -1,13 +1,14 @@
 import './catalog-pager.css';
 import {a as React} from '../../vendor/react.js';
+import {bindCatalogWheel} from './catalog-wheel.js';
 
 import {r as getReactDom} from '../../vendor/three.js';
 
 const PagerHost = React.createContext(null);
 
-export function CatalogViewport({children}) {
+export function CatalogViewport({children, wheelPaging=false}) {
   const [host, setHost] = React.useState(null);
-  return <PagerHost.Provider value={host}><div className="rd-viewport">
+  return <PagerHost.Provider value={host}><div className="rd-viewport" data-wheel-paging={wheelPaging || undefined}>
     {children}
     <div ref={setHost} className="rd-footer-host"/>
   </div></PagerHost.Provider>;
@@ -53,6 +54,23 @@ export function LocalCatalogPage({resourceType, items, children}) {
 export default function CatalogPager({offset, total, size, disabled, onChange, onSizeChange}) {
   const host = React.useContext(PagerHost);
   const pages = Math.ceil(total / size);
+  const latest = React.useRef(null), wheelTarget = React.useRef(null);
+  React.useLayoutEffect(() => {
+    latest.current = {offset,total,size,disabled,onChange};
+    const target = wheelTarget.current;
+    if (target && !disabled) {
+      wheelTarget.current = null;
+      if (target.offset === offset) {
+        for (const area of target.scrollAreas) {
+          if (area.isConnected) area.scrollTop = target.direction > 0 ? 0 : area.scrollHeight;
+        }
+      }
+    }
+  });
+  React.useEffect(() => {
+    const viewport = host?.parentElement;
+    if (viewport?.dataset.wheelPaging) return bindCatalogWheel(viewport, () => latest.current, wheelTarget);
+  }, [host]);
 
   const page = pages ? Math.floor(offset / size) + 1 : 0;
   const controls = <nav className="rd-pager rd-catalog-pager" aria-label="资源分页">

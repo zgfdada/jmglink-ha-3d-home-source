@@ -2,6 +2,46 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, Spherical, Vector3 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import {idleOrbitBounds,idleOrbitDistance,advanceFramedOrbit} from '../apps/web/src/domain/idle-orbit-frame.js';
+
+test('automatic pivot includes a rotated off-plan placement and stacked storeys in rendered coordinates',()=>{
+  const floor={height:3,walls:[{start:[10,20],end:[18,26]}],rooms:[],devices:[],
+    furniture:[{id:'bench',position:[24,20],rotation:Math.PI/2,width:8,depth:2,height:2}]};
+  const walls={minX:10,maxX:18,minZ:20,maxZ:26};
+  const frame=idleOrbitBounds([floor],walls,{},true);
+  assert.deepEqual(frame.target,[3.5,1.5,-2]);
+  const upper={...floor,furniture:[]};
+  assert.ok(idleOrbitBounds([floor,upper],walls,{},true).target[1]>3);
+});
+
+test('after manual pan, zoom and tilt the model centres in the safe rectangle throughout a turn',()=>{
+  const camera=new PerspectiveCamera(29,1,0.1,1000), controls=new OrbitControls(camera,null);
+  const frame={target:[6,2,-7],radius:8,halfHeight:2};
+  for(const [width,height,insets] of [[1440,780,{left:420,right:0,top:0,bottom:0}],[400,740,{left:22,right:12,top:18,bottom:40}]]){
+    camera.aspect=width/height;
+    applyOrbitProjection(camera,true,width,height,insets);
+    controls.target.set(-3,4,9); camera.position.set(2,30,10); controls.update();
+    const distance=idleOrbitDistance(frame,width,height,insets,29);
+    for(let i=0;i<240;i++)advanceFramedOrbit(camera,controls,frame,distance,1.5,1/60);
+    assert.ok(controls.target.distanceTo(new Vector3(...frame.target))<1e-7);
+    const offset=camera.position.clone().sub(controls.target);
+    assert.ok(Math.abs(offset.length()-distance)<1e-6);
+    assert.ok(Math.abs(Math.atan2(offset.y,Math.hypot(offset.x,offset.z))-Math.PI/4)<1e-7);
+    for(let i=0;i<100;i++){
+      advanceFramedOrbit(camera,controls,frame,distance,6,0.1);
+      camera.updateMatrixWorld();
+      const pivot=new Vector3(...frame.target).project(camera);
+      assert.ok(Math.abs(pivot.x-(insets.left-insets.right)/width)<1e-7);
+      assert.ok(Math.abs(pivot.y-(insets.bottom-insets.top)/height)<1e-7);
+      for(let k=0;k<24;k++)for(const sign of [-1,1]){
+        const angle=k*Math.PI/12;
+        const p=new Vector3(frame.target[0]+8*Math.cos(angle),frame.target[1]+2*sign,frame.target[2]+8*Math.sin(angle)).project(camera);
+        assert.ok((p.x+1)*width/2>=insets.left && (p.x+1)*width/2<=width-insets.right);
+        assert.ok((1-p.y)*height/2>=insets.top && (1-p.y)*height/2<=height-insets.bottom);
+      }
+    }
+  }
+});
 import { FLOOR_CAMERA_UP, FLOOR_ORBIT_LIMITS, presentationCameraPosition, applyOrbitProjection, anchorOrbitTarget, alignedTopCameraPosition, reachableOrbitPosition, cancelFitOnOrbitStart } from '../apps/web/src/domain/camera-orbit.js';
 
 test('floor orbit keeps the camera above the foundation across a full horizontal revolution',()=>{

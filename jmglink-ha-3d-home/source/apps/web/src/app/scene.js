@@ -32,6 +32,7 @@ import {CAMERA_MODELS,cameraModelDefinition} from '../../../../packages/schema/s
 import {resolveLightChromaticity, mixLightColors, fixtureTemperatureColor} from "../domain/light-color.js";
 import { DEFAULT_OUTLINE_SCALE, outlineThickness, updateOutlineThickness } from "../domain/outline-settings.js";
 import { overlayRefitKey } from "../domain/camera-refit.js";
+import { idleOrbitBounds, idleOrbitDistance, advanceFramedOrbit } from "../domain/idle-orbit-frame.js";
 import { advanceCameraOrbit, FLOOR_CAMERA_UP, FLOOR_ORBIT_LIMITS, presentationCameraPosition, applyOrbitProjection, anchorOrbitTarget, alignedTopCameraPosition, reachableOrbitPosition, cancelFitOnOrbitStart } from "../domain/camera-orbit.js";
 import DevicePanel from "../components/device-panel.jsx";
 import { boundPanelStates } from "../domain/device-panel.js";
@@ -11156,6 +11157,7 @@ function yi({
   orbitRpm = 1.7,
   preset: e,
   frame: s,
+  idleFrame,
   presentation: r,
   showAllFloors: o,
   viewportInsets: n,
@@ -11170,6 +11172,9 @@ function yi({
     framingInsets = L.useMemo(() => n, [e, r, i, o, c.width, c.height, overlayRefitKey(n), n.fitScale]),
     m = mi(c.width, c.height, framingInsets),
     y = c.width <= 620,
+    idleDistance = idleFrame && n.autoFrame
+      ? idleOrbitDistance(idleFrame, c.width, c.height, n.autoFrame, y ? 34 : 29)
+      : null,
     w = r && o,
     b = r
       ? w
@@ -11257,6 +11262,15 @@ function yi({
       f();
     }, [a, r, enabled, c.width, c.height, framingInsets, f]),
     L.useEffect(() => {
+      if (!l || idleDistance === null) return;
+      const limit=Math.max(26,s.distance*3);
+      l.maxDistance=Math.max(limit,idleDistance);
+      const previousFar=a.far;
+      a.far=Math.max(previousFar,idleDistance+idleFrame.radius+idleFrame.halfHeight+2);
+      a.updateProjectionMatrix();
+      return ()=>{l.maxDistance=limit;a.far=previousFar;a.updateProjectionMatrix();};
+    }, [a,l,s.distance,idleDistance,idleFrame]),
+    L.useEffect(() => {
       if (r && enabled) { anchorOrbitTarget(a, l, s.target); f(); }
     }, [a, l, r, enabled, h.x, h.y, h.z, f]),
     L.useEffect(() => {
@@ -11267,6 +11281,17 @@ function yi({
     re((_, seconds) => {
       var O;
       if (!enabled) return;
+      if (autoRotate && l && idleDistance !== null) {
+        u.current=false;
+        const inset=n.autoFrame;
+        const x=(inset.right-inset.left)/2, y=(inset.bottom-inset.top)/2;
+        const oldX=a.view?.offsetX??0, oldY=a.view?.offsetY??0;
+        const blend=-Math.expm1(-6*Math.min(seconds,0.1));
+        if (Math.abs(x-oldX)>.01 || Math.abs(y-oldY)>.01)
+          a.setViewOffset(c.width,c.height,oldX+(x-oldX)*blend,oldY+(y-oldY)*blend,c.width,c.height);
+        advanceFramedOrbit(a,l,idleFrame,idleDistance,orbitRpm,seconds);
+        return;
+      }
       if (!u.current) {
         if (autoRotate && l) advanceCameraOrbit(a, l, orbitRpm, seconds);
         return;
@@ -11704,6 +11729,15 @@ function _a({
         }),
       [r, m, u, e, o],
     ),
+    useIdleFrame = !!(N.autoFrame && u),
+    idleFrame = L.useMemo(() => {
+      if (!useIdleFrame || !e.floors.length) return null;
+      const ordered=[...e.floors].sort((a,b)=>a.level-b.level);
+      const floors=o ? ordered : [ordered.find(floor=>floor.id===r)??ordered[0]];
+      return idleOrbitBounds(floors,Rs(floors),s,a,
+        (item,entity)=>entity && Cn(item,entity,u,w),
+        (item,entity)=>entity?.domain==="switch" && Pn(u,w));
+    },[useIdleFrame,e.floors,r,o,s,a,u,w]),
     lightSettings = normalizeCelestialSettings(celestialSettings),
     solar = solarDirection ?? resolveSolarDirection(s, e.northAngle),
     solarActive = u && solar.available,
@@ -11895,6 +11929,7 @@ function _a({
           autoRotate: d,
           orbitRpm,
           frame: M,
+          idleFrame,
           presentation: u,
           showAllFloors: o,
           viewportInsets: N,

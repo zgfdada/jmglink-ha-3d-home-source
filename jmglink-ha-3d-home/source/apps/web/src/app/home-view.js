@@ -3,6 +3,7 @@ import {normalizeFill,fillPeriod} from '../domain/furniture-light-presets.js';
 import {previewDeviceEntities} from '../domain/preview-device-entities.js';
 import {r as getReactDom} from '../vendor/three.js';
 import {orbitIdleSeconds} from '../domain/idle-rotation.js';
+import {idleOrbitInsets} from '../domain/idle-orbit-viewport.js';
 import {orbitSpeed} from "../domain/camera-orbit.js";
 import HomePresence from "./home-presence.jsx";
 import AmbientStudio from "./ambient-studio.jsx";
@@ -3067,6 +3068,20 @@ function Qn({
   },[isolatedEntities]);
   const style = styleDraft ?? savedStyle;
   const sidebarVisible = !sidebarHidden && !styleDraft && walkthrough.mode === "idle";
+  const [autoFrame, setAutoFrame] = l.useState(null);
+  l.useLayoutEffect(() => {
+    const viewport = rotationRootRef.current?.querySelector('.sb-scene-viewport');
+    if (!viewport) return;
+    const panels = sidebarVisible ? [...rotationRootRef.current.querySelectorAll('#home-sidebar-shell .sb-home-panel, #home-sidebar-shell .sb-floor-rail')] : [];
+    const measure = () => {
+      const next = idleOrbitInsets(viewport.getBoundingClientRect(), panels.map(panel => panel.getBoundingClientRect()));
+      setAutoFrame(previous => previous && Object.keys(next).every(edge => previous[edge] === next[edge]) ? previous : next);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    for (const element of [viewport, ...panels]) observer.observe(element);
+    return () => observer.disconnect();
+  }, [rotationRootRef, sidebarVisible, sidebarDock, sidebarCollapsed, sidebarWidth, showAllFloors, $, t.floors.length]);
   const dockInsets = { ...$s };
   if (!sidebarVisible || sidebarDock !== "left") {
     dockInsets.left = 24;
@@ -3118,7 +3133,7 @@ function Qn({
             savedViewAngle: savedStyle.angle,
             viewAngleRef: sceneAngle,
             weather: U,
-            viewportInsets: { ...dockInsets, fitScale: 1.16, fitAvailable: true, preserveViewOnPanelChange: true },
+            viewportInsets: { ...dockInsets, autoFrame, fitScale: 1.16, fitAvailable: true, preserveViewOnPanelChange: true },
             focusedRoom: q,
             showDevices: A,
             showRoomBadges: walkthrough.mode === 'idle' && A && T !== "overview" && Q > 560,

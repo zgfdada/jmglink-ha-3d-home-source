@@ -506,7 +506,7 @@ export default function DeviceDevelopmentCenter({ open, onClose }) {
           </button>
 
         </aside>
-        <CatalogViewport><main className="ddc-next-main" aria-busy={busy}>
+        <CatalogViewport wheelPaging><main className="ddc-next-main" aria-busy={busy}>
           <Notice notice={notice} onClose={() => setNotice(null)} />
           {section === 'motions' ? <MotionLibrary onAccount={()=>setOnlineOpen(true)} globalQuery={query} notify={(message,type='success')=>setNotice({message,type})} registerGuard={registerLibraryGuard}/> : section === "controls" ? <ControlLibrary registerGuard={registerLibraryGuard} onAccount={()=>setOnlineOpen(true)} globalQuery={query} notify={(message,type="success")=>setNotice({message,type})} onChanged={reload}/> : section === "models" ? (
             <ModelLibrary

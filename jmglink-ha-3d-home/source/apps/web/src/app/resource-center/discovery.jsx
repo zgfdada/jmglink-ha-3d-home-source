@@ -96,7 +96,7 @@ export default function ResourceDiscovery({resourceType,searchQuery='',sort='rec
    {installed(item)&&<small>已安装</small>}{mProduct(item.manifest)}<p className="rd-description">{item.manifest.description||'暂无介绍'}</p></div>
  </article>)}</div>}
  {!ordered.length&&!error&&<div className="ddc-next-empty"><b>{loading?'正在读取在线目录…':'暂无匹配的在线'+label}</b>{!loading&&<span>可以调整搜索条件，或稍后再来看看。</span>}</div>}
- {!!ordered.length&&['device-control','motion'].includes(resourceType)&&<PortableCatalog items={ordered} installButton={installButton} picture={picture} details={details}/> }
+ {(!!ordered.length||loading)&&['device-control','motion'].includes(resourceType)&&<PortableCatalog items={ordered} installButton={installButton} picture={picture} details={details}/> }
  {pager}</>}</>}
  </section>;
 }
