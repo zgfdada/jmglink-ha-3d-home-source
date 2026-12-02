@@ -81,7 +81,9 @@ test("资源库API数据展开保留引用元数据，12种控件列表与预览
           createContext(defaultValue) { return { defaultValue }; },
           useContext(context) { return context.defaultValue; },
           useState(initial) { const value = first ? ${JSON.stringify(controls)} : typeof initial === 'function' ? initial() : initial; first = false; return [value, () => {}]; },
-          useReducer(fn, initial) { return [initial, () => {}]; }, useEffect() {}, useMemo(fn) { return fn(); }, useCallback(fn) { return fn; }, useRef() { return { current: null }; },
+          useReducer(fn, initial) { return [initial, () => {}]; },
+          useEffect() {}, useLayoutEffect() {},
+          useMemo(fn) { return fn(); }, useCallback(fn) { return fn; }, useRef() { return { current: null }; },
           createElement(type, props, ...children) { return typeof type === 'function' ? type({...props, children: children.length === 1 ? children[0] : children}) : { type, props, children }; }
         };`, loader: "js" }));
     } }],
