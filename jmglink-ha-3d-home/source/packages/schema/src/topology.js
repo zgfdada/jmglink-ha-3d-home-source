@@ -52,7 +52,7 @@ function polygonCentroid(polygon) {
     }
     return [x / (6 * area), y / (6 * area)];
 }
-function pointInPolygon(point, polygon) {
+export function pointInPolygon(point, polygon) {
     let inside = false;
     for (let current = 0, previous = polygon.length - 1; current < polygon.length; previous = current, current += 1) {
         const a = polygon[current];

@@ -91,6 +91,7 @@ import {
 import { normalizeVanityMirrorCabinet } from "../../../../packages/schema/src/vanity-mirror-cabinet.js";
 import { resizeFloorHeight } from "../domain/floor-height.js";
 import { translateFurnitureFromPointer } from "../domain/furniture-pointer.js";
+import { moveEditorPlacement } from "../domain/editor-placement-move.js";
 import {
   isWallTranslationHandleHit,
   wallEndpointHitRadius,
@@ -4513,6 +4514,10 @@ function vd({
       !0
     );
   }
+  function previewPlacementMove(floor, type, id, delta) {
+    if (floor.id !== b.id || saveSession.current.blocked || (type === "device" && !ue)) return floor;
+    return moveEditorPlacement(floor, type, id, delta, Xe ? Pc : 0);
+  }
   function Lo(e) {
     return e.reduce((n, a) => {
       const r = n.at(-1);
@@ -7045,6 +7050,9 @@ function vd({
                         onDeviceSelect: bo,
                         editorSelection: {
                           selected: (type, id) => Jt({type, id}),
+                          previewMove: previewPlacementMove,
+                          onMove: !Us || Bs || saveSession.current.blocked ? undefined : (type, id, delta) =>
+                            F(floor => previewPlacementMove(floor, type, id, delta)),
                           onPick: (type, id, extend) => {
                             Xn();
                             We("select");
@@ -8886,7 +8894,8 @@ function vd({
                     children: [t.jsx("i", {}), qo],
                   }),
                   t.jsxs("span", { children: [Fn, " · ", Yi] }),
-                  t.jsx("span", { className: "status-help", children: il }),
+                  t.jsx("span", { className: "status-help", children: rt === "3d" && Us && !Bs
+                    ? "左键拖动家具或设备可移动，拖动空白处可旋转视角" : il }),
                 ],
               }),
               Si &&

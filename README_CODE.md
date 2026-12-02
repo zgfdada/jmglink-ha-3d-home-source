@@ -198,7 +198,7 @@ source/apps/web/src/
 ├─ entry.js                          浏览器入口
 ├─ app/
 │  ├─ app.js                         应用路由、API、WebSocket 和连接状态
-│  ├─ floorplan-editor.js            2D 户型编辑器与属性面板
+│  ├─ floorplan-editor.js            2D / 3D 户型编辑器与属性面板
 │  ├─ home-view.js                   全屋展示页
 │  ├─ scene.js                       Three.js 场景、墙体、家具和设备模型
 │  ├─ device-development-center/      当前设备开发中心
@@ -786,6 +786,8 @@ PartMotionEditor 在 rotate／spin 规则的局部轴下提供显示辅助轴、
 
 
 ## 未发布交互修正
+
+3D 编辑页以抓取点所在的水平面计算拖动位移。`editor-placement-move.js` 同时用于场景预览和松手提交，沿用项目已有的设备平移、房间归属与撤销机制。中途取消时仅清除场景预览。
 
 设备浮层采用非模态外部 pointerdown 捕获监听，只关闭浮层、不 preventDefault 或 stopPropagation；不渲染全屏遮罩。卸载清理监听，浮层内部和独立播放器／选择列表保留交互。
 

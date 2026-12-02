@@ -7,6 +7,7 @@ import SceneLightingEffects from '../components/scene-lighting-effects.jsx';
 import {fixtureEmissiveOutput,FIXTURE_BLOOM} from '../domain/fixture-lighting.js';
 import FixtureBeamControl from '../components/fixture-beam-control.jsx';
 import {syncWalkSceneRotation} from '../domain/first-person-camera.js';
+import { beginEditorPlacementDrag } from "../domain/editor-placement-gesture.js";
 import FixtureLight,{FloorLightOcclusion} from "../components/fixture-light.jsx";
 import {useBeamSettings} from "../components/light-beam-settings.jsx";
 import {resolveBeamAngle} from "../domain/light-beam-settings.js";
@@ -8347,10 +8348,11 @@ const ii = L.memo(function ({
       position: curtainTrack ? [s.position[0], a - curtainTrack.drop, s.position[2]] : ye,
       rotation: curtainTrack ? [0, s.rotation?.[1] || 0, 0] : K,
       scale: configuredModel?.source && !s.scale ? [1,1,1] : curtainTrack ? [1, 1, 1] : ee,
+      onPointerDown: editorSelection ? event => editorSelection.beginDrag(event, "device", s.id) : undefined,
       onClick: (ae) => {
-        if (editorSelection && configuredModel?.source) {
+        if (editorSelection) {
           ae.stopPropagation();
-          if (ae.delta <= 4) editorSelection.onPick("device", s.id, ae.shiftKey);
+          if (ae.delta <= 4) editorSelection.onPick("device", s.id, ae.shiftKey || ae.ctrlKey || ae.metaKey);
           return;
         }
         (ae.stopPropagation(),
@@ -9145,14 +9147,15 @@ function FurnitureBody({
       e.position[1],
     ],
     rotation: [0, -e.rotation, 0],
-    onClick: editorSelection && e.customModel?.source ? event => {
+    onPointerDown: editorSelection ? event => editorSelection.beginDrag(event, "furniture", e.id) : undefined,
+    onClick: editorSelection ? event => {
       event.stopPropagation();
-      if (event.delta <= 4) editorSelection.onPick("furniture", e.id, event.shiftKey);
+      if (event.delta <= 4) editorSelection.onPick("furniture", e.id, event.shiftKey || event.ctrlKey || event.metaKey);
     } : undefined,
     scale: [1, 1, 1],
     children: t.jsxs(Gt, {
       children: [
-        e.customModel?.source && editorSelection?.selected("furniture", e.id) &&
+        editorSelection?.selected("furniture", e.id) &&
           t.jsx(PlacementOutline, {width: e.width, depth: e.depth}),
         e.kind === "cinema_projector" && t.jsx(CinemaProjector, { active: cinemaActive }),
         e.kind === "cinema_screen" && t.jsx(CinemaScreen, { item: e, active: cinemaActive }),
@@ -10680,10 +10683,56 @@ function EditorWallTop({ wall, height, maxHeight, onChange }) {
     ],
   });
 }
+function useEditorPlacementDrag(floor, selection) {
+  const { camera, controls, gl, invalidate } = tt();
+  const activeDrag = L.useRef(null);
+  const moved = L.useRef(false);
+  const [preview, setPreview] = L.useState(null);
+  L.useEffect(() => () => activeDrag.current?.(), [floor.id, gl]);
+  function beginDrag(event, type, id) {
+    if (activeDrag.current) return;
+    moved.current = false;
+    if (!selection?.onMove) return;
+    let frame = 0;
+    let nextDelta;
+    activeDrag.current = beginEditorPlacementDrag({
+      event, camera, controls, canvas: gl.domElement,
+      onPreview(delta) {
+        moved.current = true;
+        nextDelta = delta;
+        if (!frame) frame = requestAnimationFrame(() => {
+          frame = 0;
+          setPreview({ type, id, delta: nextDelta });
+        });
+      },
+      onCommit(delta) {
+        moved.current = true;
+        selection.onMove(type, id, delta);
+        selection.onPick(type, id, false);
+      },
+      onEnd() {
+        cancelAnimationFrame(frame);
+        activeDrag.current = null;
+        setPreview(null);
+        invalidate();
+      },
+    });
+  }
+  return {
+    floor: preview && selection ? selection.previewMove(floor, preview.type, preview.id, preview.delta) : floor,
+    selection: selection && {
+      ...selection, beginDrag,
+      onPick(type, id, extend) {
+        if (!moved.current) selection.onPick(type, id, extend);
+      },
+    },
+  };
+}
+
 function fi({
   editorWalls,
-  editorSelection,
-  floor: e,
+  editorSelection: selection,
+  floor,
   wallOpacity = 0.55,
   roofOcclusion = true,
   walkthrough = false,
@@ -10709,6 +10758,7 @@ function fi({
   hoveredRoomKey: G,
   setHoveredRoomKey: C,
 }) {
+  const {floor: e, selection: editorSelection} = useEditorPlacementDrag(floor, selection);
   const style = L.useContext(HomeStyleOverrides);
   const connected = Ie((state) => state.connection?.connected === true);
   const knownEntities = Ie((state) => state.entities);

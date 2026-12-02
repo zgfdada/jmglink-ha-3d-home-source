@@ -45,7 +45,7 @@ function projectPoint(point, start, end) {
   return { point: projected, parameter, distance: distance(point, projected) };
 }
 
-function moveDevice(device, point) {
+export function moveDevice(device, point) {
   const current = pointOf(device);
   const delta = [point[0] - current[0], point[1] - current[1]];
   const moved = {
