@@ -1,31 +1,48 @@
-import { Plane, Raycaster, Vector2, Vector3 } from "three";
+import { Vector4 } from "three";
 
-// Keep the grabbed surface at the same height for the whole gesture. A delta
-// also works when the floor is translated to the centre of the scene.
+// A nearly overhead view foreshortens height and makes its projection point in
+// different screen directions across the floor. Use a screen-up height handle.
+export function usesScreenHeightHandle(camera) {
+  return Math.abs(camera.matrixWorld.elements[9]) > 0.96;
+}
+
+function projectPlacementAxes(point, camera, rect) {
+  if (!rect.width || !rect.height) return null;
+  const toClip = vector => vector.applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix);
+  const origin = toClip(new Vector4(point.x, point.y, point.z, 1));
+  if (!(origin.w > 0)) return null;
+  const pixelsPerMetre = rect.height * camera.projectionMatrix.elements[5] / (2 * origin.w);
+  function projectAxis(x, y, z) {
+    if (y && usesScreenHeightHandle(camera)) {
+      return {x: 0, y: -1, length: pixelsPerMetre, depthRate: 0, minDensity: pixelsPerMetre, visible: true};
+    }
+    const direction = toClip(new Vector4(x, y, z, 0));
+    const depthRate = direction.w / origin.w;
+    // Screen derivative at the grabbed surface, in CSS pixels per world metre.
+    const dx = (direction.x - origin.x * depthRate) * rect.width / (2 * origin.w);
+    const dy = -(direction.y - origin.y * depthRate) * rect.height / (2 * origin.w);
+    const length = Math.hypot(dx, dy);
+    const visible = length > pixelsPerMetre * 0.03;
+    return {
+      x: visible ? dx / length : 0,
+      y: visible ? dy / length : y ? -1 : Math.sign(-direction.w) || -1,
+      length, depthRate, visible,
+      // Near end-on views need finite motion even when the cursor nears a vanishing point.
+      minDensity: visible ? Math.max(length / 2, pixelsPerMetre * 0.12) : pixelsPerMetre,
+    };
+  }
+  return {x: projectAxis(1, 0, 0), y: projectAxis(0, 1, 0), z: projectAxis(0, 0, 1)};
+}
+
 export function beginEditorPlacementDrag({
-  event, canvas, camera, controls, listenTarget = window, onPreview, onCommit, onEnd,
+  event, canvas, camera, controls, axis, listenTarget = window, onPreview, onCommit, onEnd,
 }) {
   const start = event.nativeEvent;
   if (start.button !== 0 || start.isPrimary === false || start.shiftKey || start.ctrlKey ||
-      start.metaKey || start.altKey || !Number.isFinite(event.point?.y)) return null;
-
-  const plane = new Plane(new Vector3(0, 1, 0), -event.point.y);
-  const raycaster = new Raycaster();
-  const ndc = new Vector2();
-  const world = new Vector3();
-  function project(pointer) {
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return null;
-    ndc.set(2 * (pointer.clientX - rect.left) / rect.width - 1,
-      1 - 2 * (pointer.clientY - rect.top) / rect.height);
-    raycaster.setFromCamera(ndc, camera);
-    const ray = raycaster.ray;
-    if (Math.abs(ray.direction.y) < 0.0001) return null;
-    const distance = ray.distanceToPlane(plane);
-    return distance !== null && distance <= camera.far ? ray.at(distance, world) : null;
-  }
-  const origin = project(start)?.clone();
-  if (!origin) return null;
+      start.metaKey || start.altKey || ![event.point?.x, event.point?.y, event.point?.z].every(Number.isFinite)) return null;
+  const axes = projectPlacementAxes(event.point, camera, canvas.getBoundingClientRect());
+  if (!axes) return null;
+  let lockedAxis = ["x", "y", "z"].includes(axis) ? axis : null;
 
   event.stopPropagation();
   const previousCursor = canvas.style.cursor;
@@ -35,13 +52,25 @@ export function beginEditorPlacementDrag({
   let finished = false;
   let dragging = false;
   let delta = null;
+  let height = 0;
   function update(pointer) {
-    if (!dragging && Math.hypot(pointer.clientX - start.clientX, pointer.clientY - start.clientY) < 4) return;
-    const point = project(pointer);
-    if (!point) return;
+    const dx = pointer.clientX - start.clientX, dy = pointer.clientY - start.clientY;
+    if (!dragging && Math.hypot(dx, dy) < 4) return;
+    if (!lockedAxis) {
+      const xScore = axes.x.visible ? Math.abs(dx * axes.x.x + dy * axes.x.y) : -1;
+      const zScore = axes.z.visible ? Math.abs(dx * axes.z.x + dy * axes.z.y) : -1;
+      if (Math.max(xScore, zScore) < 3) return;
+      lockedAxis = xScore >= zScore ? "x" : "z";
+    }
+    const projection = axes[lockedAxis];
+    const pixels = dx * projection.x + dy * projection.y;
+    // Invert the perspective projection along this line. Perpendicular pointer
+    // motion never changes the other coordinate, including after reversing.
+    const metres = pixels / Math.max(projection.minDensity, projection.length - projection.depthRate * pixels);
     dragging = true;
     canvas.style.cursor = "grabbing";
-    delta = [point.x - origin.x, point.z - origin.z];
+    delta = [lockedAxis === "x" ? metres : 0, lockedAxis === "z" ? metres : 0];
+    height = lockedAxis === "y" ? metres : 0;
   }
   function move(pointer) {
     if (pointer.pointerId !== pointerId) return;
@@ -49,7 +78,7 @@ export function beginEditorPlacementDrag({
     if (dragging) {
       pointer.preventDefault();
       pointer.stopPropagation();
-      onPreview(delta);
+      onPreview(delta, lockedAxis, height);
     }
   }
   function finish(commit) {
@@ -63,7 +92,7 @@ export function beginEditorPlacementDrag({
     if (controls) controls.enabled = orbitEnabled;
     canvas.style.cursor = previousCursor;
     try {
-      if (commit && dragging) onCommit(delta);
+      if (commit && dragging) onCommit(delta, lockedAxis, height);
     } finally {
       onEnd();
     }

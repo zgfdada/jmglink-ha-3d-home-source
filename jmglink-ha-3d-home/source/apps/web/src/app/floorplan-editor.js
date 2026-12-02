@@ -4514,9 +4514,11 @@ function vd({
       !0
     );
   }
-  function previewPlacementMove(floor, type, id, delta) {
+  function previewPlacementMove(floor, type, id, delta, dy) {
     if (floor.id !== b.id || saveSession.current.blocked || (type === "device" && !ue)) return floor;
-    return moveEditorPlacement(floor, type, id, delta, Xe ? Pc : 0);
+    const device = dy && type === "device" ? floor.devices.find(item => item.id === id) : undefined;
+    const modelId = device ? ws(device, i[device.entityId]).id : undefined;
+    return moveEditorPlacement(floor, type, id, delta, Xe ? Pc : 0, dy, i, modelId);
   }
   function Lo(e) {
     return e.reduce((n, a) => {
@@ -7049,10 +7051,11 @@ function vd({
                         cameraResetKey: b.id,
                         onDeviceSelect: bo,
                         editorSelection: {
+                          primary: D && Jt(D) ? D : undefined,
                           selected: (type, id) => Jt({type, id}),
                           previewMove: previewPlacementMove,
-                          onMove: !Us || Bs || saveSession.current.blocked ? undefined : (type, id, delta) =>
-                            F(floor => previewPlacementMove(floor, type, id, delta)),
+                          onMove: !Us || Bs || saveSession.current.blocked ? undefined : (type, id, delta, dy) =>
+                            F(floor => previewPlacementMove(floor, type, id, delta, dy)),
                           onPick: (type, id, extend) => {
                             Xn();
                             We("select");
@@ -8895,7 +8898,7 @@ function vd({
                   }),
                   t.jsxs("span", { children: [Fn, " · ", Yi] }),
                   t.jsx("span", { className: "status-help", children: rt === "3d" && Us && !Bs
-                    ? "左键拖动家具或设备可移动，拖动空白处可旋转视角" : il }),
+                    ? "拖红、蓝箭头沿楼面移动，拖绿色箭头调高度。直接拖模型可锁定楼面方向。" : il }),
                 ],
               }),
               Si &&

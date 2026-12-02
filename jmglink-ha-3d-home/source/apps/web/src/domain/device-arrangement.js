@@ -51,9 +51,9 @@ export function moveDevice(device, point) {
   const moved = {
     ...device,
     position: [
-      Number(point[0].toFixed(4)),
+      delta[0] === 0 ? current[0] : Number(point[0].toFixed(4)),
       device.position[1],
-      Number(point[1].toFixed(4)),
+      delta[1] === 0 ? current[1] : Number(point[1].toFixed(4)),
     ],
   };
   if (!(device.lightStrip && Array.isArray(device.lightStrip.points))) {
@@ -63,9 +63,9 @@ export function moveDevice(device, point) {
     ...moved,
     lightStrip: {
       ...device.lightStrip,
-      points: device.lightStrip.points.map((stripPoint) => [
-        Number((stripPoint[0] + delta[0]).toFixed(4)),
-        Number((stripPoint[1] + delta[1]).toFixed(4)),
+      points: device.lightStrip.points.map(([x, z]) => [
+        delta[0] === 0 ? x : Number((x + delta[0]).toFixed(4)),
+        delta[1] === 0 ? z : Number((z + delta[1]).toFixed(4)),
       ]),
     },
   };

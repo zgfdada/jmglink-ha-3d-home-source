@@ -8,6 +8,7 @@ import {fixtureEmissiveOutput,FIXTURE_BLOOM} from '../domain/fixture-lighting.js
 import FixtureBeamControl from '../components/fixture-beam-control.jsx';
 import {syncWalkSceneRotation} from '../domain/first-person-camera.js';
 import { beginEditorPlacementDrag } from "../domain/editor-placement-gesture.js";
+import EditorMoveAxes from "../components/editor-move-axes.jsx";
 import FixtureLight,{FloorLightOcclusion} from "../components/fixture-light.jsx";
 import {useBeamSettings} from "../components/light-beam-settings.jsx";
 import {resolveBeamAngle} from "../domain/light-beam-settings.js";
@@ -8233,10 +8234,29 @@ function ni({
     ],
   });
 }
-function Is(e, s, r, o, n) {
-  if (n) return mn(e, s, r, o);
+function Is(e, s, r, o, n, hasHeightReference = false) {
+  // Legacy floor presets sit close to the ground in presentation mode.
+  // An explicit installation height should match the floor plan editor.
+  if (n && !(s === "floor" && hasHeightReference)) return mn(e, s, r, o);
   const [i, a, c] = e;
   return s === "floor" ? [i, Ms(a), c] : [i, a, c];
+}
+// The handles are siblings of the model so that rotation, scale and mirroring
+// on a placement never change the floor axes.
+function withEditorMoveAxes(body, editor, type, item, origin, model) {
+  const target = editor?.moveTarget;
+  if (!editor?.onMove || target?.type !== type || target.id !== item.id) return body;
+  const dimensions = type === "furniture" ? item :
+    model?.dimensions ? placedModelDimensions(model, item.scale) : undefined;
+  const size = dimensions ? Math.max(dimensions.width, dimensions.depth) : 0.45;
+  const y = origin[1] + (type === "furniture" ? item.height / 2 : 0);
+  return t.jsxs(t.Fragment, { children: [
+    body,
+    t.jsx(EditorMoveAxes, {
+      position: [origin[0], y, origin[2]], size, activeAxis: target.axis ?? null,
+      onAxisDown: (event, axis) => editor.beginDrag(event, type, item.id, axis),
+    }),
+  ] });
 }
 function PlacementOutline({ width, depth }) {
   const points = L.useMemo(() => {
@@ -8342,10 +8362,12 @@ const ii = L.memo(function ({
         C,
         a,
         o,
+        !!s.verticalReference,
       );
     const curtainTrack = (["cover.curtain", "cover.sheer"].includes(C)) && !configuredModel?.source ? resolveCurtainTrack(s, a) : null;
-    return t.jsxs("group", {
-      position: curtainTrack ? [s.position[0], a - curtainTrack.drop, s.position[2]] : ye,
+    const origin = curtainTrack ? [s.position[0], a - curtainTrack.drop, s.position[2]] : ye;
+    const body = t.jsxs("group", {
+      position: origin,
       rotation: curtainTrack ? [0, s.rotation?.[1] || 0, 0] : K,
       scale: configuredModel?.source && !s.scale ? [1,1,1] : curtainTrack ? [1, 1, 1] : ee,
       onPointerDown: editorSelection ? event => editorSelection.beginDrag(event, "device", s.id) : undefined,
@@ -8485,6 +8507,7 @@ const ii = L.memo(function ({
           }),
       ],
     });
+    return withEditorMoveAxes(body, editorSelection, "device", s, origin, configuredModel);
   }),
   ai = L.memo(function ({
     fixture: s,
@@ -9140,12 +9163,9 @@ function FurnitureBody({
           ),
         ),
       );
-  return t.jsx("group", {
-    position: [
-      e.position[0],
-      baseElevation ?? normalizeFurnitureElevation(e.elevation),
-      e.position[1],
-    ],
+  const origin = [e.position[0], baseElevation ?? normalizeFurnitureElevation(e.elevation), e.position[1]];
+  const body = t.jsx("group", {
+    position: origin,
     rotation: [0, -e.rotation, 0],
     onPointerDown: editorSelection ? event => editorSelection.beginDrag(event, "furniture", e.id) : undefined,
     onClick: editorSelection ? event => {
@@ -10327,6 +10347,7 @@ function FurnitureBody({
       ],
     }),
   });
+  return withEditorMoveAxes(body, editorSelection, "furniture", e, origin);
 }
 function Rs(e) {
   const s = e.flatMap((a) => a.walls.flatMap((c) => [c.start, c.end])),
@@ -10688,26 +10709,27 @@ function useEditorPlacementDrag(floor, selection) {
   const activeDrag = L.useRef(null);
   const moved = L.useRef(false);
   const [preview, setPreview] = L.useState(null);
-  L.useEffect(() => () => activeDrag.current?.(), [floor.id, gl]);
-  function beginDrag(event, type, id) {
+  const canMove = !!selection?.onMove;
+  L.useEffect(() => () => activeDrag.current?.(), [floor.id, gl, canMove]);
+  function beginDrag(event, type, id, axis) {
     if (activeDrag.current) return;
     moved.current = false;
     if (!selection?.onMove) return;
     let frame = 0;
-    let nextDelta;
+    let nextPreview;
     activeDrag.current = beginEditorPlacementDrag({
-      event, camera, controls, canvas: gl.domElement,
-      onPreview(delta) {
+      event, camera, controls, canvas: gl.domElement, axis,
+      onPreview(delta, lockedAxis, dy) {
         moved.current = true;
-        nextDelta = delta;
+        nextPreview = { type, id, delta, axis: lockedAxis, dy };
         if (!frame) frame = requestAnimationFrame(() => {
           frame = 0;
-          setPreview({ type, id, delta: nextDelta });
+          setPreview(nextPreview);
         });
       },
-      onCommit(delta) {
+      onCommit(delta, lockedAxis, dy) {
         moved.current = true;
-        selection.onMove(type, id, delta);
+        selection.onMove(type, id, delta, dy);
         selection.onPick(type, id, false);
       },
       onEnd() {
@@ -10717,11 +10739,12 @@ function useEditorPlacementDrag(floor, selection) {
         invalidate();
       },
     });
+    if (axis && activeDrag.current) setPreview({ type, id, axis, delta: [0, 0] });
   }
   return {
-    floor: preview && selection ? selection.previewMove(floor, preview.type, preview.id, preview.delta) : floor,
+    floor: preview && selection ? selection.previewMove(floor, preview.type, preview.id, preview.delta, preview.dy) : floor,
     selection: selection && {
-      ...selection, beginDrag,
+      ...selection, beginDrag, moveTarget: preview ?? selection.primary,
       onPick(type, id, extend) {
         if (!moved.current) selection.onPick(type, id, extend);
       },
