@@ -1,0 +1,18 @@
+.home-sky-panel{position:absolute;z-index:12;right:20px;top:66px;max-width:calc(100% - 32px);color:#344035;background:#faf9f3f5;border:1px solid #cfd2c6;border-radius:13px;box-shadow:0 4px 18px #2222;font:13px/1.45 system-ui,sans-serif}
+.home-sky-panel summary{padding:8px 12px;cursor:pointer;font-weight:650}
+.home-sky-panel summary time{padding-left:7px;font-variant-numeric:tabular-nums}
+.home-sky-body{box-sizing:border-box;width:292px;max-width:100%;max-height:calc(100dvh - 150px);overflow:auto;padding:4px 14px 12px;display:grid;gap:8px}
+.home-sky-body .sky-row{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.home-sky-body .sky-row>b{font-size:25px;font-variant-numeric:tabular-nums}
+.home-sky-body button,.home-sky-body input[type=date]{border:1px solid #cdd1c7;border-radius:6px;background:#fffefa;color:#344035;padding:4px 8px;font:inherit}
+.home-sky-body button[aria-pressed=true]{background:#e1eadd;color:#365d43}
+.home-sky-body small,.home-sky-body label{color:#526052;font-size:12px}
+.home-sky-body input[type=range]{width:100%;display:block;accent-color:#4f7155}
+.sky-chart{width:100%;height:auto;display:block}
+.sky-body-values{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sky-body-values canvas{width:27px;height:27px;vertical-align:middle}
+.sky-body-values small{display:block}
+@media(max-width:760px){.home-sky-panel{top:58px;right:10px}.home-sky-body{max-height:calc(100dvh - 135px)}}
+
+.home-sky-panel[data-sidebar=right]{left:16px;right:auto}
+.home-sky-panel[data-sidebar=top]{top:auto;bottom:76px}

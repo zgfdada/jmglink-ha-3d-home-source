@@ -364,6 +364,20 @@ function normalizeDashboardWidgets(value) {
         .sort((first, second) => first.order - second.order);
 }
 /** Upgrades persisted project JSON without discarding supported user-authored fields. */
+const surfaceMaterials = new Set(["paint","wood","stone","cloth","metal","glass","ceramic","terrazzo","selfLeveling"]);
+function normalizeSurfaceFinishes(value) {
+    if (!isRecord(value)) return {};
+    const entries = [];
+    for (const [key, raw] of Object.entries(value)) {
+        if (!key || key.length > 2048 || !isRecord(raw) || ["__proto__", "constructor", "prototype"].includes(key)) continue;
+        const finish = {};
+        if (surfaceMaterials.has(raw.material)) finish.material = raw.material;
+        if (typeof raw.texture === "string" && /^(?:none|tex-[a-f0-9]{64}|[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+)$/.test(raw.texture)) finish.texture = raw.texture;
+        if (typeof raw.color === "string" && /^#[0-9a-f]{6}$/i.test(raw.color)) finish.color = raw.color.toLowerCase();
+        if (Object.keys(finish).length) entries.push([key, finish]);
+    }
+    return Object.fromEntries(entries);
+}
 export function normalizeFloorplanProject(value) {
     const source = isRecord(value) ? value : sampleProject;
     const rawFloors = Array.isArray(source.floors) && source.floors.length ? source.floors : sampleProject.floors;
@@ -411,6 +425,7 @@ export function normalizeFloorplanProject(value) {
         floors,
         materials: materialValues.filter(isRecord).map((material, index) => ({ id: text(material.id, `material-${index + 1}`), name: text(material.name, `材质 ${index + 1}`), color: text(material.color, "#f5f2ec"), roughness: typeof material.roughness === "number" ? finite(material.roughness, 0.8, 0, 1) : undefined, metalness: typeof material.metalness === "number" ? finite(material.metalness, 0, 0, 1) : undefined })),
         assets: assetValues.filter(isRecord).map((asset, index) => ({ id: text(asset.id, `asset-${index + 1}`), type: asset.type === "model" || asset.type === "texture" ? asset.type : "image", name: text(asset.name, `资源 ${index + 1}`), url: text(asset.url, ""), metadata: isRecord(asset.metadata) ? asset.metadata : undefined })),
+        ...(isRecord(source.surfaceFinishes) ? {surfaceFinishes: normalizeSurfaceFinishes(source.surfaceFinishes)} : {}),
         dashboardWidgets,
     };
 }

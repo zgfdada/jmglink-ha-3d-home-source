@@ -39,6 +39,7 @@ function jsx(type, props) {
 }
 const source = await readFile(new URL("../apps/web/src/app/scene.js", import.meta.url), "utf8");
 const bindings = {
+    surfaceOwner: (kind, item) => ({kind, objectId:item.id}),
   t: { jsx, jsxs: jsx, Fragment: "group" }, L: { useMemo: fn => fn(), useContext: () => null },
   Le: THREE.Shape, Qs: THREE.Path, Xa: THREE, J: THREE.DoubleSide,
   WALL_SHADOW_PROPS: {}, HomeStyleOverrides: {}, ue: () => "normal", ge: () => ({}),

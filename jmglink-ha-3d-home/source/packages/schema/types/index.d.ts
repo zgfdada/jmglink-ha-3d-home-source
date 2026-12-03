@@ -233,6 +233,7 @@ export type DashboardGroupWidget = {
 };
 export type DashboardWidget = DashboardMetricWidget | DashboardGroupWidget;
 export type FloorplanProject = {
+    surfaceFinishes?: Record<string, {material?: string; texture?: string; color?: string}>;
     id: string;
     name: string;
     version: number;

@@ -1,3 +1,4 @@
+import {SurfaceFinishBridge, surfaceOwner} from './surface-renderer.js';
 import {PreviewLighting} from '../components/preview-lighting.js';
 import {placedModelDimensions, placementScale} from "../domain/placement-dimensions.js";
 import LightColorCapabilitySection from '../components/light-color-capability-section.jsx';
@@ -12,6 +13,7 @@ import EditorMoveAxes from "../components/editor-move-axes.jsx";
 import FixtureLight,{FloorLightOcclusion} from "../components/fixture-light.jsx";
 import {useBeamSettings} from "../components/light-beam-settings.jsx";
 import {resolveBeamAngle} from "../domain/light-beam-settings.js";
+import HomeSkyTracks from "../components/home-sky-tracks.jsx";
 import OrbitStarfield from "../components/orbit-starfield.jsx";
 import {wallTintBlend} from "../domain/wall-appearance.js";
 import {floorPatternTile} from "../domain/room-flooring-texture.js";
@@ -3074,7 +3076,7 @@ const Ss = L.createContext("glass"),
     threshold: e ? 18 : s ? 22 : 24,
   }),
   Cs = (e) => e;
-function Gt({ children: e, colorFill = true }) {
+function Gt({ children: e, colorFill = true, surface }) {
   const s = L.useRef(null);
   return (
     L.useLayoutEffect(() => {
@@ -3085,7 +3087,7 @@ function Gt({ children: e, colorFill = true }) {
           o instanceof Js && ((o.castShadow = !1), (o.receiveShadow = !1));
         });
     }),
-    t.jsx("group", { ref: s, userData: { surfaceColorFill: colorFill }, children: e })
+    t.jsx("group", { ref: s, userData: { surfaceColorFill: colorFill, surfaceOwner: surface }, children: e })
   );
 }
 function Ps(e) {
@@ -3755,6 +3757,7 @@ function Rn({
       t.jsxs("mesh", {
         rotation: [-Math.PI / 2, 0, 0],
         position: [0, 0.025, 0],
+        userData: {surfaceOwner: surfaceOwner("room",e)},
         receiveShadow: !0,
         onPointerOver: (p) => {
           (p.stopPropagation(), m == null || m(!0));
@@ -4308,6 +4311,7 @@ function Bn({
         position: [0, 0, -w / 2],
         ...WALL_SHADOW_PROPS,
         ...editorWallPickingProps(editorPicking),
+        userData: {editorWallOccluder:editorPicking, surfaceOwner:surfaceOwner("wall",e)},
         children: [
           t.jsx("meshDepthMaterial",{attach:"customDepthMaterial",depthPacking:Xa.RGBADepthPacking,side:J}),
           t.jsx("extrudeGeometry", {
@@ -4377,6 +4381,7 @@ function Bn({
         t.jsx(
           "group",
           {
+            userData: {surfaceOwner:surfaceOwner("opening",M)},
             children: t.jsx(Hn, {
               opening: walkthrough && M.type === 'door' ? {...M,hasLeaf:false} : M,
               editorPicking,
@@ -8457,7 +8462,7 @@ const ii = L.memo(function ({
             distance: 2.7,
           }),
         t.jsx(Gt, {
-          colorFill: !O,
+          colorFill: !O, surface:surfaceOwner("device",s,r?.name),
           children: configuredModel?.source
             ? t.jsx(ConfiguredDeviceModel, {
                 config: configuredModel,
@@ -8606,6 +8611,7 @@ const ii = L.memo(function ({
       };
     return t.jsxs("group", {
       position: k,
+      userData: {surfaceOwner:surfaceOwner("fixture",s,o?.name)},
       rotation: s.rotation ?? [0, 0, 0],
       scale: C,
       onClick: (g) => {
@@ -9256,6 +9262,7 @@ function FurnitureBody({
     } : undefined,
     scale: [1, 1, 1],
     children: t.jsxs(Gt, {
+      surface:surfaceOwner("furniture",e),
       children: [
         editorSelection?.selected("furniture", e.id) &&
           t.jsx(PlacementOutline, {width: e.width, depth: e.depth}),
@@ -10939,6 +10946,7 @@ function fi({
     });
   return t.jsx(FloorLightOcclusion,{floor:e,root:O,colorFill:style?.furnitureColorFill ?? 0,children:t.jsxs("group", {
     ref: O,
+    userData: {surfaceFloorId:e.id},
     position: [0, 0, 0],
     children: [
       l && t.jsx(hi, {floors: [e], theme: c, presentationMode: f}),
@@ -11850,6 +11858,7 @@ function CelestialShadowProbe({light,report,enabled}){
   return null;
 }
 function _a({
+  surfaceEditor,
   editorWalls,
   editorSelection,
   project: e,
@@ -11872,6 +11881,7 @@ function _a({
   daylight,
   shadowIntensity = 1,
   celestialSettings,
+  homeSky,
   solarDirection,
   moonDirection,
   presentation: u = !1,
@@ -11964,6 +11974,7 @@ function _a({
   const attachSun=L.useCallback(light=>{if(!light)sunLight.current?.shadow?.dispose();sunLight.current=light},[]);
   const sunTarget = L.useMemo(()=>new Xa.Object3D(),[]);
   const sceneLighting = [
+        homeSky && t.jsx(HomeSkyTracks,{...homeSky,radius:M.distance*.43}),
         t.jsx("ambientLight", {
           intensity: (v ? 0.72 : P ? 0.54 : I ? 0.56 : u ? 0.58 : 0.76) * S * ambientScale,
           color: original ? "#ffffff" : v ? "#fff2df" : P ? "#fff4e4" : I ? "#a8b5dc" : "#edf4ff",
@@ -11978,7 +11989,7 @@ function _a({
         lightSettings.enabled!==false && t.jsx("directionalLight", {
           ref:attachSun,position: sunPosition,
           target: sunTarget,
-          color: original ? "#ffffff" : moonActive ? "#b8ccff" : v ? "#fff0cc" : P ? "#fff2d8" : I ? "#e4eaff" : "#ffffff",
+          color: moonActive ? "#bad1ef" : homeSky ? (solar.elevation<18 ? "#ffd4a1" : "#ffefdc") : original ? "#ffffff" : v ? "#fff0cc" : P ? "#fff2d8" : I ? "#e4eaff" : "#ffffff",
           intensity: celestialIntensity((solarActive && !solar.aboveHorizon ? 0 : 1) * (v ? 1.44 : P ? 1.28 : I ? 0.96 : u ? 0.88 : 1.8) * F * directScale, moon.intensity, moonActive, lightSettings),
           castShadow: R.shadows && (moonActive || !solarActive || solar.aboveHorizon),
           "shadow-mapSize": R.shadowMapSize,
@@ -12064,6 +12075,7 @@ function _a({
           (Z.outputColorSpace = Zt));
       },
       children: [
+        t.jsx(SurfaceFinishBridge, {project:e, editor:surfaceEditor, useFrame:re, useThree:tt}),
         !u && t.jsx("color", { attach: "background", args: [z] }),
         t.jsx("fog", { attach: "fog", args: [u ? T.fog : z, K, X] }),
         t.jsx(ki, {

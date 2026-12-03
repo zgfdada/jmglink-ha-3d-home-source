@@ -1,5 +1,6 @@
 import {placedModelDimensions,placementScale,footprintCorner,dragDeviceSize} from "../domain/placement-dimensions.js";
 import {PlacementDimensions} from "../components/placement-dimensions.jsx";
+import SurfaceFinishesPanel, {SurfaceIcon, useSurfaceEditor} from "../components/surface-finishes-panel.jsx";
 import RoomFlooringPanel, {RoomFlooringIcon, RoomFloorPattern, LibraryRoomFloorPattern} from "../components/room-flooring-panel.jsx";
 import {useEditorTextureLibrary} from "../domain/editor-textures.js";
 import {floorTexturePreference, tintedCabinetPart} from "../../../../packages/schema/src/texture-preferences.js";
@@ -920,7 +921,7 @@ function nr(s, i, o) {
     createdWallIds: y.map((S) => S.wall.id),
   };
 }
-const gc = new Set(["furniture", "device", "blueprint", "calibrate", "flooring"]);
+const gc = new Set(["furniture", "device", "blueprint", "calibrate", "flooring", "surface"]);
 function cn(s) {
   return gc.has(s);
 }
@@ -1075,6 +1076,7 @@ const kc = {
   furniture: "左键选中家具；右键按住可从本体或控制点整体拖动",
 };
 function Cc(s) {
+  if (s.tool === "surface") return "点选表面修改饰面，拖动可转动视角";
   if (s.tool === "flooring") return s.view === "3d"
     ? "双击房间地面，或在地砖面板切换房间"
     : "点击平面图中的房间，或在地砖面板切换房间";
@@ -1371,6 +1373,13 @@ const Lc = x.lazy(() =>
           icon: ul,
           shortcut: "N",
           description: "放置窗体",
+        },
+        {
+          id: "surface",
+          label: "饰面",
+          icon: SurfaceIcon,
+          shortcut: "M",
+          description: "在 3D 视图编辑各个表面的材质与颜色",
         },
         {
           id: "flooring",
@@ -2979,7 +2988,7 @@ function vd({
     [Le, Y] = x.useState(""),
     [xe, he] = x.useState([]),
     [nt, it] = x.useState([]),
-    [L, We] = x.useState("select"),
+    [L, We] = x.useState(() => window.location.hash === "#surface-editor" ? "surface" : "select"),
     [D, Is] = x.useState(),
     [flooringRoomId, setFlooringRoomId] = x.useState(),
     [curtainSession, setCurtainSession] = x.useState(null),
@@ -2996,7 +3005,7 @@ function vd({
     [ae, vt] = x.useState(),
     [E, Es] = x.useState(),
     [Xe, to] = x.useState(!0),
-    [rt, $i] = x.useState("2d"),
+    [rt, $i] = x.useState(() => window.location.hash === "#surface-editor" ? "3d" : "2d"),
     [ye, Dt] = x.useState(1),
     [Xt, Yt] = x.useState([0, 0]),
     [Ae, fn] = x.useState(),
@@ -3589,6 +3598,7 @@ function vd({
     (D == null ? void 0 : D.type) === "device" && !w && me();
   }, [w, D == null ? void 0 : D.id, D == null ? void 0 : D.type]);
   const Qi = (e) => {
+      if (e === "surface") $i("3d");
       if (e === "flooring" && J) setFlooringRoomId(J.id);
       (We(e),
         Pe(void 0),
@@ -6282,11 +6292,11 @@ function vd({
         : void 0,
     wallSplitPoint =
       A && wallLength > 0 ? pointAlongWall(A, wallSplitDistance) : void 0,
-    Dn = L === "flooring" || (cn(L) && !D),
+    Dn = L === "flooring" || L === "surface" || (cn(L) && !D),
     An = jc(L, ps, ot, Dn),
     Fn = Ut ? "保存中" : wt ? "保存失败" : Ue ? "待保存" : "已保存",
     Tn = Ec(o, d),
-    Us = L !== "wall" && L !== "calibrate" && L !== "pan" && L !== "flooring",
+    Us = L !== "wall" && L !== "calibrate" && L !== "pan" && L !== "flooring" && L !== "surface",
     Sa = L === "select",
     Zo = yc(L, !!R),
     pt = we(te == null ? void 0 : te.id),
@@ -6511,6 +6521,7 @@ function vd({
       setResourcePanelWidth(null);
       window.localStorage.removeItem("ha3d-resource-panel-width");
     };
+  const surfaceEditor = useSurfaceEditor({active: L === "surface" && rt === "3d", floorId: b.id, project: P, commit: ht, blocked: saveSession.current.blocked});
   return t.jsxs("section", {
     className: "editor-workspace",
     "data-editor-revision": "object-inspector-v5",
@@ -6680,6 +6691,7 @@ function vd({
                   t.jsx("button", {
                     className: rt === "2d" ? "active" : "",
                     onClick: () => {
+                      if (L === "surface") We("select");
                       ($i("2d"), Ks());
                     },
                     children: "2D",
@@ -6829,6 +6841,7 @@ function vd({
                             ? "家具"
                             : L === "device"
                               ? "设备"
+                              : L === "surface" ? "表面饰面"
                               : L === "flooring"
                                 ? "地砖"
                                 : "参考底图",
@@ -6843,6 +6856,7 @@ function vd({
                   }),
                 ],
               }),
+              L === "surface" && t.jsx(SurfaceFinishesPanel, {editor: surfaceEditor, values: P.surfaceFinishes, library: textureLibrary, blocked: saveSession.current.blocked, onUndo: ia}),
               L === "flooring" && t.jsx(RoomFlooringPanel, {
                 library: textureLibrary,
                 room: flooringRoom,
@@ -7105,17 +7119,18 @@ function vd({
                         entities: js,
                         floorId: b.id,
                         cameraPreset: Ls,
-                        editorWalls: { heights: floorWallDisplayHeights, onChange: changeWallDisplayHeight },
+                        surfaceEditor: surfaceEditor.bridge,
+                        editorWalls: L === "surface" ? undefined : { heights: floorWallDisplayHeights, onChange: changeWallDisplayHeight },
                         showDevices: ue,
                         showGrid: !0,
                         quality: "balanced",
                         cameraResetKey: b.id,
-                        onDeviceSelect: L === "flooring" ? undefined : bo,
+                        onDeviceSelect: L === "surface" || L === "flooring" ? undefined : bo,
                         onRoomFocus: L === "flooring" ? target => {
                           if (target?.floorId === b.id) setFlooringRoomId(target.roomId);
                         } : undefined,
                         focusedRoom: flooringRoom && {floorId: b.id, roomId: flooringRoom.id},
-                        editorSelection: {
+                        editorSelection: L === "surface" ? undefined : {
                           primary: D && Jt(D) ? D : undefined,
                           selected: (type, id) => Jt({type, id}),
                           previewMove: previewPlacementMove,

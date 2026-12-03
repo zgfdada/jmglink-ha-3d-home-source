@@ -1545,7 +1545,7 @@ function ht() {
     d = $((m) => m.error),
     y = $((m) => m.reconnectHomeAssistant),
     h = $((m) => m.configureHomeAssistant),
-    [f, u] = n.useState("home"),
+    [f, u] = n.useState(() => location.hash === "#surface-editor" ? "editor" : "home"),
     [g, l] = n.useState(!1),
     [nextCenterOpen, setNextCenterOpen] = n.useState(!1),
     [sidebarCenterOpen, setSidebarCenterOpen] = n.useState(false),

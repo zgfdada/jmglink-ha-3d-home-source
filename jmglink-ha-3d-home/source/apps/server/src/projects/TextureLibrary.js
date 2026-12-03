@@ -28,6 +28,17 @@ function preferencePatch(previous, patch, allowHidden = false) {
 }
 
 function* references(project) {
+  for (const [face, finish] of Object.entries(project.surfaceFinishes || {})) {
+    const texture = finish.texture;
+    const location = [project.name || project.id, "表面饰面", face].join(" / ");
+    if (normalizeTextureId(texture)) {
+      yield {id: texture, location};
+    } else if (texture?.includes("/")) {
+      const [material, style] = texture.split("/");
+      const id = builtinTextureKey("floor_texture", material, style);
+      if (builtinIds.has(id)) yield {id, kind:"floor_texture", material, location};
+    }
+  }
   for (const floor of project.floors || []) {
     const location = [project.name || project.id, floor.name || floor.id].join(" / ");
     for (const room of floor.rooms || []) {
@@ -183,7 +194,7 @@ export class TextureLibrary {
         continue;
       }
       const entry = this.records.get(ref.id);
-      if (!entry || entry.kind !== ref.kind || (ref.material && ref.material !== entry.material)) {
+      if (!entry || (ref.kind && entry.kind !== ref.kind) || (ref.material && ref.material !== entry.material)) {
         throw error(`${ref.location}引用的纹理不存在或质地不匹配，请先导入纹理或重新选择。`, 409);
       }
     }

@@ -1,3 +1,4 @@
+import {PaletteUpgrade, readUpgradePalette} from "../components/palette-upgrade.jsx";
 import {applyLocalAction} from '../../../../packages/schema/src/local-device-action.js';
 import {createCurtainCommand} from '../../../../packages/schema/src/curtain-command.js';
 import {normalizeFill,fillPeriod} from '../domain/furniture-light-presets.js';
@@ -24,7 +25,7 @@ import FirstPersonOverlay from '../components/first-person-overlay.jsx';
 import {readCelestialSettings,storeCelestialSettings} from '../domain/celestial-light-settings.js';
 import { PublishedSidebar, SidebarVisibilityToggle } from "./sidebar-development/renderer.jsx";
 import { SIDEBAR_OVERVIEW_ID } from "../../../../packages/schema/src/sidebar-floors.js";
-import { HomeStyleEditor } from "./home-style-editor.jsx";
+import {skyDay,skyLocation,skyPositions,skyTracks} from '../domain/home-sky.js';
 import { defaultAmbientLight, readHomePreference, sidebarEdges, writeHomePreference } from "../domain/home-preferences.js";
 /**
  * Recovered application module from official 0.1.5 Vite artifact: HomeView-BFS1nsev.js
@@ -329,6 +330,21 @@ import "../styles/home-view-controls.css";
     { label: "全部模型", value: "all", description: "叠加全部可用模型" },
   ],
   Ft = "2026-08-13T00:00:00.000Z";
+function homeSkyAt(entities,time,location,northAngle,live) {
+  const [predictedSun,predictedMoon]=skyPositions(time,location);
+  const measuredSun=live && resolveSolarDirection(entities,northAngle);
+  const measuredMoon=live && resolveMoonlight(entities,northAngle,time);
+  const sun=measuredSun?.available ? measuredSun : predictedSun;
+  const moon=measuredMoon?.available ? {...predictedMoon,azimuth:measuredMoon.azimuth,elevation:measuredMoon.elevation,lit:measuredMoon.illumination/100} : predictedMoon;
+  const s={
+    'sun.sun':{domain:'sun',attributes:sun},
+    moon:{state:'active',attributes:{moon_azimuth_deg:moon.azimuth,moon_altitude_deg:moon.elevation,illumination_fraction:moon.lit*100}}
+  };
+  return {bodies:[sun,moon], entities:s, lighting:{
+    solarDirection: resolveSolarDirection(s, northAngle),
+    moonDirection: resolveMoonlight(s, northAngle, time)
+  }};
+}
 function K(t, s, a, i, r = {}, c) {
   return {
     areaId: c,
@@ -1851,7 +1867,6 @@ function xn({
   });
 }
 const es = "ha3d.home.sceneQuality",
-  ts = "ha3d.home.sceneVisualStyle",
   ss = "ha3d.home.weatherForecastVisible",
   yn = "ha3d.home.overviewDataSettings",
   de = [
@@ -1861,19 +1876,9 @@ const es = "ha3d.home.sceneQuality",
     { key: "eco", label: "省电", short: "省" },
   ],
   vn = new Set(de.map((t) => t.key)),
-  ue = [
-    { key: "glass", label: "玻璃", short: "璃" },
-    { key: "cartoon", label: "卡通", short: "漫" },
-    { key: "cream", label: "奶油", short: "奶" },
-    { key: "original", label: "原色", short: "原" },
-  ],
-  gn = new Set(ue.map((t) => t.key)),
   Pt = { clear: Kt, fog: ba, rain: ja, snow: ka, storm: va, wind: qs };
 function jn(t) {
   return vn.has(t);
-}
-function wn(t) {
-  return gn.has(t);
 }
 function kn() {
   if (typeof window > "u") return "high";
@@ -1884,16 +1889,6 @@ function kn() {
     return window.innerWidth <= 1180 ? "balanced" : "high";
   }
   return window.innerWidth <= 1180 ? "balanced" : "high";
-}
-function In() {
-  if (typeof window > "u") return "cartoon";
-  try {
-    const t = window.localStorage.getItem(ts);
-    if (wn(t)) return t;
-  } catch {
-    return "cartoon";
-  }
-  return "cartoon";
 }
 function Sn() {
   if (typeof window > "u") return !0;
@@ -2657,7 +2652,7 @@ function Qn({
     return next;
   });
   const setManualLight = manual => changeAmbientLight({ automatic: false, manual });
-  const [savedStyle, setSavedStyle] = l.useState(() => readHomePreference("sceneStyleOverrides", {}));
+  const [palette,setPalette] = l.useState(readUpgradePalette);
   const [furnitureColor,setFurnitureColorPreference] = l.useState(() => {
     const value=readHomePreference("ambientFurnitureColor","");
     return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : "";
@@ -2673,10 +2668,8 @@ function Qn({
     setFurnitureColorFillState(value);
     writeHomePreference("furnitureFillPeriods", value);
   };
-  const [styleDraft, setStyleDraft] = l.useState(null);
   const [discussionOpen,setDiscussionOpen]=l.useState(false);
   const [systemConfigTab,setSystemConfigTab]=l.useState(null);
-  const sceneAngle = l.useRef(null);
   const [shadowIntensity, setShadowIntensity] = l.useState(readShadowIntensity);
   const [celestialSettings,setCelestialSettings] = l.useState(readCelestialSettings);
   const changeCelestialSettings = patch => setCelestialSettings(previous=>{const next={...previous,...patch};storeCelestialSettings(next);return next;});
@@ -2727,13 +2720,19 @@ function Qn({
       var n;
       return ((n = t.floors[0]) == null ? void 0 : n.id) ?? "all";
     }),
-    [solarClock, setSolarClock] = l.useState(Date.now),
+    [liveClock,setSolarClock] = l.useState(Date.now),
+    [previewTime,setPreviewTime] = l.useState(null),
+    solarClock = previewTime ?? liveClock,
+    day = skyDay(solarClock),
+    coordinates = skyLocation(s),
+    location = l.useMemo(()=>coordinates,[coordinates.latitude,coordinates.longitude,coordinates.label]),
+    tracks = l.useMemo(()=>skyTracks(day,location),[day,location]),
+    sky = l.useMemo(()=>homeSkyAt(s,solarClock,location,northAngle,previewTime===null),[s,solarClock,location,northAngle,previewTime]),
     T = "overview",
     [E, G] = l.useState(!1),
     [ee, I] = l.useState(!1),
     [se, u] = l.useState(!1),
     [g, M] = l.useState(() => kn()),
-    [S, d] = l.useState(() => In()),
     [o, w] = l.useState(),
     [y, W] = l.useState(),
     [$e, ne] = l.useState(),
@@ -2795,8 +2794,13 @@ function Qn({
     xt = A && U.forecast.length > 0,
     bt = xt && pe,
     bs = t.dashboardWidgets ?? [],
-    {daylight:lightLevel,theme:C} = homeAmbientState(ambientLight,s,solarClock);
+    {daylight:lightLevel,theme:C} = homeAmbientState(ambientLight,sky.entities,solarClock);
   (l.useEffect(()=>{exitWalk();},[t.id,$,sceneSuspended]),l.useEffect(() => {
+    if (previewTime === null) return;
+    const timer = setTimeout(() => setPreviewTime(null), 30000);
+    return () => clearTimeout(timer);
+  }, [previewTime]),
+  l.useEffect(() => {
     const n = () => setSolarClock(Date.now());
     n();
     const m = window.setInterval(n, 6e4);
@@ -2826,11 +2830,6 @@ function Qn({
         window.localStorage.setItem(es, g);
       } catch {}
     }, [g]),
-    l.useEffect(() => {
-      try {
-        window.localStorage.setItem(ts, S);
-      } catch {}
-    }, [S]),
     l.useEffect(() => {
       try {
         window.localStorage.setItem(ss, String(pe));
@@ -2872,8 +2871,6 @@ function Qn({
     De = de.findIndex((n) => n.key === g),
     Ae = de[De >= 0 ? De : 1],
     jt = de[(De >= 0 ? De + 1 : 1) % de.length],
-    Fe = ue.findIndex((n) => n.key === S),
-    Re = ue[Fe >= 0 ? Fe : 0],
     gs = () =>
       M((n) => {
         const m = de.findIndex((_) => _.key === n);
@@ -3061,7 +3058,7 @@ function Qn({
       },
       [k, Q, F],
     );
-  const {rootRef:rotationRootRef,autoRotate:idleAutoRotate}=useIdleRotation(!orbit.enabled || sceneSuspended || walkthrough.mode!=='idle' || lightSettingsOpen || systemConfigTab || discussionOpen || !!styleDraft || developmentMenuOpen || ee || E || !!v || !!L || !!q || !!cameraMonitorId, orbit.idleSeconds);
+  const {rootRef:rotationRootRef,autoRotate:idleAutoRotate}=useIdleRotation(!orbit.enabled || sceneSuspended || walkthrough.mode!=='idle' || lightSettingsOpen || systemConfigTab || discussionOpen || developmentMenuOpen || ee || E || !!v || !!L || !!q || !!cameraMonitorId, orbit.idleSeconds);
   const sidebarRef = useFloatingPanelDismiss(Ve, () => {G(false);k(undefined);ie(undefined);});
   const simulateAction=l.useCallback(action=>{
     const id=action.entityId;
@@ -3073,8 +3070,7 @@ function Qn({
       return {...previous, [id]: command ? {...next,previewCurtainCommand:{...command,receivedAt:performance.now()}} : next};
     });
   },[isolatedEntities]);
-  const style = styleDraft ?? savedStyle;
-  const sidebarVisible = !sidebarHidden && !styleDraft && walkthrough.mode === "idle";
+  const sidebarVisible = !sidebarHidden && walkthrough.mode === "idle";
   const [autoFrame, setAutoFrame] = l.useState(null);
   l.useLayoutEffect(() => {
     const viewport = rotationRootRef.current?.querySelector('.sb-scene-viewport');
@@ -3098,18 +3094,16 @@ function Qn({
   }
   return e.jsxs("section", {
     ref: rotationRootRef,
-    className: `home-workspace ${t.floors.length > 1 && !sidebarHidden ? "has-floor-selector" : ""} theme-${C} scene-mode-${T} visual-style-${S} render-quality-${g} ${bt ? "weather-forecast-visible" : ""}`,
+    className: `home-workspace ${t.floors.length > 1 && !sidebarHidden ? "has-floor-selector" : ""} theme-${C} scene-mode-${T} visual-style-${palette.visualStyle} render-quality-${g} ${bt ? "weather-forecast-visible" : ""}`,
     children: [
+      palette.pending && e.jsx(PaletteUpgrade,{onChoice:setPalette,previous:palette.previous}),
       cameraMonitorId && F[cameraMonitorId] && e.jsx(CameraViewer,{key:cameraMonitorId,entity:F[cameraMonitorId],project:t,entities:F,onClose:()=>setCameraMonitorId(null),renderLive:(active,key)=>e.jsx(CameraLiveView,{entity:active,compact:true,autoPlay:true},key)}),
       e.jsxs("div", {
         className: "home-scene",
         style: {background: homeSceneBackground(lightLevel)},
         children: [
           backgroundImage && e.jsx("img", { className: "home-background-image", src: backgroundImage, alt: "" }),
-          style.background && e.jsx("div", {
-            className: "home-style-background",
-            style: { backgroundColor: style.background },
-          }),
+          palette.colors.background && e.jsx("div",{className:"home-style-background",style:{backgroundColor:palette.colors.background}}),
           haConnectionNotice(i) && e.jsx("div", {className:"ha-connection-notice", role:"status", "aria-live":"polite", style:{position:"absolute",right:24,top:24,zIndex:60,maxWidth:280,padding:"12px 18px",borderRadius:14,background:"rgba(40,51,69,.92)",color:"#fff",border:"1px solid rgba(255,207,124,.65)",pointerEvents:"none",boxShadow:"0 6px 24px #0003"},children:haConnectionNotice(i)}),
           e.jsx("div", {className: "sb-scene-viewport", ref:attachHomeScene, children: !sceneSuspended && getReactDom().createPortal(e.jsx(Qs, {
             key: sceneResumeKey,
@@ -3128,17 +3122,15 @@ function Qn({
             daylight: lightLevel,
             shadowIntensity,
             celestialSettings,
-            solarDirection: resolveSolarDirection(s, northAngle),
-            moonDirection: resolveMoonlight(s, northAngle, solarClock),
+            ...sky.lighting,
+            homeSky: !lightSettingsOpen && walkthrough.mode === 'idle' ? {day,tracks,bodies:sky.bodies,north:northAngle,onPreview:setPreviewTime} : undefined,
             wallMode: "full",
             wallThicknessScale: 0.56,
             presentation: !0,
             cameraPreset: "iso",
             quality: g,
-            visualStyle: styleDraft?.base ?? S,
-            styleOverrides: {...style, ambientFurnitureColor:furnitureColor, furnitureColorFill:furnitureColorFill[fillPeriod(lightLevel)] / 100},
-            savedViewAngle: savedStyle.angle,
-            viewAngleRef: sceneAngle,
+            visualStyle: palette.visualStyle,
+            styleOverrides: {...palette.colors,ambientFurnitureColor:furnitureColor, furnitureColorFill:furnitureColorFill[fillPeriod(lightLevel)] / 100},
             weather: U,
             viewportInsets: { ...dockInsets, autoFrame, fitScale: 1.16, fitAvailable: true, preserveViewOnPanelChange: true },
             focusedRoom: q,
@@ -3229,16 +3221,6 @@ function Qn({
                        e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"quality"}),e.jsx("span",{children:Ae.label})]}), e.jsx("b", { children: Ae.short }),
                     ],
                   }),
-                  e.jsxs("button", {
-                    className: `home-tools-item style-dock-action style-${S}`,
-                    onClick: () => { I(false); setStyleDraft({ wallOpacity: celestialSettings.wallOpacity, ...savedStyle, base: S }); },
-                    title: `风格设定 · 当前 ${Re.label}`,
-                    "aria-label": "风格设定",
-                    role: "menuitem",
-                    children: [
-                       e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"style"}),e.jsx("span",{children:"风格设定"})]}), e.jsx("b", { children: Re.short }),
-                    ],
-                  }),
                   e.jsx("button", {className:"home-tools-item home-development-entry",role:"menuitem","aria-expanded":developmentMenuOpen,onClick:()=>setDevelopmentMenuOpen(v=>!v),children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"development"}),e.jsx("span",{children:developmentMenuOpen?"开发与编辑 ▴":"开发与编辑 ▾"})]})}),
                   developmentMenuOpen && e.jsxs("div", {className:"home-development-submenu",children:[
                     e.jsx("button",{className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);c?.();},children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"layout"}),e.jsx("span",{children:"房间布局编辑"})]})}),
@@ -3265,20 +3247,9 @@ function Qn({
                 ],
               }),
             ],
-          }), discussionOpen && e.jsx(DiscussionDialog,{onClose:()=>setDiscussionOpen(false)}), systemConfigTab && e.jsx(SystemConfig,{initialTab:systemConfigTab,onClose:()=>setSystemConfigTab(null)}), styleDraft && e.jsx(HomeStyleEditor, {
-            draft: styleDraft, styles: ue, onChange: setStyleDraft, onCancel: () => setStyleDraft(null),
-            onCaptureAngle: () => sceneAngle.current?.(),
-            onApply: () => {
-              const { wallOpacity, backgroundOpacity, floorOpacity, furnitureOpacity, ...nextStyle } = styleDraft;
-              if (wallOpacity !== undefined) changeCelestialSettings({ wallOpacity });
-              d(nextStyle.base);
-              setSavedStyle(nextStyle);
-              writeHomePreference("sceneStyleOverrides", nextStyle);
-              setStyleDraft(null);
-            },
-          }), lightSettingsOpen && e.jsx(AmbientStudio,{
-            sceneHost, setStudioScene, project:xe, floorId:Oe?.id, entities:isolatedEntities, simulateAction, solarEntities:s, solarClock, showAllFloors,
-            sceneProps:{quality:g,visualStyle:S,styleOverrides:style,weather:U,presentationMode:T},
+          }), discussionOpen && e.jsx(DiscussionDialog,{onClose:()=>setDiscussionOpen(false)}), systemConfigTab && e.jsx(SystemConfig,{initialTab:systemConfigTab,onClose:()=>setSystemConfigTab(null)}), lightSettingsOpen && e.jsx(AmbientStudio,{
+            sceneHost, setStudioScene, project:xe, floorId:Oe?.id, entities:isolatedEntities, simulateAction, solarEntities:sky.entities, solarClock, showAllFloors,
+            sceneProps:{quality:g,visualStyle:palette.visualStyle,styleOverrides:palette.colors,weather:U,presentationMode:T},
             values:{ambientLight,orbit,celestialSettings,shadowIntensity,northAngle,furnitureColor,furnitureColorFill,backgroundImage},
             close:()=>setLightSettingsOpen(false),
             commit:async (draft,original)=>{

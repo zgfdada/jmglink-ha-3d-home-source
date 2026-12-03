@@ -194,3 +194,26 @@ test("restoring a saved floor swatch revives its archived tint without overridin
   await source.store.restoreBackup(clean.id,id);
   assert.deepEqual(source.lib.getPreferences()[floor],{name:"蜜色实木",tint:"#ffcc99"});
 });
+
+test("逐面饰面在重启后保留，并保护使用中的导入纹理", async t => {
+  const {dir, store, lib} = await fixture(t);
+  const project = structuredClone(store.getProject());
+  assert.equal(project.surfaceFinishes, undefined);
+  const texture = await lib.import(doorEntry);
+  const face = "floor1/cabinet/back";
+  project.surfaceFinishes = {
+    [face]: {material:"wood", texture:texture.id, color:"#00FF88"},
+    "floor1/wall/front": {texture:"none"},
+    invalid: {color:"bad", texture:"/bad"}
+  };
+  await store.saveProject(project);
+  const reopened = await ProjectStore.create(dir);
+  assert.deepEqual(reopened.getProject().surfaceFinishes, {
+    [face]: {material:"wood", texture:texture.id, color:"#00ff88"},
+    "floor1/wall/front": {texture:"none"}
+  });
+  await assert.rejects(reopened.textureLibrary.remove(texture.id), e => e.statusCode === 409);
+  assert.ok((await reopened.textureLibrary.exportEntries(reopened.getProject())).some(entry => entry.id === texture.id));
+  await reopened.saveProject({...reopened.getProject(), surfaceFinishes:{}});
+  await reopened.textureLibrary.remove(texture.id);
+});

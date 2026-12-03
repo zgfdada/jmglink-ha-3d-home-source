@@ -252,6 +252,7 @@ test("editor and home rotate the shared flooring repeat in world metres across a
     return memos[i].value;
   };
   const bindings = {
+    surfaceOwner: (kind, item) => ({kind, objectId:item.id}),
     t: { jsx, jsxs: jsx }, L: { useMemo, useContext: () => null },
     Xa: THREE, Le: THREE.Shape, Ps: () => [0, 0], floorPatternTile, useLocalTextureImage: () => undefined,
     ue: () => "glass", ge: () => ({}), HomeStyleOverrides: {}, Bt: () => "#bbbbbb",
