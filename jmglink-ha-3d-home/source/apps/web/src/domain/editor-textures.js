@@ -2,7 +2,7 @@ import {a as React} from "../vendor/react.js";
 import {normalizeTextureId} from "../../../../packages/schema/src/texture-reference.js";
 
 const libraryChanged = "ha3d-texture-library-changed";
-const emptyLibrary = {textures: [], status: "loading"};
+const emptyLibrary = {textures: [], preferences: {}, status: "loading"};
 
 export function textureImageUrl(id) {
   return normalizeTextureId(id) ? `./api/texture-library/${id}/image` : undefined;
@@ -19,9 +19,9 @@ export function useEditorTextureLibrary() {
       try {
         const response = await fetch("./api/texture-library", {cache: "no-store", signal: controller.signal});
         if (!response.ok) throw new Error("纹理库加载失败");
-        const {textures} = await response.json();
+        const {textures, preferences = {}} = await response.json();
         if (!Array.isArray(textures)) throw new Error("纹理列表无效");
-        if (!controller.signal.aborted) setLibrary({textures, status: "ready"});
+        if (!controller.signal.aborted) setLibrary({textures, preferences, status: "ready"});
       } catch {
         if (!controller.signal.aborted) setLibrary(last => ({...last, status: "error"}));
       }

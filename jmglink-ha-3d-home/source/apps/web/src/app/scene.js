@@ -15,7 +15,8 @@ import {resolveBeamAngle} from "../domain/light-beam-settings.js";
 import OrbitStarfield from "../components/orbit-starfield.jsx";
 import {wallTintBlend} from "../domain/wall-appearance.js";
 import {floorPatternTile} from "../domain/room-flooring-texture.js";
-import {useLocalTextureImage} from "../domain/editor-textures.js";
+import {useEditorTextureLibrary, useLocalTextureImage} from "../domain/editor-textures.js";
+import {floorTexturePreference, tintedCabinetPart} from "../../../../packages/schema/src/texture-preferences.js";
 import {floorStackGap} from "../domain/floor-stack.js";
 import {isDoorSensorOpen} from "../domain/door-sensor.js";
 import {WALL_SHADOW_PROPS, SUN_SHADOW_PROPS, normalizeShadowIntensity} from '../domain/scene-shadows.js';
@@ -3655,6 +3656,7 @@ function Dt({
 const floorFinishRoughness = { wood: 0.72, ceramic: 0.36, stone: 0.57, terrazzo: 0.48 };
 function Rn({
   room: e,
+  textureTint,
   project: s,
   showLabel: r,
   theme: o,
@@ -3670,8 +3672,8 @@ function Rn({
 }) {
   const finish = e.floorFinish;
   const floorImage = useLocalTextureImage(finish?.textureId);
-  const tile = L.useMemo(() => floorPatternTile(finish, floorImage),
-    [finish?.material, finish?.style, finish?.pattern, finish?.lengthCm, finish?.widthCm, finish?.rotationDeg, finish?.textureId, floorImage]);
+  const tile = L.useMemo(() => floorPatternTile(finish, floorImage, textureTint),
+    [finish?.material, finish?.style, finish?.pattern, finish?.lengthCm, finish?.widthCm, finish?.rotationDeg, finish?.textureId, floorImage, textureTint]);
   const y = L.useMemo(() => {
       const p = e.polygon[0],
         v = new Le();
@@ -9178,10 +9180,17 @@ function LibraryTexturedFurniture(props) {
 }
 function Furniture(props) {
   const style = L.useContext(HomeStyleOverrides);
+  const {item, texturePreferences} = props;
+  const source = item.cabinetFinishes;
+  const body = tintedCabinetPart(source?.body, texturePreferences);
+  const doors = tintedCabinetPart(source?.doors, texturePreferences);
+  const materialProps = source && (body !== source.body || doors !== source.doors)
+    ? {...props, item: {...item, cabinetFinishes: {body, doors}}}
+    : props;
   return t.jsx(FurnitureColorOverride.Provider, {
     value: (props.item.kind === "cabinet" && props.item.color) || style?.ambientFurnitureColor || "",
     children: t.jsx(props.item.cabinetFinishes?.body?.textureId || props.item.cabinetFinishes?.doors?.textureId
-      ? LibraryTexturedFurniture : FurnitureBody, props),
+      ? LibraryTexturedFurniture : FurnitureBody, materialProps),
   });
 }
 function FurnitureBody({
@@ -10842,6 +10851,7 @@ function useEditorPlacementDrag(floor, selection, wallRoot, wallRevision) {
 
 function fi({
   editorWalls,
+  texturePreferences,
   editorSelection: selection,
   floor,
   wallOpacity = 0.55,
@@ -10976,6 +10986,7 @@ function fi({
                 }),
               t.jsx(Rn, {
                 room: S,
+                textureTint: floorTexturePreference(S.floorFinish, texturePreferences)?.tint,
                 project: s,
                 showLabel: i,
                 theme: c,
@@ -11043,6 +11054,7 @@ function fi({
           ci,
           {
             item: S,
+            texturePreferences,
             editorSelection,
             theme: c,
             presentation: l,
@@ -11145,6 +11157,7 @@ function pi({
   onEntitySelect: G,
   onDeviceSelect: C,
 }) {
+  const {preferences: texturePreferences} = useEditorTextureLibrary();
   const N = [...e.floors].sort((R, W) => R.level - W.level),
     E = N.find((R) => R.id === r) ?? N[0],
     d = o ? N : [E],
@@ -11184,6 +11197,7 @@ function pi({
                     fi,
                     {
                       floor: R,
+                      texturePreferences,
                       wallOpacity,
                       roofOcclusion,
                       walkthrough,

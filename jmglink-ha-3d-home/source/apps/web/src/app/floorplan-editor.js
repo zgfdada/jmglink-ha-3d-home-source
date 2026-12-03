@@ -2,6 +2,7 @@ import {placedModelDimensions,placementScale,footprintCorner,dragDeviceSize} fro
 import {PlacementDimensions} from "../components/placement-dimensions.jsx";
 import RoomFlooringPanel, {RoomFlooringIcon, RoomFloorPattern, LibraryRoomFloorPattern} from "../components/room-flooring-panel.jsx";
 import {useEditorTextureLibrary} from "../domain/editor-textures.js";
+import {floorTexturePreference, tintedCabinetPart} from "../../../../packages/schema/src/texture-preferences.js";
 import CabinetFinishesEditor, {CabinetPlanTexture} from "../components/cabinet-finishes-editor.jsx";
 import {floorPatternTile} from "../domain/room-flooring-texture.js";
 import {applyWholeHouseFlooring} from "../domain/whole-house-flooring.js";
@@ -7188,9 +7189,10 @@ function vd({
                           b.rooms.map((room, index) =>
                             room.floorFinish && (room.floorFinish.textureId ? t.jsx(LibraryRoomFloorPattern, {
                               id: `${floorPatternPrefix}-floor-${index}`, finish: room.floorFinish,
+                              tint: floorTexturePreference(room.floorFinish, textureLibrary.preferences)?.tint,
                             }, room.id) : t.jsx(RoomFloorPattern, {
                               id: `${floorPatternPrefix}-floor-${index}`,
-                              tile: floorPatternTile(room.floorFinish),
+                              tile: floorPatternTile(room.floorFinish, undefined, floorTexturePreference(room.floorFinish, textureLibrary.preferences)?.tint),
                             }, room.id))),
                           t.jsx("pattern", {
                             id: "minor-grid",
@@ -7540,7 +7542,11 @@ function vd({
                               e.kind === "cabinet"
                                 ? (() => {
                                     const cabinetPattern = `${floorPatternPrefix}-cabinet-${furnitureIndex}`;
-                                    const {body, doors} = e.cabinetFinishes ?? {};
+                                    const finishes = e.cabinetFinishes;
+                                    const body = tintedCabinetPart(finishes?.body, textureLibrary.preferences);
+                                    const doors = tintedCabinetPart(finishes?.doors, textureLibrary.preferences);
+                                    const bodyFill = body?.textureId ? `url(#${cabinetPattern}-body)` : body !== finishes?.body ? body.color : undefined;
+                                    const doorStroke = doors?.textureId ? `url(#${cabinetPattern}-doors)` : doors !== finishes?.doors ? doors.color : undefined;
                                     const segments = normalizeCabinetSegments(
                                       e.cabinetSegments,
                                       e.width,
@@ -7560,7 +7566,7 @@ function vd({
                                             )
                                             .join(" "),
                                           className: `cabinet-plan-surface ${n ? "selected" : ""}`,
-                                          style: body?.textureId ? {fill: `url(#${cabinetPattern}-body)`} : undefined,
+                                          style: bodyFill ? {fill: bodyFill} : undefined,
                                         }),
                                         segments.map((segment) =>
                                           t.jsxs(
@@ -7574,7 +7580,7 @@ function vd({
                                                   y2: segment.end[1],
                                                   className: `cabinet-plan-segment ${segment.isDoorFront ? "door-front" : ""} ${n ? "selected" : ""} ${n && selectedCabinetSegmentId === segment.id ? "active" : ""}`,
                                                   style: {
-                                                    stroke: !n && segment.isDoorFront && doors?.textureId ? `url(#${cabinetPattern}-doors)` : undefined,
+                                                    stroke: !n && segment.isDoorFront ? doorStroke : undefined,
                                                     pointerEvents: "none",
                                                   },
                                                 }),

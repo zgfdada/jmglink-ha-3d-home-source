@@ -5,6 +5,7 @@ import {
 } from "../../../../packages/schema/src/room-flooring.js";
 import {floorPatternTile} from "../domain/room-flooring-texture.js";
 import {textureImageUrl, useLocalTextureImage} from "../domain/editor-textures.js";
+import {builtinTextureKey, floorTexturePreference} from "../../../../packages/schema/src/texture-preferences.js";
 import "../styles/room-flooring.css";
 
 const patternSketch = {
@@ -43,23 +44,40 @@ export function RoomFloorPattern({id, tile}) {
   </pattern>;
 }
 
-export function LibraryRoomFloorPattern({id, finish}) {
+export function LibraryRoomFloorPattern({id, finish, tint}) {
   const image = useLocalTextureImage(finish.textureId);
-  return <RoomFloorPattern id={id} tile={floorPatternTile(finish, image)} />;
+  return <RoomFloorPattern id={id} tile={floorPatternTile(finish, image, tint)} />;
 }
 
-function Swatch({finish, color}) {
-  const tile = floorPatternTile(finish);
+function Swatch({finish, color, tint}) {
+  const tile = floorPatternTile(finish, undefined, tint);
   return <span aria-hidden="true" className="room-flooring-swatch"
     style={{backgroundColor: color, backgroundImage: tile?.url ? `url("${tile.url}")` : undefined}} />;
 }
 
-function StyleOptions({styles, finish, selected, onSelect}) {
-  return <div className="room-flooring-styles">{styles.map(style =>
-    <button key={style.id} type="button" aria-pressed={selected === style.id}
+function ImageSwatch({url, tint}) {
+  return <span aria-hidden="true" className="room-flooring-swatch" style={{backgroundImage: `url(${JSON.stringify(url)})`,
+    backgroundColor: tint ?? "#ffffff", backgroundBlendMode: "multiply", backgroundSize: "cover"}} />;
+}
+
+function visibleMaterialFinish(finish, material, library) {
+  const next = switchFloorMaterial(finish, material.id);
+  if (!floorTexturePreference(next, library?.preferences)?.hidden) return next;
+  const first = material.styles.find(style => !library.preferences[builtinTextureKey("floor_texture", material.id, style.id)]?.hidden);
+  if (first) return updateFloorFinish(next, {style: first.id, textureId: undefined});
+  const local = library.textures.find(item => item.kind === "floor_texture" && item.material === material.id);
+  if (local) return updateFloorFinish(next, {textureId: local.id});
+}
+
+function StyleOptions({styles, finish, selected, onSelect, preferences}) {
+  return <div className="room-flooring-styles">{styles.map(style => {
+    const preference = preferences?.[builtinTextureKey("floor_texture", finish.material, style.id)];
+    return <button key={style.id} type="button" aria-pressed={selected === style.id}
       onClick={() => { if (selected !== style.id) onSelect({style: style.id}); }}>
-      <Swatch finish={{...finish, style: style.id}} color={style.color} /><span>{style.label}</span>
-    </button>)}</div>;
+      <Swatch finish={{...finish, style: style.id, textureId: undefined}} color={style.color} tint={preference?.tint} />
+      <span>{preference?.name ?? style.label}</span>
+    </button>;
+  })}</div>;
 }
 
 function SizeField({label, value, onCommit}) {
@@ -151,8 +169,10 @@ export default function RoomFlooringPanel({rooms, room, onRoom, onChange, onAppl
   const material = FLOOR_MATERIALS.find(item => item.id === finish?.material);
   const sampleMaterial = material ?? FLOOR_MATERIALS[0];
   const sample = finish ?? switchFloorMaterial(undefined, sampleMaterial.id);
-  const baseStyles = sampleMaterial.styles.filter(style => !style.ref);
-  const seriesStyles = material?.styles.filter(style => style.ref) ?? [];
+  const preferences = library?.preferences;
+  const visibleStyles = sampleMaterial.styles.filter(style => !preferences?.[builtinTextureKey("floor_texture", sampleMaterial.id, style.id)]?.hidden);
+  const baseStyles = visibleStyles.filter(style => !style.ref);
+  const seriesStyles = material ? visibleStyles.filter(style => style.ref) : [];
   const selectedStyle = !finish?.textureId && material?.styles.find(style => style.id === finish.style);
   const local = library?.textures.filter(item => item.kind === "floor_texture" && item.material === material?.id) ?? [];
   const collection = material?.collection;
@@ -170,29 +190,31 @@ export default function RoomFlooringPanel({rooms, room, onRoom, onChange, onAppl
       <legend>质地</legend>
       <div className="room-flooring-materials">
         {FLOOR_MATERIALS.map(item => {
-          const materialSample = switchFloorMaterial(finish, item.id);
-          const color = item.styles.find(style => style.id === materialSample.style)?.color;
+          const materialSample = visibleMaterialFinish(finish, item, library);
+          const tint = floorTexturePreference(materialSample, preferences)?.tint;
+          const color = item.styles.find(style => style.id === materialSample?.style)?.color;
           return <button key={item.id} type="button" aria-pressed={item.id === material?.id}
+            disabled={!materialSample || library?.status === "loading"} title={materialSample ? undefined : "此质地暂无可用风格，请先导入纹理"}
             onClick={() => { if (item.id !== material?.id) onChange(materialSample); }}>
-            {materialSample.textureId
-              ? <img className="room-flooring-swatch" loading="lazy" src={textureImageUrl(materialSample.textureId)} alt="" />
-              : <Swatch finish={materialSample} color={color} />}
+            {materialSample?.textureId
+              ? <ImageSwatch url={textureImageUrl(materialSample.textureId)} tint={tint} />
+              : <Swatch finish={materialSample} color={color} tint={tint} />}
             <strong>{item.label}</strong>
           </button>;
         })}
       </div>
     </fieldset>
     {!material && <p className="room-flooring-original">当前使用原地面。选择质地开始铺装。</p>}
-    <fieldset disabled={readOnly || !material}>
+    <fieldset disabled={readOnly || !material || library?.status === "loading"}>
       <legend>风格</legend>
-      {baseStyles.length > 0 && <StyleOptions styles={baseStyles} finish={sample} selected={selectedStyle?.id}
+      {baseStyles.length > 0 && <StyleOptions styles={baseStyles} finish={sample} selected={selectedStyle?.id} preferences={preferences}
         onSelect={patch => update({...patch, textureId: undefined})} />}
       {seriesStyles.length > 0 && <>
         {collection && <div className="room-flooring-collection">
           <span>系列参考</span>
           <a href={collection.url} target="_blank" rel="noopener noreferrer">{collection.brand} · {collection.collection} ↗</a>
         </div>}
-        <StyleOptions styles={seriesStyles} finish={sample} selected={selectedStyle?.id}
+        <StyleOptions styles={seriesStyles} finish={sample} selected={selectedStyle?.id} preferences={preferences}
           onSelect={patch => update({...patch, textureId: undefined})} />
         {selectedStyle?.ref && <p className="room-flooring-reference">参考款式{' '}
           {selectedStyle.url
@@ -205,8 +227,8 @@ export default function RoomFlooringPanel({rooms, room, onRoom, onChange, onAppl
         <div className="room-flooring-styles">{local.map(item =>
           <button type="button" key={item.id} aria-pressed={finish.textureId === item.id}
             onClick={() => { if (finish.textureId !== item.id) update({textureId: item.id}); }}>
-            <img className="room-flooring-swatch" loading="lazy" src={item.imageUrl ?? textureImageUrl(item.id)} alt="" />
-            <span>{item.name}</span>
+            <ImageSwatch url={item.imageUrl ?? textureImageUrl(item.id)} tint={preferences?.[item.id]?.tint} />
+            <span>{preferences?.[item.id]?.name ?? item.name}</span>
           </button>)}</div>
         {library.status === "error" ? <small role="status">本地纹理库加载失败</small>
           : library.status === "ready" && finish.textureId && !local.some(item => item.id === finish.textureId)
@@ -245,7 +267,8 @@ export default function RoomFlooringPanel({rooms, room, onRoom, onChange, onAppl
     </>}
     {material && <div className="room-flooring-actions">
       <WholeHouseAction key={[room.id, finish.material, finish.style, finish.textureId, finish.pattern, finish.rotationDeg, finish.lengthCm, finish.widthCm].join(":")}
-        finish={finish} onApply={onApplyWholeHouse} disabled={readOnly} />
+        finish={finish} onApply={onApplyWholeHouse}
+        disabled={readOnly || library?.status === "loading" || floorTexturePreference(finish, preferences)?.hidden} />
       <button type="button" disabled={readOnly} className="room-flooring-reset" onClick={() => onChange(undefined)}>恢复原地面</button>
     </div>}
   </div>;

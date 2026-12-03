@@ -104,6 +104,9 @@ test("streaming and restoring an instance includes unused textures and rolls bac
   const target = await fixture(t);
   const floor = await source.lib.import(floorEntry);
   const cabinet = await source.lib.import(doorEntry);
+  const hidden = "builtin:cabinet_texture:wood:fluted";
+  await source.lib.edit(floor.id,{name:"主卧木纹",tint:"#eeddee"});
+  await source.lib.remove(hidden);
   const project = structuredClone(source.store.getProject());
   project.floors[0].rooms[0].floorFinish = {material:"wood", textureId:floor.id};
   await source.store.saveProject(project);
@@ -117,10 +120,77 @@ test("streaming and restoring an instance includes unused textures and rolls bac
   for await (const chunk of serializeInstanceBackup(source.store, platform, sidebars)) json += chunk;
   const backup = JSON.parse(json);
   await restoreInstance(backup, target.store, platform, sidebars);
+  assert.deepEqual(target.lib.getPreferences(),source.lib.getPreferences());
   assert.equal((await target.lib.get(cabinet.id)).imageDataUrl, imageDataUrl);
   assert.equal(target.store.getProject().floors[0].rooms[0].floorFinish.textureId, floor.id);
   const broken = {...backup, textureLibrary:[await source.lib.get(cabinet.id)]};
   await assert.rejects(restoreInstance(broken, target.store, platform, sidebars), /纹理/);
+  assert.deepEqual(target.lib.getPreferences(),source.lib.getPreferences());
   assert.equal((await target.lib.get(floor.id)).imageDataUrl, imageDataUrl);
   assert.equal(target.store.getProject().floors[0].rooms[0].floorFinish.textureId, floor.id);
+});
+
+test("both builtin and imported swatches persist local names and tints without modifying the source image", async t => {
+  const {app, dir, lib} = await fixture(t);
+  const imported = await lib.import(doorEntry);
+  const builtin = "builtin:cabinet_texture:wood:fluted";
+  for (const id of [builtin, imported.id]) {
+    const url = "/api/texture-library/" + encodeURIComponent(id);
+    const patch = await app.inject({method:"PATCH", url, payload:{name:"樱桃红", tint:"#AA4433"}});
+    assert.equal(patch.statusCode, 200, patch.body);
+    assert.deepEqual(patch.json().preference, {name:"樱桃红",tint:"#aa4433"});
+    assert.deepEqual((await ProjectStore.create(dir)).textureLibrary.getPreferences()[id], patch.json().preference);
+    assert.equal((await app.inject({method:"PATCH", url, payload:{tint:"invalid"}})).statusCode, 400);
+    assert.equal((await app.inject({method:"PATCH", url, payload:{name:null}})).statusCode, 200);
+    assert.deepEqual((await app.inject("/api/texture-library")).json().preferences[id], {tint:"#aa4433"});
+  }
+  assert.equal((await lib.get(imported.id)).imageDataUrl,imageDataUrl);
+  await lib.remove(imported.id);
+  assert.equal(lib.getPreferences()[imported.id],undefined);
+  assert.equal((await app.inject({method:"DELETE",url:"/api/texture-library/"+encodeURIComponent(builtin)})).statusCode,204);
+  assert.equal((await ProjectStore.create(dir)).textureLibrary.getPreferences()[builtin].hidden,true);
+});
+
+test("deletion checks builtin floor material history and cabinet parts and refuses a stale save", async t => {
+  const {store,lib}=await fixture(t);
+  const floor="builtin:floor_texture:wood:natural", cabinet="builtin:cabinet_texture:wood:fluted";
+  const project=structuredClone(store.getProject());
+  const f=project.floors[0];
+  f.rooms[0].floorFinish=switchFloorMaterial({material:"wood"},"ceramic");
+  f.furniture=[{id:"柜子",name:"展示柜",kind:"cabinet",cabinetFinishes:{body:{style:"fluted"},doors:{style:"fluted"}}}];
+  const save=store.saveProject(project);
+  await assert.rejects(lib.remove(floor),e=>e.statusCode===409&&e.locations.some(x=>x.includes("地面")));
+  await save;
+  await assert.rejects(lib.remove(cabinet),e=>e.statusCode===409&&e.locations.length===2);
+  const clean=structuredClone(store.getProject());
+  delete clean.floors[0].rooms[0].floorFinish;
+  await store.saveProject(clean);
+  const deleting=lib.remove(floor);
+  await assert.rejects(store.saveProject(project),e=>e.statusCode===409);
+  await deleting;
+  assert.equal(lib.getPreferences()[floor].hidden,true);
+});
+
+test("restoring a saved floor swatch revives its archived tint without overriding existing local customisations", async t => {
+  const source=await fixture(t),target=await fixture(t);
+  const floor="builtin:floor_texture:wood:natural";
+  await source.lib.edit(floor,{name:"蜜色实木",tint:"#ffcc99"});
+  const p=structuredClone(source.store.getProject());
+  p.floors[0].rooms[0].floorFinish={material:"wood"};
+  const saved=await source.store.saveProject(p);
+  const bundle=createCompleteBackup(saved,{sample:true},await source.lib.exportEntries(saved),source.lib.getPreferences(saved));
+  const platform={exportBundle:async()=>({}),importBundle:async()=>{}};
+  await target.lib.remove(floor);
+  await importProjectPayload(target.store,platform,target.store.getProject(),bundle);
+  assert.deepEqual(target.lib.getPreferences()[floor],source.lib.getPreferences()[floor]);
+  await target.lib.edit(floor,{name:"本地蜜色"});
+  await importProjectPayload(target.store,platform,target.store.getProject(),bundle);
+  assert.equal(target.lib.getPreferences()[floor].name,"本地蜜色");
+  const clean=structuredClone(source.store.getProject());
+  delete clean.floors[0].rooms[0].floorFinish;
+  await source.store.saveProject(clean);
+  const {id}=(await source.store.listBackups(clean.id))[0];
+  await source.lib.remove(floor);
+  await source.store.restoreBackup(clean.id,id);
+  assert.deepEqual(source.lib.getPreferences()[floor],{name:"蜜色实木",tint:"#ffcc99"});
 });

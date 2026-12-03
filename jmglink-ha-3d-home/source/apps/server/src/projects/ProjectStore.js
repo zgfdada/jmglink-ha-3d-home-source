@@ -66,8 +66,8 @@ export class ProjectStore {
             }
         }
     }
-    replaceAll(projects, currentId, textures) { return this.enqueueWrite(() => this.replaceAllNow(projects, currentId, textures)); }
-    async replaceAllNow(projects, currentId, textures) {
+    replaceAll(projects, currentId, textures, preferences) { return this.enqueueWrite(() => this.replaceAllNow(projects, currentId, textures, preferences)); }
+    async replaceAllNow(projects, currentId, textures, preferences) {
         const next=new Map();
         for(const project of projects){const v=validateFloorplanProject(project);if(!v.valid||!v.project||next.has(v.project.id))throw Error("户型备份校验失败");next.set(v.project.id,{...v.project,version:Math.max(v.project.version,this.projects.get(v.project.id)?.version||0)+1});}
         if(!next.has(currentId))throw Error("当前户型不存在");
@@ -81,6 +81,7 @@ export class ProjectStore {
                 if (!Array.isArray(textures)) throw Error("备份中的纹理库格式无效");
                 for (const entry of textures) await library.addNow(entry);
             }
+            await library.restorePreferencesNow(preferences);
             for (const project of next.values()) {
                 library.assertReferences(project);
                 await this.writeJsonAtomically(path.join(staging,projectFileName(project.id)),project);
@@ -91,6 +92,7 @@ export class ProjectStore {
             try{await rename(staging,this.projectsDirectory);}catch(error){await rename(previous,this.projectsDirectory);throw error;}
         } finally { await rm(staging, {force:true,recursive:true}); }
         this.textureLibrary.records = library.records;
+        this.textureLibrary.builtinPreferences = library.builtinPreferences;
         this.projects=next;this.currentProjectId=currentId;
         for(const project of next.values())this.emitProjectSaved(project);
     }
@@ -126,6 +128,7 @@ export class ProjectStore {
             createdAt: timestamp,
             updatedAt: timestamp,
         });
+        this.textureLibrary.assertReferences(project);
         await this.persistProject(project);
         try { await this.writeJsonAtomically(this.currentProjectPath(), project); }
         catch(error){await rm(this.projectPath(project.id),{force:true});throw error;}
@@ -136,7 +139,8 @@ export class ProjectStore {
     }
     saveProject(project, options = {}) {
         const snapshot = structuredClone(project);
-        return this.enqueueWrite(() => this.textureLibrary.withImportedNow(options.textureEntries, () => this.saveProjectNow(snapshot, options)));
+        return this.enqueueWrite(() => this.textureLibrary.withImportedNow(options.textureEntries, () => this.saveProjectNow(snapshot, options),
+            options.importTexturePreferences ? snapshot : undefined, options.texturePreferences));
     }
     async saveProjectNow(project, { onPhase = () => {}, expectedVersion } = {}) {
         onPhase("validate-start");
@@ -229,7 +233,8 @@ export class ProjectStore {
         const project = { ...validation.project, id, createdAt: this.projects.get(id)?.createdAt ?? validation.project.createdAt, updatedAt: new Date().toISOString() };
         const archived = new TextureLibrary(this, path.join(this.backupDirectory(id), backupId + ".textures"));
         await archived.load();
-        return this.textureLibrary.withImportedNow(await archived.exportEntries(), () => this.saveProjectNow(project));
+        return this.textureLibrary.withImportedNow(await archived.exportEntries(), () => this.saveProjectNow(project),
+            project, archived.getPreferences(project));
     }
     async load() {
         await mkdir(this.projectsDirectory, { recursive: true });

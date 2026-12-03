@@ -128,7 +128,7 @@ export async function exportInstance(projects, platform, sidebars) {
     projects: projects
       .listProjects()
       .map((p) => structuredClone(projects.getProject(p.id))),
-    ...(projects.textureLibrary && {textureLibrary: await projects.textureLibrary.exportEntries()}),
+    ...(projects.textureLibrary && {textureLibrary: await projects.textureLibrary.exportEntries(), texturePreferences: projects.textureLibrary.getPreferences()}),
     devicePlatform,
     deviceHistory: Object.fromEntries(
       ["projectReleases", "projectDrafts", "projectTests"].map((k) => [
@@ -163,7 +163,7 @@ export async function* serializeInstanceBackup(projects, platform, sidebars) {
     first = false;
   }
   if (projects.textureLibrary) {
-    yield `],"textureLibrary":[`;
+    yield `],"texturePreferences":${JSON.stringify(projects.textureLibrary.getPreferences())},"textureLibrary":[`;
     first = true;
     for (const {id} of projects.textureLibrary.list()) {
       if (!first) yield ",";
@@ -243,7 +243,7 @@ export async function restoreInstance(
         ? next.deviceHistory[key]
         : structuredClone(next.deviceHistory[key]);
     await platform.persistAll();
-    await projects.replaceAll(next.projects, next.currentProjectId, next.textureLibrary);
+    await projects.replaceAll(next.projects, next.currentProjectId, next.textureLibrary, next.texturePreferences);
     await sidebars.replaceState(next.sidebars);
   } catch (error) {
     const rollback =
@@ -259,7 +259,7 @@ export async function restoreInstance(
           platform[k] = rollback.deviceHistory[k];
         await platform.persistAll();
       })(),
-      projects.replaceAll(rollback.projects, rollback.currentProjectId, rollback.textureLibrary),
+      projects.replaceAll(rollback.projects, rollback.currentProjectId, rollback.textureLibrary, rollback.texturePreferences),
       sidebars.replaceState(rollback.sidebars),
     ]);
     if (results.some((r) => r.status === "rejected"))

@@ -295,11 +295,11 @@ function drawBoardAtlas(canvas, ctx, finish, entry, layout, image) {
   return true;
 }
 
-function patternArtwork(finish, layout, image) {
+function patternArtwork(finish, layout, image, tint) {
   const { material, style, pattern } = finish;
   const diagonal = pattern === "herringbone" || pattern === "chevron";
   const aspect = layout.widthCm / layout.heightCm;
-  const key = [material, style, pattern, diagonal ? aspect : "", image ? finish.textureId : ""].join(":");
+  const key = [material, style, pattern, diagonal ? aspect : "", image ? finish.textureId : "", tint].join(":");
   if (artwork.has(key)) {
     const source = artwork.get(key);
     artwork.delete(key);
@@ -322,6 +322,13 @@ function patternArtwork(finish, layout, image) {
     if (image) ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
     else continuousSurface(ctx, canvas.width, entry);
   } else if (!drawBoardAtlas(canvas, ctx, finish, entry, layout, image)) return null;
+  if (tint) {
+    ctx.save();
+    ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = tint;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
+  }
   let url;
   const roughness = catalog.continuous ? (entry.motif === "resin" ? 0.34 : 0.76) : undefined;
   const source = { canvas, roughness, get url() { return url ??= canvas.toDataURL("image/png"); } };
@@ -330,14 +337,15 @@ function patternArtwork(finish, layout, image) {
   return source;
 }
 
-export function floorPatternTile(value, image) {
+export function floorPatternTile(value, image, tint) {
   const finish = normalizeFloorFinish(value);
   if (!finish) return null;
-  const key = [finish.material, finish.style, finish.pattern, finish.lengthCm, finish.widthCm, finish.rotationDeg, image ? finish.textureId : ""].join(":");
+  if (tint?.toLowerCase() === "#ffffff") tint = undefined;
+  const key = [finish.material, finish.style, finish.pattern, finish.lengthCm, finish.widthCm, finish.rotationDeg, image ? finish.textureId : "", tint].join(":");
   const active = liveFinishes.get(value);
   if (active?.key === key) return active.tile;
   const layout = floorPatternLayout(finish);
-  const source = patternArtwork(finish, layout, image);
+  const source = patternArtwork(finish, layout, image, tint);
   if (!source) return null;
   const tile = {
     canvas: source.canvas,

@@ -1,7 +1,8 @@
 import { MAX_TEXTURE_ENTRY_BYTES } from "../../../../packages/resource-protocol/texture.js";
 
 export function registerTextureLibraryRoutes(app, library) {
-  app.get("/api/texture-library", async () => ({textures: library.list()}));
+  app.get("/api/texture-library", async () => ({textures: library.list(), preferences: library.getPreferences()}));
+  app.patch("/api/texture-library/:id", async request => ({preference: await library.edit(request.params.id,request.body)}));
   app.get("/api/texture-library/:id", async request => ({texture: await library.get(request.params.id)}));
   app.get("/api/texture-library/:id/image", async (request, reply) => {
     const {bytes, mediaType} = await library.image(request.params.id);

@@ -4,6 +4,7 @@ import {
 } from "../../../../packages/schema/src/cabinet-finishes.js";
 import "../styles/cabinet-finishes.css";
 import {textureImageUrl} from "../domain/editor-textures.js";
+import {builtinTextureKey, cabinetTexturePreference, multiplyTextureColor, tintedCabinetPart} from "../../../../packages/schema/src/texture-preferences.js";
 
 const parts = [{id: "body", label: "柜体"}, {id: "doors", label: "柜门"}];
 const legacyMotifs = {matte: "slab", wood: "oak", lacquer: "satin", metal: "brushed-metal"};
@@ -28,12 +29,14 @@ function FinishSample({motif, color, imageUrl}) {
 function StylePicker({part, current, style, onSelect, onTexture, library}) {
   const local = library?.textures.filter(item => item.kind === "cabinet_texture") ?? [];
   const selected = local.find(item => item.id === current?.textureId);
+  const preferences = library?.preferences ?? {};
+  const currentPref = cabinetTexturePreference(current, preferences);
   const legacy = !style && !current?.textureId && CABINET_FINISH_MATERIALS.find(item => item.id === current?.material);
-  const label = selected?.name ?? (current?.textureId ? "本地纹理" : style?.label ?? (legacy ? `原有${legacy.label}` : "跟随场景"));
+  const label = currentPref?.name ?? selected?.name ?? (current?.textureId ? "本地纹理" : style?.label ?? (legacy ? `原有${legacy.label}` : "跟随场景"));
   return <details className="cabinet-style-picker">
     <summary aria-label={`${part}饰面风格：${label}`}>
       <FinishSample imageUrl={selected?.imageUrl ?? textureImageUrl(current?.textureId)} motif={style?.motif ?? legacyMotifs[legacy?.id]}
-        color={current?.color ?? style?.color} />
+        color={tintedCabinetPart(current, preferences)?.color ?? style?.color} />
       <span className="cabinet-style-current"><small>饰面风格</small><strong>{label}</strong></span>
       <span className="cabinet-style-chevron" aria-hidden="true">⌄</span>
     </summary>
@@ -42,18 +45,23 @@ function StylePicker({part, current, style, onSelect, onTexture, library}) {
         onClick={() => { if (style || legacy || current?.textureId) onSelect(undefined); }}>
         <FinishSample /><span>跟随场景</span>
       </button>
-      {CABINET_FINISH_STYLES.map(option => <button key={option.id} type="button"
-        aria-label={`${part}风格：${option.label}`} aria-pressed={current?.style === option.id}
-        onClick={() => { if (current?.style !== option.id) onSelect(option.id); }}>
-        <FinishSample motif={option.motif} color={option.color} /><span>{option.label}</span>
-      </button>)}
+      {CABINET_FINISH_STYLES.map(option => {
+        const pref = preferences[builtinTextureKey("cabinet_texture", option.material, option.id)];
+        if (pref?.hidden) return null;
+        const name = pref?.name ?? option.label;
+        return <button key={option.id} type="button"
+          aria-label={`${part}风格：${name}`} aria-pressed={current?.style === option.id}
+          onClick={() => { if (current?.style !== option.id) onSelect(option.id); }}>
+          <FinishSample motif={option.motif} color={multiplyTextureColor(option.color, pref?.tint)} /><span>{name}</span>
+        </button>;
+      })}
     </div>
     {library && <>
       <p className="cabinet-style-reference">本地纹理</p>
       <div className="cabinet-style-options" role="group" aria-label={`${part}本地纹理`}>
-        {local.map(item => <button type="button" key={item.id} aria-label={`${part}纹理：${item.name}`}
+        {local.map(item => <button type="button" key={item.id} aria-label={`${part}纹理：${preferences[item.id]?.name ?? item.name}`}
           aria-pressed={current?.textureId === item.id} onClick={() => { if (current?.textureId !== item.id) onTexture(item); }}>
-          <FinishSample imageUrl={item.imageUrl ?? textureImageUrl(item.id)} /><span>{item.name}</span>
+          <FinishSample imageUrl={item.imageUrl ?? textureImageUrl(item.id)} color={preferences[item.id]?.tint} /><span>{preferences[item.id]?.name ?? item.name}</span>
         </button>)}
       </div>
       {library.status === "error" ? <p className="cabinet-style-reference" role="status">本地纹理库加载失败</p>
@@ -78,7 +86,7 @@ export default function CabinetFinishesEditor({value, onChange, readOnly, librar
       const current = value?.[id];
       const style = getCabinetFinishStyle(current);
       const shownColor = current?.color ?? style?.color;
-      return <fieldset key={id} disabled={readOnly}>
+      return <fieldset key={id} disabled={readOnly || library?.status === "loading"}>
         <legend>{label}</legend>
         <StylePicker part={label} current={current} style={style} library={library}
           onTexture={texture => setPart(id, {textureId: texture.id, material: texture.material, style: undefined})}

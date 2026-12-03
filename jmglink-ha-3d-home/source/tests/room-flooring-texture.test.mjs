@@ -222,6 +222,19 @@ test("all four bonds produce distinct artwork and diagonal geometry follows the 
   }
 });
 
+test("a library tint invalidates the rendered floor artwork and a neutral tint reuses the original", t => {
+  const original = globalThis.document;
+  globalThis.document = {createElement: recordingCanvas};
+  t.after(() => original === undefined ? delete globalThis.document : globalThis.document = original);
+  for (const finish of [{material:"wood",style:"natural"}, {material:"selfLeveling",style:"dove"}]) {
+    const base=floorPatternTile(finish);
+    const tinted=floorPatternTile(finish,undefined,"#e49965");
+    assert.notEqual(base.url,tinted.url);
+    assert.equal(floorPatternTile(finish,undefined,"#e49965"),tinted);
+    assert.equal(floorPatternTile(finish,undefined,"#ffffff").canvas,base.canvas);
+  }
+});
+
 test("editor and home rotate the shared flooring repeat in world metres across adjacent rooms and keep legacy floors", async t => {
   const original = globalThis.document;
   globalThis.document = { createElement: recordingCanvas };

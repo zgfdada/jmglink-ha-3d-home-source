@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { applyRoomFloorFinish, FLOOR_MATERIALS } from "../packages/schema/src/room-flooring.js";
 import { observeTextureImage, textureImageUrl } from "../apps/web/src/domain/editor-textures.js";
+import {builtinTextureKey, tintedCabinetPart} from "../packages/schema/src/texture-preferences.js";
 
 async function component(name) {
   const panelFile = new URL(`../apps/web/src/components/${name}.jsx`, import.meta.url);
@@ -125,6 +126,40 @@ test("library installs appear in matching floor and cabinet style pickers and su
   control("柜体纹理：" + cabinet.name).props.onClick();
   control("柜门风格：跟随场景").props.onClick();
   assert.deepEqual(value, {body: {textureId: cabinet.id, material: "wood"}, doors: {color: "#887766"}});
+});
+
+test("edited finishes reach floor and cabinet selectors; hidden presets cannot return as material defaults", () => {
+  const oak = {id: "tex-" + "1".repeat(64), kind: "floor_texture", material:"wood", name:"之前的橡木"};
+  const key = (kind, material, style) => builtinTextureKey(kind, material, style);
+  const preferences = {
+    [key("floor_texture", "wood", "natural")]: {hidden:true},
+    [key("floor_texture", "wood", "warm")]: {name:"金色橡木",tint:"#ffd880"},
+    [key("cabinet_texture", "wood", "nordic")]: {name:"橄榄浅橡",tint:"#80ff80"},
+    [key("cabinet_texture", "wood", "fluted")]: {hidden:true},
+    [oak.id]: {name:"我的橡木",tint:"#e0c5af"},
+  };
+  const library={textures:[oak],preferences,status:"ready"};
+  const room={id:"hall",name:"门厅"};
+  const render=()=>panel(room,finish=>{room.floorFinish=finish;},[room],()=>{},{library});
+  render().button("木质").props.onClick();
+  assert.equal(room.floorFinish.style, "warm");
+  assert.equal(render().button("金色橡木").props["aria-pressed"],true);
+  assert.equal(render().button("原木"),undefined);
+  render().button("我的橡木").props.onClick();
+  assert.equal(room.floorFinish.textureId,oak.id);
+  const chooser=nodes(CabinetFinishesEditor({value:{doors:{style:"nordic"}},library}));
+  assert.ok(chooser.some(el=>el.props["aria-label"]==="柜门饰面风格：橄榄浅橡"));
+  assert.ok(!chooser.some(el=>el.props["aria-label"]==="柜门风格：竖纹格栅"));
+  const localColor={style:"nordic",color:"#784c20"};
+  assert.deepEqual(tintedCabinetPart(localColor, preferences), {style:"nordic",color:"#3c4c10"});
+  assert.equal(localColor.color,"#784c20");
+  for(const style of FLOOR_MATERIALS[0].styles)preferences[key("floor_texture","wood",style.id)]={hidden:true};
+  delete room.floorFinish;
+  render().button("木质").props.onClick();
+  assert.equal(room.floorFinish.textureId,oak.id);
+  delete room.floorFinish;
+  library.textures=[];
+  assert.equal(render().button("木质").props.disabled,true);
 });
 
 test("an untouched room shows both selectors, retains its original floor, and works without a canvas", () => {
