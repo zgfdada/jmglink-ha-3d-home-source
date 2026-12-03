@@ -10,6 +10,29 @@ import {portableWidget,validateManifest,sha256,canonical,FORMAT} from '../packag
 import {SidebarStore,registerSidebarRoutes} from '../apps/server/src/sidebar/SidebarStore.js';
 import {defaultSidebar} from '../packages/schema/src/sidebar.js';
 
+test('体验客户端可匿名访问正式纹理目录，并保留手动授权地址',async t=>{
+  const origin='https://resources.700117.xyz';
+  const calls=[];
+  const store=new ResourceCenter({origin,autoInstallationLogin:false,fetchImpl:async(url,init)=>{
+    const route=new URL(url);
+    calls.push([init.method,route.pathname,route.searchParams.get('type')]);
+    assert.equal(init.headers.Authorization,undefined);
+    if(route.pathname==='/v1/resources')return Response.json({items:[],total:0,nextOffset:null});
+    if(route.pathname==='/v1/auth/device')return Response.json({deviceCode:'A'.repeat(43),userCode:'0123456789',expiresIn:300,interval:5});
+    throw Error('unexpected route '+route.pathname);
+  }});
+  assert.equal(new ResourceCenter({origin}).installationUser,true);
+  const app=Fastify();t.after(async()=>{await app.close();await store.stopSync();});
+  await registerResourceCenterRoutes(app,store);
+  assert.equal((await app.inject('/api/resource-center/status')).json().loggedIn,false);
+  for(const type of ['cabinet_texture','floor_texture']){
+    const res=await app.inject('/api/resource-center/resources?type='+type+'&limit=6&offset=0');
+    assert.equal(res.statusCode,200);assert.equal(res.json().total,0);
+  }
+  assert.deepEqual(calls,[['GET','/v1/resources','cabinet_texture'],['GET','/v1/resources','floor_texture']]);
+  assert.equal((await store.startLogin()).verificationUri,origin+'/account');
+});
+
 for (const action of ['exit', 'publish']) test(`旧天气控件${action}无需修改即入队，重复操作去重且不上传绑定`, async t => {
   const directory = await mkdtemp(path.join(tmpdir(), 'ha3d-legacy-sharing-'));
   const app = Fastify();

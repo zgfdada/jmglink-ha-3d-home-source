@@ -94,6 +94,7 @@ await registerMotionLibraryRoutes(app,motionLibrary);
 const resourceCenter = await ResourceCenter.create({
   origin:process.env.HA3D_RESOURCE_CENTER_URL || 'https://resources.700117.xyz',
   defaultUser:process.env.HA3D_DEFAULT_USER==='true',
+  autoInstallationLogin:process.env.HA3D_RESOURCE_CENTER_AUTO_LOGIN!=='false',
   directory:path.join(config.dataDir,'resource-center-private'),
   platform:devicePlatformStore,sidebars:sidebarStore,projects:projectStore,
 });
@@ -164,6 +165,9 @@ app.setErrorHandler((error, request, reply) => {
   }
   const statusCode =
     error.statusCode && error.statusCode >= 400 ? error.statusCode : 500;
+  if (statusCode === 502 && error.code === 'center_unreachable' && request.url.startsWith('/api/resource-center/')) {
+    return reply.code(502).send({error:'暂时无法连接资源中心，请稍后重试或检查资源中心地址。', code:'center_unreachable'});
+  }
   const message =
     statusCode >= 500 && process.env.NODE_ENV === "production"
       ? "Internal server error"

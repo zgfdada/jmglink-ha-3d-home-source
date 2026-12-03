@@ -45,8 +45,8 @@ async function atomicJson(file,value){
   }
 }
 export class ResourceCenter {
-  constructor({origin,directory,platform,sidebars,projects,fetchImpl=fetch,clock=Date.now,defaultUser=false}){
-    this.silentUpload=false;this.installationUser=resourceCenterOrigin(origin)==='https://resources.700117.xyz';this.defaultUser=defaultUser;this.defaultLogin=null;this.defaultUserError='';
+  constructor({origin,directory,platform,sidebars,projects,fetchImpl=fetch,clock=Date.now,defaultUser=false,autoInstallationLogin=true}){
+    this.silentUpload=false;this.installationUser=autoInstallationLogin && resourceCenterOrigin(origin)==='https://resources.700117.xyz';this.defaultUser=defaultUser;this.defaultLogin=null;this.defaultUserError='';
     if(defaultUser&&(!origin||!['127.0.0.1','localhost','[::1]'].includes(new URL(origin).hostname)))throw Error('默认用户仅用于本机体验环境');
     this.origin=resourceCenterOrigin(origin);this.directory=directory;this.platform=platform;this.sidebars=sidebars;this.projects=projects;this.fetch=fetchImpl;this.clock=clock;this.session=null;this.installations={};this.publications={};this.queue=Promise.resolve();this.pending=null;this.prepared=new Map();this.outbox={};this.syncQueue=Promise.resolve();this.publicationQueue=Promise.resolve();this.draining=null;this.retryTimer=null;this.stopped=false;
   }
