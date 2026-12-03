@@ -10,7 +10,7 @@ const actionBodySchema = {
     required: ["type", "entityId"],
     additionalProperties: false,
     properties: {
-        type: { type: "string", enum: ["turn_on", "turn_off", "toggle", "set_brightness", "set_color_temperature", "set_rgb_color", "set_cover_position", "set_temperature", "set_hvac_mode", "set_fan_percentage", "select_option", "set_value", "press"] },
+        type: { type: "string", enum: ["turn_on", "turn_off", "toggle", "set_brightness", "set_color_temperature", "set_rgb_color", "set_cover_position", "stop_cover", "set_temperature", "set_hvac_mode", "set_fan_percentage", "select_option", "set_value", "press"] },
         entityId: { type: "string", minLength: 3, maxLength: 255, pattern: "^[a-z0-9_]+\\.[a-z0-9_]+$" },
         brightness: { type: "number", minimum: 0, maximum: 255 },
         colorTempKelvin: { type: "number", minimum: 1000, maximum: 12000 },

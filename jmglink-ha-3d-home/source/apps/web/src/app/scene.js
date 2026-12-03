@@ -31,6 +31,7 @@ import {motionCapabilityValues} from "../../../../packages/schema/src/part-motio
 import {deviceCapabilityEntities} from '../../../../packages/schema/src/associated-entities.js';
 import CameraModel from '../components/camera-model.jsx';
 import CurtainTrackModel from '../components/curtain-model.jsx';
+import {useCurtainFrames} from '../components/use-curtain-frames.js';
 import {resolveCurtainTrack} from '../../../../packages/schema/src/curtain-track.js';
 import CameraControlPanel from '../components/camera-controls.jsx';
 import {CAMERA_MODELS,cameraModelDefinition} from '../../../../packages/schema/src/camera-models.js';
@@ -4429,25 +4430,15 @@ function Vt({ active: e, amplitude: s = 0.18, speed: r = 1.2, children: o }) {
     t.jsx("group", { ref: n, children: o })
   );
 }
-function Dn(e, s = 8) {
-  const [r, o] = L.useState(e),
-    n = L.useRef(e);
-  return (
-    L.useEffect(() => {
-      ((n.current = Number.isFinite(n.current) ? n.current : e),
-        o((i) => (Number.isFinite(i) ? i : e)));
-    }, [e]),
-    re((i, a) => {
-      const c = n.current;
-      if (Math.abs(c - e) < 0.001) {
-        c !== e && ((n.current = e), o(e));
-        return;
-      }
-      const l = V.damp(c, e, s, a);
-      ((n.current = Math.abs(l - e) < 0.001 ? e : l), o(n.current));
-    }),
-    r
-  );
+function AnimatedBlind({device, ...props}) {
+  const [position, setPosition] = L.useState(0);
+  const previous = L.useRef(0);
+  useCurtainFrames(device, props.entity, value => {
+    if (value === previous.current) return;
+    previous.current = value;
+    setPosition(value);
+  });
+  return t.jsx(si, {...props, coverPosition:position});
 }
 const Ls = { value: 0 };
 function Wn() {
@@ -6014,7 +6005,7 @@ function si({
     G = u ? $(o, "#f7fbff", 0.32) : $(o, "#f5fbff", 0.18),
     C = n ? G : "#000000",
     O = h ? 0.38 : n ? (a ? 0.28 : 0.16) : 0,
-    N = Dn(l, u ? 6.5 : 9),
+    N = l,
     E = dt(w, b),
     d = (p = 0.46, v = 0.025, P = "shell") => {
       const T = P === "detail" ? k : x;
@@ -8343,7 +8334,6 @@ const ii = L.memo(function ({
       y = _s(s, r),
       w = ct(s, r),
       b = u === s.entityId,
-      j = An(r, "current_position", h === "open" ? 100 : 0),
       x = h === "heat" ? "#ff784d" : "#38c8ff",
       k = ge(n, i),
       G = ko(s, r),
@@ -8471,7 +8461,7 @@ const ii = L.memo(function ({
                   : null,
               })
             : curtainTrack
-              ? t.jsx(CurtainTrackModel, {track:curtainTrack,position:j,unavailable:m})
+              ? t.jsx(CurtainTrackModel, {track:curtainTrack,device:s,entity:r,unavailable:m})
             : O
               ? t.jsx($s, {
                   modelId: C,
@@ -8483,7 +8473,8 @@ const ii = L.memo(function ({
                   selected: b,
                   device: s,
                 })
-              : t.jsx(si, {
+              : t.jsx(C === "cover.blind" ? AnimatedBlind : si, {
+                  device: s,
                   kind: s.kind,
                   modelId: G.id,
                   bodyColor: M,
@@ -8492,7 +8483,6 @@ const ii = L.memo(function ({
                   unavailable: m,
                   modeHighlighted: N,
                   state: h,
-                  coverPosition: j,
                   climateColor: x,
                   presentation: o,
                   selected: b,
@@ -12725,6 +12715,8 @@ function Ai({ active: e, busy: s, compact: r = !1, entity: o, run: n }) {
           run: n,
         }),
       }),
+      (de(o, "supported_features", 0) & 8) !== 0 &&
+        t.jsx("button", {type:"button", disabled:s, onClick:() => n({type:"stop_cover",entityId:o.entityId}), children:"停止"}),
       a &&
         t.jsx(se, {
           title: "开合位置",

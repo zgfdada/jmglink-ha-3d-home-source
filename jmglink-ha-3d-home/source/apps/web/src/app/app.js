@@ -1,4 +1,5 @@
 import {saveProjectRequest} from "../domain/project-save-request.js";
+import {receiveCurtainCommand, clearCurtainCommands} from "../domain/curtain-command-feed.js";
 import {resumeModelLibrarySync} from './resource-center/model-sync-background.js';
 void resumeModelLibrarySync();
 import {portableLibrarySync} from './resource-center/portable-sync-background.js';
@@ -1269,6 +1270,7 @@ const $ = pe((t, e) => ({
       q = Qe(
         (l) => {
           var v;
+          if (l.type === "ha.cover_command") receiveCurtainCommand(l.payload);
           if (l.type === "ha.entity_updated") {
             if (M(e().connection)) return;
             g(l.payload);
@@ -1289,7 +1291,10 @@ const $ = pe((t, e) => ({
                 .then(([x, devices]) => t({ areas: x, devices }))
                 .catch(() => {}));
           }
-          if(l.type === "instance.restored")window.dispatchEvent(new CustomEvent("ha3d-instance-restored"));
+          if(l.type === "instance.restored") {
+            clearCurtainCommands();
+            window.dispatchEvent(new CustomEvent("ha3d-instance-restored"));
+          }
           if (
             (l.type === "project.updated" && t({ project: l.payload }),
             l.type === "ha.status")
@@ -1337,6 +1342,7 @@ const $ = pe((t, e) => ({
   },
   async act(s) {
     const i = await Ve(s);
+    receiveCurtainCommand(i.curtainCommand);
     if (!M(e().connection)) {
       const entities = e().entities;
       t({
@@ -1353,6 +1359,7 @@ const $ = pe((t, e) => ({
   },
   async configureHomeAssistant(s) {
     const i = await ze(s);
+    clearCurtainCommands();
     t({ connection: i, ...(await Q(i)) });
   },
   async saveProject(s, options = {}) {

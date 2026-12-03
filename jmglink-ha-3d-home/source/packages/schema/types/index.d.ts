@@ -103,6 +103,7 @@ export type SwitchLightFixture = {
 export type DevicePlacement = {
     id: string;
     entityId: string;
+    curtainMotion?: { feedbackMode: "reported" | "estimated"; travelSeconds: number };
     kind: "light" | "switch" | "cover" | "climate" | "sensor" | "binary_sensor" | "camera" | "lock" | "fan" | "media_player" | "alarm_control_panel" | "vacuum" | "custom";
     floorId: string;
     roomId?: string;
@@ -303,6 +304,9 @@ export type DeviceAction = {
     type: "set_cover_position";
     entityId: string;
     position: number;
+} | {
+    type: "stop_cover";
+    entityId: string;
 } | {
     type: "set_temperature";
     entityId: string;

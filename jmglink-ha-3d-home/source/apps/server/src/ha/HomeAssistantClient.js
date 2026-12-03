@@ -1,4 +1,5 @@
 import {applyLocalAction} from '../../../../packages/schema/src/local-device-action.js';
+import {createCurtainCommand} from '../../../../packages/schema/src/curtain-command.js';
 import { EventEmitter } from "node:events";
 import {entityOnlyEntities} from "../../../../packages/schema/src/entity-only-device.js";
 import { WebSocket } from "ws";
@@ -62,6 +63,7 @@ export function extractAssistPipelineResult(value) {
 export class HomeAssistantClient extends EventEmitter {
   config;
   entities = new Map();
+  acceptedCurtainCommands = new Map();
   areas = new Map();
   devices = new Map();
   registryByEntity = new Map();
@@ -116,6 +118,7 @@ export class HomeAssistantClient extends EventEmitter {
     );
   }
   async configure(ha) {
+    this.acceptedCurtainCommands.clear();
     this.config = { ...this.config, ha };
     this.restoreHistory();
     this.registryByEntity.clear();
@@ -386,15 +389,37 @@ export class HomeAssistantClient extends EventEmitter {
       }
     }
   }
+  prepareCurtainCommand(entityId, service, data) {
+    return createCurtainCommand(this.entities.get(entityId), service, data);
+  }
+  acceptCurtainCommand(command) {
+    if (!command || command.id <= (this.acceptedCurtainCommands.get(command.entityId) ?? 0)) return;
+    this.acceptedCurtainCommands.set(command.entityId, command.id);
+    this.emit("cover_command", command);
+    return command;
+  }
   async performAction(action) {
     const entity = this.entities.get(action.entityId);
     if (!entity) throw new Error(`Unknown entity ${action.entityId}`);
-    if (this.config.ha.token && entity.source !== "development")
+    if (action.type === "stop_cover" && !(entity.domain === "cover" && (entity.attributes?.supported_features & 8))) {
+      throw new Error("此窗帘没有提供停止能力");
+    }
+    const intent = createCurtainCommand(entity, action.type, action);
+    if (this.config.ha.token && entity.source !== "development") {
       await this.callHomeAssistantService(action);
+      if (entity.domain === "cover") {
+        // Real cover reports can arrive during the service call. Returning a
+        // manufactured endpoint here would overwrite the sensor's newer value.
+        const latest = this.entities.get(entity.entityId) ?? entity;
+        const curtainCommand = this.acceptCurtainCommand(intent);
+        return curtainCommand ? { ...latest, curtainCommand } : latest;
+      }
+    }
     const next = this.applyLocalAction(entity, action);
     this.entities.set(next.entityId, next);
+    const curtainCommand = this.acceptCurtainCommand(intent);
     this.emit("entity_updated", next);
-    return next;
+    return curtainCommand ? { ...next, curtainCommand } : next;
   }
   async processConversation(input) {
     if (!this.config.ha.token)
@@ -1302,6 +1327,7 @@ export class HomeAssistantClient extends EventEmitter {
       set_color_temperature: "turn_on",
       set_rgb_color: "turn_on",
       set_cover_position: "set_cover_position",
+      stop_cover: "stop_cover",
       set_temperature: "set_temperature",
       set_hvac_mode: "set_hvac_mode",
       set_fan_percentage: "set_percentage",
@@ -1310,6 +1336,7 @@ export class HomeAssistantClient extends EventEmitter {
       press: "press",
     };
     const allowed = {
+      stop_cover: ["cover"],
       select_option: ["select", "input_select"],
       set_value: ["number", "input_number"],
       press: ["button", "input_button"],

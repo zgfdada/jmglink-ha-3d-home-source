@@ -38,9 +38,14 @@ export function registerSidebarServices(app,ha,store,projects) {
     if(!['draft','published'].includes(body.workspace))throw error('必须指定草稿或发布版本');
     const config=store.get(store.floorKey ? store.floorKey(project,body.floorId) : body.projectId)[body.workspace];
     const action=validateSidebarService(body,{entities:ha.getEntities(),config,catalog:await catalog()});
+    const targetIds = [action.data.entity_id].flat();
+    const commands = action.domain === 'cover'
+      ? targetIds.map(id => ha.prepareCurtainCommand(id, action.service, action.data)).filter(Boolean)
+      : [];
     const response=await fetch(`${ha.config.ha.restUrl}/services/${action.domain}/${action.service}`,{method:'POST',headers:{Authorization:`Bearer ${ha.config.ha.token}`,'Content-Type':'application/json'},body:JSON.stringify(action.data),signal:AbortSignal.timeout(15000)});
     if(!response.ok)throw error(`HA 操作失败（${response.status}），请检查服务参数与实体能力`,502);
-    return {ok:true};
+    const curtainCommands = commands.map(command => ha.acceptCurtainCommand(command)).filter(Boolean);
+    return curtainCommands.length ? {ok:true,curtainCommands} : {ok:true};
  });
   app.get('/api/sidebar-services/picture/:entityId',async(req,reply)=>{
     const entity=ha.getEntities().find(e=>e.entityId===req.params.entityId);

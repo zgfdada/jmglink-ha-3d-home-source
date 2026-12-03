@@ -198,6 +198,7 @@ const onHaStatus = (payload) => {
 };
 const onHaEntityUpdated = (payload) =>
   gateway.broadcast({ type: "ha.entity_updated", payload });
+const onCoverCommand = (payload) => gateway.broadcast({ type: "ha.cover_command", payload });
 const onHaEntityUpdates = (payload) =>
   gateway.broadcast({ type: "ha.entity_updated", payload });
 const onHaEntitiesSynced = (payload) => {
@@ -210,6 +211,7 @@ const onHaError = (payload) => {
 };
 ha.on("status", onHaStatus);
 ha.on("entity_updated", onHaEntityUpdated);
+ha.on("cover_command", onCoverCommand);
 ha.on("entity_updates", onHaEntityUpdates);
 ha.on("entities_synced", onHaEntitiesSynced);
 ha.on("ha_error", onHaError);
@@ -274,6 +276,7 @@ const shutdown = () => {
     unsubscribeProjectSaved();
     ha.off("status", onHaStatus);
     ha.off("entity_updated", onHaEntityUpdated);
+    ha.off("cover_command", onCoverCommand);
     ha.off("entity_updates", onHaEntityUpdates);
     ha.off("entities_synced", onHaEntitiesSynced);
     ha.off("ha_error", onHaError);

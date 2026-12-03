@@ -21,6 +21,7 @@ import {cameraModelDefinition} from "../../../../packages/schema/src/camera-mode
 import CameraPlanGlyph from '../components/camera-plan-glyph.jsx';
 import CameraSettings from '../components/camera-settings.jsx';
 import CurtainTrackEditor, {CurtainTrackPlan,CurtainTrackOverlay} from '../components/curtain-track-editor.jsx';
+import CurtainMotionSettings from '../components/curtain-motion-settings.jsx';
 import { j as t } from "../vendor/three.js";
 import { a as x } from "../vendor/react.js";
 import { shouldRightPanEmptyCanvas, canvasPanHasMoved } from "../domain/editor-canvas-pan.js";
@@ -10954,6 +10955,13 @@ function vd({
                           }),
                         ],
                       }),
+                    Ca && w && !q?.deviceModel?.source && !w.customModel?.source && t.jsx(CurtainMotionSettings, {
+                      device: w,
+                      onChange: curtainMotion => F(floor => ({
+                        ...floor,
+                        devices: floor.devices.map(device => device.id === w.id ? { ...device, curtainMotion } : device),
+                      })),
+                    }, w.id + "-motion"),
                     ['cover.curtain','cover.sheer'].includes(te?.id) && w && t.jsx(CurtainTrackEditor,{key:w.id,device:w,floor:b,session:curtainSession,setSession:setCurtainSession,onBegin:()=>{We('select');$i('2d');},onApply:track=>F(floor=>applyCurtainTrackToFloor(floor,w.id,track))}),
                     Ca && !['cover.curtain','cover.sheer'].includes(te?.id) &&
                       zn &&

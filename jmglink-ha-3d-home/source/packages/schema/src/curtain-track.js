@@ -1,5 +1,22 @@
 // Local X/Z metres, relative to placement position and yaw. No model-scale factors.
 export const MAX_CURTAIN_NODES = 64;
+const defaultCurtainMotion = Object.freeze({ feedbackMode: "reported", travelSeconds: 20 });
+
+export function normalizeCurtainMotion(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const seconds = value.travelSeconds;
+  return {
+    feedbackMode: value.feedbackMode === "estimated" ? "estimated" : "reported",
+    travelSeconds: Number.isFinite(seconds) && seconds > 0
+      ? seconds
+      : defaultCurtainMotion.travelSeconds,
+  };
+}
+
+export function resolveCurtainMotion(device) {
+  return normalizeCurtainMotion(device?.curtainMotion) ?? defaultCurtainMotion;
+}
+
 const number = (v, fallback, min, max) =>
   Number.isFinite(Number(v))
     ? Math.max(min, Math.min(max, Number(v)))

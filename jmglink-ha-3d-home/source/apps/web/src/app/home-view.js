@@ -1,4 +1,5 @@
 import {applyLocalAction} from '../../../../packages/schema/src/local-device-action.js';
+import {createCurtainCommand} from '../../../../packages/schema/src/curtain-command.js';
 import {normalizeFill,fillPeriod} from '../domain/furniture-light-presets.js';
 import {previewDeviceEntities} from '../domain/preview-device-entities.js';
 import {r as getReactDom} from '../vendor/three.js';
@@ -3064,7 +3065,12 @@ function Qn({
   const simulateAction=l.useCallback(action=>{
     const id=action.entityId;
     const entity=isolatedEntities[id]??Object.values(isolatedEntities).flatMap(item=>item.deviceEntities??[]).find(item=>item.entityId===id);
-    if(entity)setSimulatedChanges(previous=>({...previous,[id]:applyLocalAction(previous[id]??entity,action)}));
+    if(entity)setSimulatedChanges(previous=>{
+      const before = previous[id] ?? entity;
+      const next = applyLocalAction(before, action);
+      const command = createCurtainCommand(before, action.type, action);
+      return {...previous, [id]: command ? {...next,previewCurtainCommand:{...command,receivedAt:performance.now()}} : next};
+    });
   },[isolatedEntities]);
   const style = styleDraft ?? savedStyle;
   const sidebarVisible = !sidebarHidden && !styleDraft && walkthrough.mode === "idle";

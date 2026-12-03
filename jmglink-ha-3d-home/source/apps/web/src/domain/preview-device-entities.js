@@ -20,7 +20,7 @@ export function previewDeviceEntities(project, entities = {}, overrides = {}) {
       if(domain==='fan')attributes.percentage=0;
       if (illuminated && !(attributes.brightness > 0)) attributes.brightness = 200;
       preview[id] = {...existing,entityId:id,domain,name:existing?.name || device.name || id,
-        state,attributes,available:true,deviceMotionAvailable:true,...overrides[id]};
+        state,attributes,available:true,deviceMotionAvailable:true,...(domain === 'cover' ? {previewCurtainCommand:null} : {}),...overrides[id]};
     }
   }
   for(const entity of Object.values(preview)){

@@ -1,4 +1,5 @@
 import { createWidgetPictureCache } from "./widget-images.js";
+import { receiveCurtainCommand } from "../../domain/curtain-command-feed.js";
 import { nearestSidebarEdge } from "../../domain/home-preferences.js";
 import { sidebarFloorOptions, emptyFloorSidebar, SIDEBAR_OVERVIEW_ID } from "../../../../../packages/schema/src/sidebar-floors.js";
 import { widgetSdkSource } from "./widget-sdk.js";
@@ -85,6 +86,7 @@ export function WidgetRenderer({ widget, entityId, entityIds, entities = {}, bin
     try{if(target && !binding.ids.includes(target))throw new Error("此实体未绑定到当前控件");
       const response=await fetch('api/sidebar-services/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...bindingContext,widgetId:widget.id,actionId,domain,service,entityId:target,data})});
       const result=await response.json();if(!response.ok)throw new Error(result.error||"操作失败");
+      for (const command of result.curtainCommands ?? []) receiveCurtainCommand(command);
       event.source.postMessage({type:'ha3d-service-result',requestId,ok:true},'*');
     }catch(error){event.source.postMessage({type:'ha3d-service-result',requestId,error:error.message},'*');}
   };window.addEventListener('message',handle);return()=>window.removeEventListener('message',handle);},[boundId,widget.id,JSON.stringify(bindingContext)]);
