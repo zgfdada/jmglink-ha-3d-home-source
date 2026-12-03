@@ -52,6 +52,27 @@ test("changing direction reuses the same plank artwork and physical size", t => 
   assert.equal(floorPatternTile({material: "selfLeveling", rotationDeg: 45}).rotationDeg, 0);
 });
 
+test("imported artwork replaces each piece in all four bonds and covers continuous floors", t => {
+  const original = globalThis.document;
+  globalThis.document = {createElement: recordingCanvas};
+  t.after(() => original === undefined ? delete globalThis.document : globalThis.document = original);
+  const img = recordingCanvas(), secondImg = recordingCanvas();
+  img.getContext("2d").fillRect(0, 0, 5, 2);
+  secondImg.getContext("2d").fillRect(0, 0, 1, 6);
+  const textureId = "tex-" + "a".repeat(64), secondId = "tex-" + "b".repeat(64);
+  for (const [material, pattern] of [["wood","straight"], ["wood","staggered"], ["wood","herringbone"], ["wood","chevron"], ["selfLeveling"]]) {
+    const finish = {material, pattern, lengthCm: 90, widthCm: 15, rotationDeg: 37, textureId};
+    const fallback = floorPatternTile(finish);
+    const installed = floorPatternTile(finish, img);
+    const replacement = floorPatternTile({...finish, textureId: secondId}, secondImg);
+    assert.notEqual(installed.url, fallback.url, pattern);
+    assert.notEqual(installed.url, replacement.url, pattern);
+    assert.equal(floorPatternTile(finish, img).canvas, installed.canvas);
+    assert.deepEqual([installed.widthM, installed.heightM, installed.rotationDeg],
+      [fallback.widthM, fallback.heightM, fallback.rotationDeg]);
+  }
+});
+
 test("continuous mineral and resin finishes cover the entire surface without grout or a unit-size dependency", t => {
   const original = globalThis.document;
   globalThis.document = { createElement: recordingCanvas };
@@ -219,7 +240,7 @@ test("editor and home rotate the shared flooring repeat in world metres across a
   };
   const bindings = {
     t: { jsx, jsxs: jsx }, L: { useMemo, useContext: () => null },
-    Xa: THREE, Le: THREE.Shape, Ps: () => [0, 0], floorPatternTile,
+    Xa: THREE, Le: THREE.Shape, Ps: () => [0, 0], floorPatternTile, useLocalTextureImage: () => undefined,
     ue: () => "glass", ge: () => ({}), HomeStyleOverrides: {}, Bt: () => "#bbbbbb",
     Te: () => "#aa9966", Qe: value => value, $: color => color, Y: {},
   };

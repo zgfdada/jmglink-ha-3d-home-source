@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { FLOOR_MATERIALS } from "../packages/schema/src/room-flooring.js";
+import { applyRoomFloorFinish, FLOOR_MATERIALS } from "../packages/schema/src/room-flooring.js";
+import { observeTextureImage, textureImageUrl } from "../apps/web/src/domain/editor-textures.js";
 
 async function component(name) {
   const panelFile = new URL(`../apps/web/src/components/${name}.jsx`, import.meta.url);
@@ -48,6 +49,83 @@ function panel(room, onChange, rooms = [room], onRoom = () => {}, extra = {}) {
     input: label => all.find(el => el.type === "input" && el.props["aria-label"] === label),
   };
 }
+
+test("editor texture loading keeps HA ingress paths, shares images and recovers after reinstallation", t => {
+  const id = "tex-" + "d".repeat(64);
+  assert.equal(textureImageUrl("../bad"), undefined);
+  assert.equal(new URL(textureImageUrl(id), "https://ha.test/api/hassio_ingress/session/").pathname,
+    "/api/hassio_ingress/session/api/texture-library/" + id + "/image");
+  const created = [], events = new EventTarget(), notifications = [];
+  const globals = {window: globalThis.window, Image: globalThis.Image};
+  t.after(() => {
+    for (const [name, original] of Object.entries(globals)) {
+      if (original === undefined) delete globalThis[name];
+      else globalThis[name] = original;
+    }
+  });
+  globalThis.window = events;
+  globalThis.Image = class { constructor() { created.push(this); } };
+  const offA = observeTextureImage(id, image => notifications.push(["a", image]));
+  const offB = observeTextureImage(id, image => notifications.push(["b", image]));
+  assert.equal(created.length, 1);
+  assert.equal(created[0].src, textureImageUrl(id));
+  created[0].onerror();
+  events.dispatchEvent(new Event("ha3d-texture-library-changed"));
+  assert.equal(created.length, 2);
+  offA();
+  created[1].onload();
+  assert.deepEqual(notifications, [["b", created[1]]]);
+  const offC = observeTextureImage(id, image => notifications.push(["c", image]));
+  assert.deepEqual(notifications.at(-1), ["c", created[1]]);
+  offB();
+  offC();
+  events.dispatchEvent(new Event("focus"));
+  assert.equal(created.length, 2);
+  const offD = observeTextureImage(id, () => assert.fail("replaced room updated after unmount"));
+  assert.equal(created.length, 3);
+  offD();
+  assert.equal(created[2].onload, null);
+});
+
+test("library installs appear in matching floor and cabinet style pickers and survive material switches", () => {
+  const wood = {id: "tex-" + "a".repeat(64), kind: "floor_texture", material: "wood", name: "橡木地板样本"};
+  const tile = {id: "tex-" + "b".repeat(64), kind: "floor_texture", material: "ceramic", name: "青釉样本"};
+  const cabinet = {id: "tex-" + "c".repeat(64), kind: "cabinet_texture", material: "wood", name: "胡桃柜面样本"};
+  const library = {status: "ready", textures: [tile, wood, cabinet]};
+  const room = {id: "hall", name: "门厅", floorFinish: {material: "wood"}};
+  const render = () => panel(room, value => {room.floorFinish = value;}, [room], () => {}, {library});
+  assert.equal(render().button(cabinet.name), undefined);
+  assert.equal(render().button(tile.name), undefined);
+  render().button(wood.name).props.onClick();
+  assert.equal(render().button(wood.name).props["aria-pressed"], true);
+  assert.equal(render().button("原木").props["aria-pressed"], false);
+  render().button("鱼骨拼").props.onClick();
+  render().button("90°").props.onClick();
+  const copied = applyRoomFloorFinish({}, room.floorFinish);
+  assert.equal(copied.textureId, wood.id);
+  assert.equal(copied.rotationDeg, 90);
+  render().button("陶瓷").props.onClick();
+  render().button(tile.name).props.onClick();
+  assert.equal(room.floorFinish.materialSettings.wood.textureId, wood.id);
+  render().button("木质").props.onClick();
+  assert.equal(render().button(wood.name).props["aria-pressed"], true);
+  render().button("原木").props.onClick();
+  assert.equal(room.floorFinish.textureId, undefined);
+  assert.equal(room.floorFinish.materialSettings.wood.textureId, undefined);
+  assert.equal(room.floorFinish.materialSettings.ceramic.textureId, tile.id);
+  assert.equal(copied.textureId, wood.id);
+
+  let value = {body: {style: "nordic"}, doors: {color: "#887766"}};
+  const controls = () => nodes(CabinetFinishesEditor({value, library, onChange: next => {value = next;}}));
+  const control = label => controls().find(el => el.props["aria-label"] === label);
+  assert.equal(control("柜门纹理：" + wood.name), undefined);
+  control("柜门纹理：" + cabinet.name).props.onClick();
+  assert.deepEqual(value, {body: {style: "nordic"}, doors: {textureId: cabinet.id, material: "wood", color: "#887766"}});
+  assert.equal(control("柜门纹理：" + cabinet.name).props["aria-pressed"], true);
+  control("柜体纹理：" + cabinet.name).props.onClick();
+  control("柜门风格：跟随场景").props.onClick();
+  assert.deepEqual(value, {body: {textureId: cabinet.id, material: "wood"}, doors: {color: "#887766"}});
+});
 
 test("an untouched room shows both selectors, retains its original floor, and works without a canvas", () => {
   const changes = [];

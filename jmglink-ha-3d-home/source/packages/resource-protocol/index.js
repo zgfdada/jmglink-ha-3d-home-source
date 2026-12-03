@@ -1,10 +1,12 @@
 import {validateAdditionalEntry} from './portable-device.js';
+import {isTextureType, MAX_TEXTURE_ENTRY_BYTES, validateTextureEntry} from './texture.js';
+export {isTextureType, MAX_TEXTURE_BYTES, MAX_TEXTURE_EDGE, MAX_TEXTURE_ENTRY_BYTES, TEXTURE_MATERIALS, textureImageInfo, validateTextureEntry} from './texture.js';
 export {portableControl,portablePanel,portableMotion,portableDeviceProject,stripInstanceData} from './portable-device.js';
 import { createHash } from 'node:crypto';
 
 export const FORMAT = 'ha3d-resource-v1';
 export const LIMITS = Object.freeze({file:16*1024*1024, package:32*1024*1024, entry:1024*1024, files:32, dependencies:16, nodes:64, depth:8});
-export const TYPES = ['model','sidebar-widget','device-project','device-control','motion'];
+export const TYPES = ['model','sidebar-widget','device-project','device-control','motion','cabinet_texture','floor_texture'];
 export const SUPPORTED_TYPES = [...TYPES];
 export const HASH = /^[a-f0-9]{64}$/;
 export const RESOURCE = /^[a-z][a-z0-9-]{2,31}\/[a-z][a-z0-9-]{1,63}$/;
@@ -62,8 +64,11 @@ export function validateManifest(input) {
   }
   if(input.preview!==undefined){logicalPath(input.preview);const image=input.files.find(f=>f.path===input.preview);if(!image||!['image/png','image/jpeg'].includes(image.mediaType)||image.size>512*1024)fail('预览图必须为不超过 512 KiB 的 PNG/JPEG');}
   const entry=input.files.find(f=>f.path===input.entry);
-  if (!entry||entry.mediaType!=='application/json'||entry.size>LIMITS.entry||total>LIMITS.package) fail('入口文件无效或包过大');
+  const texture=isTextureType(input.type);
+  if (!entry||entry.mediaType!=='application/json'||entry.size>(texture ? MAX_TEXTURE_ENTRY_BYTES : LIMITS.entry)||total>LIMITS.package) fail('入口文件无效或包过大');
+  if (texture && (input.entry!=='texture.json' || input.files.some(file=>file.path!==input.entry && file.path!==input.preview))) fail('纹理包仅允许 texture.json 和可选预览图');
   if (!Array.isArray(input.dependencies)||input.dependencies.length>LIMITS.dependencies) fail('依赖数量超限');
+  if (texture && input.dependencies.length) fail('纹理包无需外部依赖');
   const deps=new Set();
   for (const dep of input.dependencies) {
     keys(dep,['resource','version','manifestSha256'],['resource','version','manifestSha256']);
@@ -76,7 +81,7 @@ export function validateManifest(input) {
     if(binding.key!=='primary'||binding.kind!=='entity'||typeof binding.multiple!=='boolean'||typeof binding.required!=='boolean'||!Array.isArray(binding.domains)||binding.domains.length>20||binding.domains.some(d=>typeof d!=='string'||!/^[a-z][a-z0-9_]{0,63}$/.test(d))) fail('绑定槽位定义无效');
   }
   const actionPermission=input.type==='sidebar-widget' && input.permissions?.includes('actions.invoke');
-  const permissions=['model','motion','device-control','device-project'].includes(input.type)?[]:actionPermission?['entities.read','actions.invoke']:['entities.read'];
+  const permissions=input.type!=='sidebar-widget'?[]:actionPermission?['entities.read','actions.invoke']:['entities.read'];
   if(JSON.stringify(input.permissions)!==JSON.stringify(permissions)) fail('权限声明与资源类型不一致');
   if(input.type==='sidebar-widget'&&input.bindings.length!==1) fail('侧栏控件需要 primary 绑定槽位');
   return JSON.parse(canonical(input));
@@ -120,8 +125,9 @@ export function portableModel(model, asset=null) {
   return {format:'ha3d-model-v1',model:result,asset};
 }
 export function validateEntry(manifest, bytes) {
-  if(bytes.length>LIMITS.entry) fail('入口文件过大');
+  if(bytes.length>(isTextureType(manifest.type) ? MAX_TEXTURE_ENTRY_BYTES : LIMITS.entry)) fail('入口文件过大');
   let payload; try{payload=JSON.parse(bytes.toString('utf8'));}catch{fail('入口不是有效 JSON');}
+  if(isTextureType(manifest.type)) return validateTextureEntry(manifest.type,payload);
   if(manifest.type==='sidebar-widget') {
     keys(payload,['format','widget'],['format','widget']);
     if(payload.format!=='ha3d-sidebar-widget-template-v1') fail('侧栏入口格式无效');

@@ -4,6 +4,7 @@ import {
   normalizeFloorFinish, switchFloorMaterial, updateFloorFinish,
 } from "../../../../packages/schema/src/room-flooring.js";
 import {floorPatternTile} from "../domain/room-flooring-texture.js";
+import {textureImageUrl, useLocalTextureImage} from "../domain/editor-textures.js";
 import "../styles/room-flooring.css";
 
 const patternSketch = {
@@ -40,6 +41,11 @@ export function RoomFloorPattern({id, tile}) {
     patternTransform={tile.rotationDeg ? `rotate(${tile.rotationDeg})` : undefined}>
     <image href={tile.url} width={tile.widthM} height={tile.heightM} preserveAspectRatio="none" />
   </pattern>;
+}
+
+export function LibraryRoomFloorPattern({id, finish}) {
+  const image = useLocalTextureImage(finish.textureId);
+  return <RoomFloorPattern id={id} tile={floorPatternTile(finish, image)} />;
 }
 
 function Swatch({finish, color}) {
@@ -139,7 +145,7 @@ function WholeHouseAction({finish, onApply, disabled}) {
   </details>;
 }
 
-export default function RoomFlooringPanel({rooms, room, onRoom, onChange, onApplyWholeHouse, readOnly}) {
+export default function RoomFlooringPanel({rooms, room, onRoom, onChange, onApplyWholeHouse, readOnly, library}) {
   if (!room) return <p className="resource-panel-content room-flooring-empty">画出闭合的墙体后，即可为房间铺设地砖。</p>;
   const finish = normalizeFloorFinish(room.floorFinish);
   const material = FLOOR_MATERIALS.find(item => item.id === finish?.material);
@@ -147,7 +153,8 @@ export default function RoomFlooringPanel({rooms, room, onRoom, onChange, onAppl
   const sample = finish ?? switchFloorMaterial(undefined, sampleMaterial.id);
   const baseStyles = sampleMaterial.styles.filter(style => !style.ref);
   const seriesStyles = material?.styles.filter(style => style.ref) ?? [];
-  const selectedStyle = material?.styles.find(style => style.id === finish.style);
+  const selectedStyle = !finish?.textureId && material?.styles.find(style => style.id === finish.style);
+  const local = library?.textures.filter(item => item.kind === "floor_texture" && item.material === material?.id) ?? [];
   const collection = material?.collection;
   function update(patch) {
     onChange(updateFloorFinish(finish, patch));
@@ -167,7 +174,9 @@ export default function RoomFlooringPanel({rooms, room, onRoom, onChange, onAppl
           const color = item.styles.find(style => style.id === materialSample.style)?.color;
           return <button key={item.id} type="button" aria-pressed={item.id === material?.id}
             onClick={() => { if (item.id !== material?.id) onChange(materialSample); }}>
-            <Swatch finish={materialSample} color={color} />
+            {materialSample.textureId
+              ? <img className="room-flooring-swatch" loading="lazy" src={textureImageUrl(materialSample.textureId)} alt="" />
+              : <Swatch finish={materialSample} color={color} />}
             <strong>{item.label}</strong>
           </button>;
         })}
@@ -176,19 +185,34 @@ export default function RoomFlooringPanel({rooms, room, onRoom, onChange, onAppl
     {!material && <p className="room-flooring-original">当前使用原地面。选择质地开始铺装。</p>}
     <fieldset disabled={readOnly || !material}>
       <legend>风格</legend>
-      {baseStyles.length > 0 && <StyleOptions styles={baseStyles} finish={sample} selected={finish?.style} onSelect={update} />}
+      {baseStyles.length > 0 && <StyleOptions styles={baseStyles} finish={sample} selected={selectedStyle?.id}
+        onSelect={patch => update({...patch, textureId: undefined})} />}
       {seriesStyles.length > 0 && <>
         {collection && <div className="room-flooring-collection">
           <span>系列参考</span>
           <a href={collection.url} target="_blank" rel="noopener noreferrer">{collection.brand} · {collection.collection} ↗</a>
         </div>}
-        <StyleOptions styles={seriesStyles} finish={sample} selected={finish?.style} onSelect={update} />
+        <StyleOptions styles={seriesStyles} finish={sample} selected={selectedStyle?.id}
+          onSelect={patch => update({...patch, textureId: undefined})} />
         {selectedStyle?.ref && <p className="room-flooring-reference">参考款式{' '}
           {selectedStyle.url
             ? <a href={selectedStyle.url} target="_blank" rel="noopener noreferrer">{selectedStyle.ref} ↗</a>
             : selectedStyle.ref}
         </p>}
       </>}
+      {material && library && <div className="room-flooring-local">
+        <p>本地纹理</p>
+        <div className="room-flooring-styles">{local.map(item =>
+          <button type="button" key={item.id} aria-pressed={finish.textureId === item.id}
+            onClick={() => { if (finish.textureId !== item.id) update({textureId: item.id}); }}>
+            <img className="room-flooring-swatch" loading="lazy" src={item.imageUrl ?? textureImageUrl(item.id)} alt="" />
+            <span>{item.name}</span>
+          </button>)}</div>
+        {library.status === "error" ? <small role="status">本地纹理库加载失败</small>
+          : library.status === "ready" && finish.textureId && !local.some(item => item.id === finish.textureId)
+            ? <small role="status">当前纹理未安装，可在地砖纹理库重新导入。</small>
+            : library.status === "ready" && !local.length && <small>在地砖纹理库导入此质地的图片后，即可在这里选用。</small>}
+      </div>}
     </fieldset>
     {!material?.continuous && <>
       <fieldset disabled={readOnly || !material}>
@@ -220,7 +244,7 @@ export default function RoomFlooringPanel({rooms, room, onRoom, onChange, onAppl
       </fieldset>
     </>}
     {material && <div className="room-flooring-actions">
-      <WholeHouseAction key={[room.id, finish.material, finish.style, finish.pattern, finish.rotationDeg, finish.lengthCm, finish.widthCm].join(":")}
+      <WholeHouseAction key={[room.id, finish.material, finish.style, finish.textureId, finish.pattern, finish.rotationDeg, finish.lengthCm, finish.widthCm].join(":")}
         finish={finish} onApply={onApplyWholeHouse} disabled={readOnly} />
       <button type="button" disabled={readOnly} className="room-flooring-reset" onClick={() => onChange(undefined)}>恢复原地面</button>
     </div>}

@@ -32,6 +32,7 @@
 .room-flooring-swatch { display: block; background-color: var(--surface); background-size: auto 65%; background-position: 45% 55%; border-radius: 5px; }
 .room-flooring-panel fieldset:disabled :is(button, .room-flooring-number) { opacity: .55; }
 .room-flooring-materials .room-flooring-swatch { height: 34px; }
+.room-flooring-materials img.room-flooring-swatch { width: 100%; object-fit: cover; }
 .room-flooring-patterns svg { width: 100%; height: 24px; color: var(--muted); border-radius: 4px; background: var(--surface); }
 .room-flooring-patterns [aria-pressed=true] svg { color: var(--selection); }
 .room-flooring-directions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
@@ -49,6 +50,8 @@
 .room-flooring-collection { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 3px 8px; margin: 0 0 6px; font-size: 11px; color: var(--muted); }
 .room-flooring-styles + .room-flooring-collection { margin-top: 11px; }
 .room-flooring-panel a { color: var(--selection); text-underline-offset: 2px; }
+.room-flooring-local p, .room-flooring-local small { margin: 9px 0 6px; color: var(--muted); font-size: 11px; }
+.room-flooring-local img { object-fit: cover; }
 .room-flooring-reference { margin: 6px 0 0; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
 .room-flooring-sizes { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px; }
 .room-flooring-sizes button, .room-flooring-actions button, .room-flooring-whole-house summary { min-height: 31px; padding: 4px 9px; }

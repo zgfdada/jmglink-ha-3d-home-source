@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, readdir, rename, rm, unlink, writeFile } from
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { normalizeFloorplanProject, sampleProject, validateFloorplanProject } from "@ha3d/schema";
+import { TextureLibrary } from "./TextureLibrary.js";
 const projectFileName = (id) => `project-${Buffer.from(id).toString("base64url")}.json`;
 const projectIdFromFileName = (fileName) => {
     const encoded = /^project-(.+)\.json$/.exec(fileName)?.[1];
@@ -27,9 +28,11 @@ export class ProjectStore {
     projectSavedListeners = new Array();
     constructor(projectsDirectory) {
         this.projectsDirectory = projectsDirectory;
+        this.textureLibrary = new TextureLibrary(this, path.join(projectsDirectory, "texture-library"));
     }
     static async create(dataDir) {
         const store = new ProjectStore(path.resolve(dataDir, "projects"));
+        await store.textureLibrary.load();
         await store.load();
         return store;
     }
@@ -63,17 +66,31 @@ export class ProjectStore {
             }
         }
     }
-    replaceAll(projects, currentId) { return this.enqueueWrite(() => this.replaceAllNow(projects, currentId)); }
-    async replaceAllNow(projects, currentId) {
+    replaceAll(projects, currentId, textures) { return this.enqueueWrite(() => this.replaceAllNow(projects, currentId, textures)); }
+    async replaceAllNow(projects, currentId, textures) {
         const next=new Map();
         for(const project of projects){const v=validateFloorplanProject(project);if(!v.valid||!v.project||next.has(v.project.id))throw Error("户型备份校验失败");next.set(v.project.id,{...v.project,version:Math.max(v.project.version,this.projects.get(v.project.id)?.version||0)+1});}
         if(!next.has(currentId))throw Error("当前户型不存在");
         const staging=await mkdtemp(this.projectsDirectory+"-import-");
-        for(const project of next.values())await this.writeJsonAtomically(path.join(staging,projectFileName(project.id)),project);
-        await this.writeJsonAtomically(path.join(staging,"current-project.json"),next.get(currentId));
-        const previous=this.projectsDirectory+"-before-import-"+Date.now()+"-"+Math.random().toString(36).slice(2);
-        await rename(this.projectsDirectory,previous);
-        try{await rename(staging,this.projectsDirectory);}catch(error){await rename(previous,this.projectsDirectory);throw error;}
+        const library = new TextureLibrary(this, path.join(staging, "texture-library"));
+        try {
+            if (textures === undefined) {
+                await this.textureLibrary.snapshotTo(library.directory);
+                await library.load();
+            } else {
+                if (!Array.isArray(textures)) throw Error("备份中的纹理库格式无效");
+                for (const entry of textures) await library.addNow(entry);
+            }
+            for (const project of next.values()) {
+                library.assertReferences(project);
+                await this.writeJsonAtomically(path.join(staging,projectFileName(project.id)),project);
+            }
+            await this.writeJsonAtomically(path.join(staging,"current-project.json"),next.get(currentId));
+            const previous=this.projectsDirectory+"-before-import-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+            await rename(this.projectsDirectory,previous);
+            try{await rename(staging,this.projectsDirectory);}catch(error){await rename(previous,this.projectsDirectory);throw error;}
+        } finally { await rm(staging, {force:true,recursive:true}); }
+        this.textureLibrary.records = library.records;
         this.projects=next;this.currentProjectId=currentId;
         for(const project of next.values())this.emitProjectSaved(project);
     }
@@ -119,7 +136,7 @@ export class ProjectStore {
     }
     saveProject(project, options = {}) {
         const snapshot = structuredClone(project);
-        return this.enqueueWrite(() => this.saveProjectNow(snapshot, options));
+        return this.enqueueWrite(() => this.textureLibrary.withImportedNow(options.textureEntries, () => this.saveProjectNow(snapshot, options)));
     }
     async saveProjectNow(project, { onPhase = () => {}, expectedVersion } = {}) {
         onPhase("validate-start");
@@ -131,6 +148,7 @@ export class ProjectStore {
         const validation = validateFloorplanProject(project);
         if (!validation.valid || !validation.project)
             throw Object.assign(new Error(validation.issues.join("; ")), {statusCode:422});
+        this.textureLibrary.assertReferences(validation.project);
         onPhase("backup-start");
         await this.createBackup(project.id);
         onPhase("backup-done");
@@ -209,7 +227,9 @@ export class ProjectStore {
         if (!validation.valid || !validation.project)
             throw new Error(validation.issues.join("; "));
         const project = { ...validation.project, id, createdAt: this.projects.get(id)?.createdAt ?? validation.project.createdAt, updatedAt: new Date().toISOString() };
-        return this.saveProjectNow(project);
+        const archived = new TextureLibrary(this, path.join(this.backupDirectory(id), backupId + ".textures"));
+        await archived.load();
+        return this.textureLibrary.withImportedNow(await archived.exportEntries(), () => this.saveProjectNow(project));
     }
     async load() {
         await mkdir(this.projectsDirectory, { recursive: true });
@@ -392,10 +412,21 @@ export class ProjectStore {
             throw new Error("Project not found");
         const directory = this.backupDirectory(id);
         await mkdir(directory, { recursive: true });
-        await writeFile(path.join(directory, `backup-${this.backupStamp = Math.max(Date.now(), (this.backupStamp || 0) + 1)}.json`), JSON.stringify(project, null, 2), "utf8");
+        const file = `backup-${this.backupStamp = Math.max(Date.now(), (this.backupStamp || 0) + 1)}.json`;
+        const textures = path.join(directory, file + ".textures");
+        try {
+            await this.textureLibrary.snapshotTo(textures, project);
+            await this.writeJsonAtomically(path.join(directory, file), project);
+        } catch (error) {
+            await rm(textures, {force:true, recursive:true});
+            throw error;
+        }
         const files = await readdir(directory);
         const stale = files.filter((file) => /^backup-\d+\.json$/.test(file)).sort().slice(0, -12);
-        await Promise.all(stale.map((file) => unlink(path.join(directory, file))));
+        await Promise.all(stale.map(async file => {
+            await unlink(path.join(directory, file));
+            await rm(path.join(directory, file + ".textures"), {force:true, recursive:true});
+        }));
     }
     async persistProject(project) {
         await this.writeJsonAtomically(this.projectPath(project.id), project);

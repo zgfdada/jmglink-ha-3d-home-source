@@ -1,3 +1,5 @@
+import { normalizeTextureId } from "./texture-reference.js";
+
 export const CABINET_FINISH_MATERIALS = [
     { id: "matte", label: "哑光" },
     { id: "wood", label: "木纹" },
@@ -55,9 +57,11 @@ export function normalizeCabinetColor(value) {
 
 function normalizePart(value) {
     const color = normalizeCabinetColor(value?.color);
+    const textureId = normalizeTextureId(value?.textureId);
+    const legacyMaterial = CABINET_FINISH_MATERIALS.find(entry => entry.id === value?.material)?.id;
+    if (textureId) return { textureId, ...(legacyMaterial && { material: legacyMaterial }), ...(color && { color }) };
     const style = getCabinetFinishStyle(value);
     if (style) return { style: style.id, ...(color && { color }) };
-    const legacyMaterial = CABINET_FINISH_MATERIALS.find(entry => entry.id === value?.material)?.id;
     if (!color && !legacyMaterial) return undefined;
     return { ...(color && { color }), ...(legacyMaterial && { material: legacyMaterial }) };
 }

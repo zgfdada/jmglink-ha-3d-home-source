@@ -51,7 +51,12 @@ function cabinetSurfaceMap(motif) {
   return grainMap;
 }
 
-export function cabinetSurfaceProps(finish) {
+export function cabinetSurfaceProps(finish, imageMap) {
+  if (finish?.textureId) return {
+    ...finishes[finish.material ?? "matte"],
+    color: finish.color ?? "#ffffff",
+    ...(imageMap && {map: imageMap}),
+  };
   const style = getCabinetFinishStyle(finish);
   const material = style?.material ?? finish?.material;
   const color = finish?.color ?? style?.color;

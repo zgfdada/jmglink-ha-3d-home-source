@@ -3,6 +3,7 @@ import ceramicCollection from "./floor-style-collections/ceramic.js";
 import stoneCollection from "./floor-style-collections/stone.js";
 import terrazzoCollection from "./floor-style-collections/terrazzo.js";
 import seamlessCollection from "./floor-style-collections/self-leveling.js";
+import { normalizeTextureId } from "./texture-reference.js";
 
 function materialStyles(natural, warm, cool, dark) {
     return Object.entries({ natural, warm, cool, dark }).map(([id, label]) => ({ id, label }));
@@ -56,9 +57,11 @@ function tileDimension(value, fallback) {
 
 function normalizeSettings(material, value) {
     const style = material.styles.some(item => item.id === value?.style) ? value.style : material.styles[0].id;
-    if (material.continuous) return { style };
+    const textureId = normalizeTextureId(value?.textureId);
+    const surface = textureId ? { style, textureId } : { style };
+    if (material.continuous) return surface;
     return {
-        style,
+        ...surface,
         pattern: FLOOR_PATTERNS.some(item => item.id === value?.pattern) ? value.pattern : material.pattern,
         lengthCm: tileDimension(value?.lengthCm, material.lengthCm),
         widthCm: tileDimension(value?.widthCm, material.widthCm),
@@ -105,7 +108,7 @@ export function applyRoomFloorFinish(existing, source) {
     const next = normalizeFloorFinish(source);
     if (!next) return existing;
     const current = normalizeFloorFinish(existing);
-    if (current?.material === next.material && current.style === next.style &&
+    if (current?.material === next.material && current.style === next.style && current.textureId === next.textureId &&
         current.pattern === next.pattern && current.lengthCm === next.lengthCm &&
         current.widthCm === next.widthCm && current.rotationDeg === next.rotationDeg) return existing;
     return withActiveSettings(next.material, next.materialSettings[next.material], current?.materialSettings);

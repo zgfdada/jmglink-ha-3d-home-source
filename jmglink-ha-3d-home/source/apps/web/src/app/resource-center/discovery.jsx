@@ -17,11 +17,12 @@ export default function ResourceDiscovery({resourceType,searchQuery='',sort='rec
  const [previewItem,setPreviewItem]=React.useState(null);
  const generation=React.useRef(0),locked=React.useRef(false),alive=React.useRef(true);
  const inflight=React.useRef(null);
- const label=({'model':'模型','device-control':'自定义控件','motion':'动效','device-project':'设备项目'}[resourceType]||'控件');
+ const label=({'model':'模型','device-control':'自定义控件','motion':'动效','device-project':'设备项目',floor_texture:'地砖纹理',cabinet_texture:'柜面纹理'}[resourceType]||'控件');
+ const texture=resourceType==='floor_texture'||resourceType==='cabinet_texture';
  const sidebar=resourceType==='sidebar-widget';
- const classified=!sidebar&&resourceType!=='motion';
+ const classified=!sidebar&&resourceType!=='motion'&&!texture;
  const pagedByServer=sort!=='name'&&!classified;
- const serverQuery=sidebar?query:resourceType==='motion'?searchQuery:'';
+ const serverQuery=sidebar?query:resourceType==='motion'||texture?searchQuery:'';
  const catalog=useResourceClassification(items,resourceType,searchQuery);
  const [options,setOptions]=React.useState(null);
  const filterKey=JSON.stringify(catalog.filters);
@@ -88,6 +89,13 @@ export default function ResourceDiscovery({resourceType,searchQuery='',sort='rec
  {state&&!state.configured?<div className="ddc-next-empty"><b>尚未配置资源中心</b><span>安装到本地，即可继续编辑和使用。</span><button onClick={onAccount}>查看配置</button></div>:<>
  {versioned&&previewItem?<VersionDetails key={previewItem.manifestSha256} item={previewItem} picture={picture} installButton={installButton} onBack={()=>setPreviewItem(null)}/>:<>
  {state?.configured&&classified&&<ResourceClassificationFilters catalog={{...catalog,options:options||catalog.options,count:total}}/>}
+ {texture && (previewItem ? <TextureDetails key={previewItem.manifestSha256} item={previewItem} onBack={()=>setPreviewItem(null)} installButton={installButton}/> :
+   <div className="tx-grid">{ordered.map(item=><article key={item.manifestSha256} className="tx-card">
+     <button className="tx-swatch" aria-label={'查看'+item.manifest.name} onClick={()=>setPreviewItem(item)}>{item.manifest.preview ? picture(item) :
+       <img src={'api/resource-center/texture-preview/'+item.manifestSha256} loading="lazy" alt=""/>}</button>
+     <div className="tx-body"><h3><button className="rd-card-link" onClick={()=>setPreviewItem(item)}>{item.manifest.name}</button></h3>
+     <small>{item.manifest.resource.split('/')[0]} · v{item.manifest.version}</small><footer>{installButton(item)}</footer></div>
+   </article>)}</div>)}
  {!!unavailableControls&&<p className="rd-notice" role="status">{unavailableControls} 个控件暂时无法读取属性。 <button type="button" onClick={()=>load()}>重试</button></p>}
  {versioned&&<div className="ddc-model-grid">{ordered.map(item=><article className="ddc-model-card rd-version-card" key={item.manifestSha256}>
    <div className="ddc-model-card-visual rd-model-image">{picture(item)}<span className="ddc-model-origin">在线{label}</span></div>
@@ -99,6 +107,22 @@ export default function ResourceDiscovery({resourceType,searchQuery='',sort='rec
  {(!!ordered.length||loading)&&['device-control','motion'].includes(resourceType)&&<PortableCatalog items={ordered} installButton={installButton} picture={picture} details={details}/> }
  {pager}</>}</>}
  </section>;
+}
+
+function TextureDetails({item,onBack,installButton}) {
+ const [entry,setEntry]=React.useState(null),[error,setError]=React.useState('');
+ React.useEffect(()=>{
+   const controller=new AbortController();
+   api('package-preview?'+entryQuery(item),undefined,controller.signal).then(data=>{if(!controller.signal.aborted)setEntry(data.entry);})
+     .catch(e=>{if(!controller.signal.aborted)setError(e.message);});
+   return ()=>controller.abort();
+ },[item]);
+ const {manifest}=item;
+ return <article className="tx-detail"><h3>{manifest.name}</h3>
+   {entry ? <img src={entry.imageDataUrl} alt={manifest.name}/> : <p role={error?'alert':'status'}>{error||'正在读取纹理…'}</p>}
+   <small>{manifest.resource.split('/')[0]} · v{manifest.version} · {manifest.license}</small>
+   {manifest.description && <p>{manifest.description}</p>}
+   <footer><button onClick={onBack}>返回纹理列表</button>{installButton(item)}</footer></article>;
 }
 
 function PortableCatalog({items,installButton,picture,details}){

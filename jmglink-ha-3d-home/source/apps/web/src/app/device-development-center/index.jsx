@@ -4,6 +4,7 @@ import ResourceClassificationFilters, {useResourceClassification} from './resour
 import {uploadPortable} from '../resource-center/portable-upload.jsx';
 import ControlLibrary from "./control-library.jsx";
 import OnlineResources, {ResourceAccountButton} from '../resource-center/index.jsx';
+import TextureLibrary, {TEXTURE_LIBRARIES} from './texture-library.jsx';
 import MotionLibrary from './motion-library.jsx';
 import { a as React } from "../../vendor/react.js";
 import "../../styles/device-development-center.css";
@@ -37,6 +38,8 @@ function Icon({ name }) {
   const paths = {
     cube: "M12 3 4.5 7.2v9.6L12 21l7.5-4.2V7.2L12 3Zm0 0v9m7.5-4.8L12 12l-7.5-4.8",
     project: "M6 3h9l3 3v15H6V3Zm9 0v4h4M9 11h6M9 15h6",
+    floor_texture: "M3 7l9-4 9 4-9 4-9-4Zm0 5 9 4 9-4M3 17l9 4 9-4",
+    cabinet_texture: "M4 3h16v18H4V3Zm8 0v18M9 10v4m6-4v4",
     motion: 'M3 12h4l3-8 4 16 3-8h4',
     search: "m21 21-4.4-4.4m2.4-5.1A7.5 7.5 0 1 1 4 11.5a7.5 7.5 0 0 1 15 0Z",
     upload: "M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v6h14v-6",
@@ -458,6 +461,7 @@ export default function DeviceDevelopmentCenter({ open, onClose }) {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={
+                TEXTURE_LIBRARIES[section] ? "搜索纹理名称…" :
                 section === "controls" ? "搜索控件名称、类别或作者…" :
                 section === "motions" ? "搜索动效名称、类别或用途…" :
                 section === "models" ? "搜索模型、分类、厂家或型号…" : "搜索设备、分类、厂家或型号…"
@@ -505,10 +509,15 @@ export default function DeviceDevelopmentCenter({ open, onClose }) {
             <Icon name="motion"/><span><b>动效资源库</b><small>内置 &amp; 自定义动效</small></span>
           </button>
 
+          {Object.entries(TEXTURE_LIBRARIES).map(([kind, title]) => <button key={kind}
+            title={title} aria-label={title} className={section === kind ? 'active' : ''} onClick={() => changeSection(kind)}>
+            <Icon name={kind}/><span><b className="tx-nav-full">{title}</b><b className="tx-nav-short">{kind === "floor_texture" ? "地砖纹理" : "柜面纹理"}</b><small>本地与在线纹理</small></span>
+          </button>)}
         </aside>
         <CatalogViewport wheelPaging><main className="ddc-next-main" aria-busy={busy}>
           <Notice notice={notice} onClose={() => setNotice(null)} />
-          {section === 'motions' ? <MotionLibrary onAccount={()=>setOnlineOpen(true)} globalQuery={query} notify={(message,type='success')=>setNotice({message,type})} registerGuard={registerLibraryGuard}/> : section === "controls" ? <ControlLibrary registerGuard={registerLibraryGuard} onAccount={()=>setOnlineOpen(true)} globalQuery={query} notify={(message,type="success")=>setNotice({message,type})} onChanged={reload}/> : section === "models" ? (
+          {TEXTURE_LIBRARIES[section] ? <TextureLibrary key={section} kind={section} query={query}
+            onAccount={()=>setOnlineOpen(true)} notify={(message,type='success')=>setNotice({message,type})}/> : section === 'motions' ? <MotionLibrary onAccount={()=>setOnlineOpen(true)} globalQuery={query} notify={(message,type='success')=>setNotice({message,type})} registerGuard={registerLibraryGuard}/> : section === "controls" ? <ControlLibrary registerGuard={registerLibraryGuard} onAccount={()=>setOnlineOpen(true)} globalQuery={query} notify={(message,type="success")=>setNotice({message,type})} onChanged={reload}/> : section === "models" ? (
             <ModelLibrary
               flushRef={modelFlushRef}
               platform={platform}

@@ -1,7 +1,8 @@
 import {placedModelDimensions,placementScale,footprintCorner,dragDeviceSize} from "../domain/placement-dimensions.js";
 import {PlacementDimensions} from "../components/placement-dimensions.jsx";
-import RoomFlooringPanel, {RoomFlooringIcon, RoomFloorPattern} from "../components/room-flooring-panel.jsx";
-import CabinetFinishesEditor from "../components/cabinet-finishes-editor.jsx";
+import RoomFlooringPanel, {RoomFlooringIcon, RoomFloorPattern, LibraryRoomFloorPattern} from "../components/room-flooring-panel.jsx";
+import {useEditorTextureLibrary} from "../domain/editor-textures.js";
+import CabinetFinishesEditor, {CabinetPlanTexture} from "../components/cabinet-finishes-editor.jsx";
 import {floorPatternTile} from "../domain/room-flooring-texture.js";
 import {applyWholeHouseFlooring} from "../domain/whole-house-flooring.js";
 import {createProjectSaveSession,finishProjectSave} from "../domain/project-save-session.js";
@@ -2960,6 +2961,7 @@ function vd({
 }) {
   var Fa, Ta, Ha, za, Ra, Oa, Va;
   const floorPatternPrefix = x.useId();
+  const textureLibrary = useEditorTextureLibrary();
   const haAreas = mt((e) => e.areas),
     v = mt((e) => e.saveProject),
     $ = mt((e) => e.importBlueprint),
@@ -6840,6 +6842,7 @@ function vd({
                 ],
               }),
               L === "flooring" && t.jsx(RoomFlooringPanel, {
+                library: textureLibrary,
                 room: flooringRoom,
                 rooms: b.rooms,
                 onRoom: setFlooringRoomId,
@@ -7183,10 +7186,12 @@ function vd({
                       t.jsxs("defs", {
                         children: [
                           b.rooms.map((room, index) =>
-                            room.floorFinish && t.jsx(RoomFloorPattern, {
+                            room.floorFinish && (room.floorFinish.textureId ? t.jsx(LibraryRoomFloorPattern, {
+                              id: `${floorPatternPrefix}-floor-${index}`, finish: room.floorFinish,
+                            }, room.id) : t.jsx(RoomFloorPattern, {
                               id: `${floorPatternPrefix}-floor-${index}`,
                               tile: floorPatternTile(room.floorFinish),
-                            }, room.id)),
+                            }, room.id))),
                           t.jsx("pattern", {
                             id: "minor-grid",
                             width: Xs,
@@ -7508,7 +7513,7 @@ function vd({
                           e.id,
                         );
                       }),
-                      b.furniture.map((e) => {
+                      b.furniture.map((e, furnitureIndex) => {
                         const n = Jt({ type: "furniture", id: e.id }),
                           a = e.name ?? gt[e.kind]?.label ?? "自定义家具";
                         return t.jsxs(
@@ -7534,6 +7539,8 @@ function vd({
                             children: [
                               e.kind === "cabinet"
                                 ? (() => {
+                                    const cabinetPattern = `${floorPatternPrefix}-cabinet-${furnitureIndex}`;
+                                    const {body, doors} = e.cabinetFinishes ?? {};
                                     const segments = normalizeCabinetSegments(
                                       e.cabinetSegments,
                                       e.width,
@@ -7541,6 +7548,10 @@ function vd({
                                     );
                                     return t.jsxs(t.Fragment, {
                                       children: [
+                                        (body?.textureId || doors?.textureId) && t.jsxs("defs", {children: [
+                                          t.jsx(CabinetPlanTexture, {id: cabinetPattern + "-body", finish: body}),
+                                          t.jsx(CabinetPlanTexture, {id: cabinetPattern + "-doors", finish: doors}),
+                                        ]}),
                                         t.jsx("polygon", {
                                           points: segments
                                             .map(
@@ -7549,6 +7560,7 @@ function vd({
                                             )
                                             .join(" "),
                                           className: `cabinet-plan-surface ${n ? "selected" : ""}`,
+                                          style: body?.textureId ? {fill: `url(#${cabinetPattern}-body)`} : undefined,
                                         }),
                                         segments.map((segment) =>
                                           t.jsxs(
@@ -7562,6 +7574,7 @@ function vd({
                                                   y2: segment.end[1],
                                                   className: `cabinet-plan-segment ${segment.isDoorFront ? "door-front" : ""} ${n ? "selected" : ""} ${n && selectedCabinetSegmentId === segment.id ? "active" : ""}`,
                                                   style: {
+                                                    stroke: !n && segment.isDoorFront && doors?.textureId ? `url(#${cabinetPattern}-doors)` : undefined,
                                                     pointerEvents: "none",
                                                   },
                                                 }),
@@ -9746,6 +9759,7 @@ function vd({
                       ],
                     }),
                     R.kind === "cabinet" && t.jsx(CabinetFinishesEditor, {
+                      library: textureLibrary,
                       value: R.cabinetFinishes,
                       readOnly: saveSession.current.blocked,
                       onChange: cabinetFinishes => F(floor => ({

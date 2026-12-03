@@ -6,7 +6,7 @@ export const COMPLETE_BACKUP_FORMAT = "ha3d-complete-backup";
 export const COMPLETE_BACKUP_VERSION = 1;
 const COMPLETE_BACKUP_BODY_LIMIT = 128 * 1024 * 1024;
 
-export function createCompleteBackup(project, devicePlatform) {
+export function createCompleteBackup(project, devicePlatform, textureLibrary) {
     return {
         format: COMPLETE_BACKUP_FORMAT,
         version: COMPLETE_BACKUP_VERSION,
@@ -14,6 +14,7 @@ export function createCompleteBackup(project, devicePlatform) {
         exportedAt: new Date().toISOString(),
         project,
         devicePlatform,
+        ...(textureLibrary?.length ? {textureLibrary} : {}),
     };
 }
 
@@ -22,7 +23,8 @@ export function parseProjectImport(payload) {
         return { project: payload, devicePlatform: undefined };
     if (payload.version !== COMPLETE_BACKUP_VERSION || !payload.project || !payload.devicePlatform)
         throw new Error("完整备份文件格式或版本不受支持");
-    return { project: payload.project, devicePlatform: payload.devicePlatform };
+    return { project: payload.project, devicePlatform: payload.devicePlatform,
+        ...(payload.textureLibrary !== undefined ? {textureLibrary: payload.textureLibrary} : {}) };
 }
 
 export async function importProjectPayload(store, platform, current, payload) {
@@ -36,7 +38,8 @@ export async function importProjectPayload(store, platform, current, payload) {
     try {
         await platform.importBundle(imported.devicePlatform);
         platformImported = true;
-        return await store.saveProject({ ...imported.project, id: current.id, createdAt: current.createdAt });
+        return await store.saveProject({ ...imported.project, id: current.id, createdAt: current.createdAt },
+            {textureEntries: imported.textureLibrary});
     }
     catch (error) {
         if (platformImported) {
@@ -164,7 +167,7 @@ export async function registerProjectRoutes(app, store, gateway, platform) {
         const project = store.getProject(request.params.id);
         if (!project)
             return reply.code(404).send({ error: "Project not found" });
-        const bundle = createCompleteBackup(project, await platform.exportBundle());
+        const bundle = createCompleteBackup(project, await platform.exportBundle(), await store.textureLibrary?.exportEntries(project));
         reply.header("content-disposition", `attachment; filename="ha3d-backup.json"; filename*=UTF-8''${encodeURIComponent(exportFilename("complete", project.name, appVersion, bundle.exportedAt))}`);
         return bundle;
     });
@@ -172,7 +175,7 @@ export async function registerProjectRoutes(app, store, gateway, platform) {
         const project = store.getProject(request.params.id);
         if (!project)
             return reply.code(404).send({ error: "Project not found" });
-        const bundle = createCompleteBackup(project, await platform.exportBundle());
+        const bundle = createCompleteBackup(project, await platform.exportBundle(), await store.textureLibrary?.exportEntries(project));
         reply.header("content-disposition", `attachment; filename="ha3d-backup.json"; filename*=UTF-8''${encodeURIComponent(exportFilename("complete", project.name, appVersion, bundle.exportedAt))}`);
         return bundle;
     });

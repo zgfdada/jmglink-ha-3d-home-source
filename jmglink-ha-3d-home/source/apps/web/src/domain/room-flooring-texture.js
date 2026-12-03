@@ -159,13 +159,18 @@ function boardSurface(ctx, material, entry, motif, w, h, random) {
   }
 }
 
-function drawPiece(ctx, material, entry, w, h, seed) {
+function drawPiece(ctx, material, entry, w, h, seed, image) {
   const random = randomSequence(seed);
   ctx.save();
   const joint = material === "wood" ? 0.9 : 1.7;
   ctx.beginPath();
   ctx.rect(joint / 2, joint / 2, w - joint, h - joint);
   ctx.clip();
+  if (image) {
+    ctx.drawImage(image, 0, 0, w, h);
+    ctx.restore();
+    return;
+  }
   const originalColor = palettes[material]?.[entry.id];
   ctx.fillStyle = originalColor ?? entry.color;
   ctx.fillRect(0, 0, w, h);
@@ -269,7 +274,7 @@ function continuousSurface(ctx, size, entry) {
   ctx.putImageData(image, 0, 0);
 }
 
-function drawBoardAtlas(canvas, ctx, finish, entry, layout) {
+function drawBoardAtlas(canvas, ctx, finish, entry, layout, image) {
   const { material, style } = finish;
   const wood = material === "wood";
   ctx.fillStyle = style === "dark" ? "#39383a" : wood ? "#856c53" : "#98958c";
@@ -284,17 +289,17 @@ function drawBoardAtlas(canvas, ctx, finish, entry, layout) {
   const seedOffset = palettes[material]?.[style] ? 0 : parseInt(entry.color.slice(1), 16);
   layout.boards.forEach((board, i) => {
     piece.clearRect(0, 0, brush.width, brush.height);
-    drawPiece(piece, material, entry, brush.width, brush.height, seedOffset + 317 + i * 7229);
+    drawPiece(piece, material, entry, brush.width, brush.height, seedOffset + 317 + i * 7229, image);
     drawWrappedBoard(ctx, brush, board, layout, canvas.width / layout.widthCm, canvas.height / layout.heightCm);
   });
   return true;
 }
 
-function patternArtwork(finish, layout) {
+function patternArtwork(finish, layout, image) {
   const { material, style, pattern } = finish;
   const diagonal = pattern === "herringbone" || pattern === "chevron";
   const aspect = layout.widthCm / layout.heightCm;
-  const key = [material, style, pattern, diagonal ? aspect : ""].join(":");
+  const key = [material, style, pattern, diagonal ? aspect : "", image ? finish.textureId : ""].join(":");
   if (artwork.has(key)) {
     const source = artwork.get(key);
     artwork.delete(key);
@@ -306,15 +311,17 @@ function patternArtwork(finish, layout) {
   const catalog = FLOOR_MATERIALS.find(item => item.id === material);
   const entry = catalog.styles.find(item => item.id === style);
   if (catalog.continuous) {
-    canvas.width = canvas.height = 128;
+    canvas.width = canvas.height = image ? 512 : 128;
   } else {
     canvas.width = diagonal ? Math.max(64, Math.round(512 * Math.min(1, aspect))) : material === "wood" ? 512 : 256;
     canvas.height = diagonal ? Math.max(64, Math.round(512 * Math.min(1, 1 / aspect))) : 256;
   }
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  if (catalog.continuous) continuousSurface(ctx, canvas.width, entry);
-  else if (!drawBoardAtlas(canvas, ctx, finish, entry, layout)) return null;
+  if (catalog.continuous) {
+    if (image) ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    else continuousSurface(ctx, canvas.width, entry);
+  } else if (!drawBoardAtlas(canvas, ctx, finish, entry, layout, image)) return null;
   let url;
   const roughness = catalog.continuous ? (entry.motif === "resin" ? 0.34 : 0.76) : undefined;
   const source = { canvas, roughness, get url() { return url ??= canvas.toDataURL("image/png"); } };
@@ -323,14 +330,14 @@ function patternArtwork(finish, layout) {
   return source;
 }
 
-export function floorPatternTile(value) {
+export function floorPatternTile(value, image) {
   const finish = normalizeFloorFinish(value);
   if (!finish) return null;
-  const key = [finish.material, finish.style, finish.pattern, finish.lengthCm, finish.widthCm, finish.rotationDeg].join(":");
+  const key = [finish.material, finish.style, finish.pattern, finish.lengthCm, finish.widthCm, finish.rotationDeg, image ? finish.textureId : ""].join(":");
   const active = liveFinishes.get(value);
   if (active?.key === key) return active.tile;
   const layout = floorPatternLayout(finish);
-  const source = patternArtwork(finish, layout);
+  const source = patternArtwork(finish, layout, image);
   if (!source) return null;
   const tile = {
     canvas: source.canvas,

@@ -41,7 +41,7 @@ test("cabinet solids, doors, drawer fronts and hardware receive the correct inde
     cabinetCaseProfiles, cabinetOutwardSign, getCabinetFinishStyle,
     t: { jsx, jsxs: jsx, Fragment: "fragment" }, explicitColor: null,
     u: "#aaaaaa", h: "#777777", m: "#555555", a: false, i: false, r: false,
-    qe: color => color, cabinetSurfaceProps };
+    qe: color => color, cabinetSurfaceProps, bodyMap: undefined, doorMap: undefined };
   const render = new Function("e", ...Object.keys(bindings), "return " + block);
   const body = {material: "wood", color: "#654321"};
   const doors = {material: "lacquer", color: "#123456"};
@@ -67,6 +67,24 @@ test("cabinet solids, doors, drawer fronts and hardware receive the correct inde
   const profiles = flatten(render(framed, ...Object.values(bindings))).filter(node => node.type === "profile");
   assert.equal(profiles.filter(node => node.props.motif === "moulded" && node.props.materialProps.color === "#aabbcc").length, 4);
   assert.ok(profiles.some(node => node.props.motif === "shaker" && node.props.materialProps.color === "#443322"));
+
+  const bodyMap = new THREE.Texture(), doorMap = new THREE.Texture();
+  const loaded = {...bindings, bodyMap, doorMap};
+  const cabinetFinishes = {
+    body: {textureId: "tex-" + "1".repeat(64), material: "wood"},
+    doors: {textureId: "tex-" + "2".repeat(64), material: "metal", color: "#c1a185"},
+  };
+  for (const cabinetStyle of ["tall", "shelf", "bedside"]) {
+    const parts = flatten(render({...framed, cabinetStyle, cabinetFinishes}, ...Object.values(loaded)));
+    assert.ok(parts.some(node => node.type === "meshPhysicalMaterial" && node.props.map === bodyMap && node.props.color === "#ffffff"));
+    const faces = parts.filter(node => node.type === "box" && node.props.cabinetSurface);
+    assert.ok(faces.length > 0);
+    for (const face of faces) {
+      const props = cabinetSurfaceProps(face.props.cabinetSurface, face.props.cabinetMap);
+      assert.equal(props.map, cabinetStyle === "shelf" ? bodyMap : doorMap);
+      assert.equal(props.color, cabinetStyle === "shelf" ? "#ffffff" : "#c1a185");
+    }
+  }
 });
 
 test("case trim follows the outside of either winding and skips the door fronts", () => {

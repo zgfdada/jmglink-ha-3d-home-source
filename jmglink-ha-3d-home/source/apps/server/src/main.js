@@ -29,6 +29,7 @@ import { ProjectStore } from "./projects/ProjectStore.js";
 import { registerHaRoutes } from "./routes/haRoutes.js";
 import { registerDevicePlatformRoutes } from "./routes/devicePlatformRoutes.js";
 import { registerProjectRoutes } from "./routes/projectRoutes.js";
+import { registerTextureLibraryRoutes } from "./routes/textureLibrary.js";
 import { ClientGateway } from "./websocket/clientGateway.js";
 import { VoiceAssistant, registerVoiceAssistantRoutes } from "./voice-assistant/VoiceAssistant.js";
 import { registerSkillPackageRoutes } from "./voice-assistant/SkillPackages.js";
@@ -76,6 +77,7 @@ app.log.info(
   "Runtime configuration loaded",
 );
 const projectStore = await ProjectStore.create(config.dataDir);
+registerTextureLibraryRoutes(app, projectStore.textureLibrary);
 const sidebarStore = await SidebarStore.create(config.dataDir);
 let sidebarChanged = () => {};
 await registerSidebarRoutes(app, sidebarStore, projectStore, () => sidebarChanged());

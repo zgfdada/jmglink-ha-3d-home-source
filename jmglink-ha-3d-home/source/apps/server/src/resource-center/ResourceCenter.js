@@ -1,3 +1,4 @@
+import {prepareTextureEntry, installTextureResource} from './texture-resources.js';
 import {registerCatalogPage} from './catalog-page.js';
 import {installPortableResource} from './install-portable.js';
 import {ADDITIONAL_TYPES,buildPortableSource,portableSourceKey,portableSyncSources,requireStandaloneResource,samePortableSnapshot} from './portable-resources.js';
@@ -6,7 +7,7 @@ import {mkdir,readFile,writeFile,rename} from 'node:fs/promises';
 import path from 'node:path';
 import {Readable} from 'node:stream';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
-import {FORMAT,HASH,RESOURCE,VERSION,LIMITS,fail,sha256,canonical,validateManifest,validateEntry,validateModelBytes,portableWidget,portableModel,resourceContentHash} from '../../../../packages/resource-protocol/index.js';
+import {isTextureType as isTextureResource, MAX_TEXTURE_BYTES, FORMAT,HASH,RESOURCE,VERSION,LIMITS,fail,sha256,canonical,validateManifest,validateEntry,validateModelBytes,portableWidget,portableModel,resourceContentHash} from '../../../../packages/resource-protocol/index.js';
 import {normalizeModelTemplate} from '../device-platform/devicePlatformSchema.js';
 import {normalizeSidebar} from '../../../../packages/schema/src/sidebar.js';
 import {defaultResourceSharing,normalizeResourceSharing} from '../../../../packages/schema/src/resource-sharing.js';
@@ -70,7 +71,9 @@ export class ResourceCenter {
       return {silentUpload:value};
     });
   }
-  status(){return {silentUpload:this.silentUpload===true,configured:!!this.origin,origin:this.origin,loggedIn:!!(this.session&&this.session.expiresAt>this.clock()),defaultUserEnabled:this.defaultUser,isDefaultUser:!!this.session?.isDefault,defaultUserError:this.defaultUserError,user:this.session?.user||null,syncJobs:Object.values(this.outbox).filter(j=>(!j.origin||j.origin===this.origin)).map(({id,name,state,error,version,owner})=>({id,name,state,error,version,owner})),installations:Object.values(this.installations).filter(i=>i.origin===this.origin)};}
+  status(){
+    const textures = new Set(this.projects?.textureLibrary?.list().map(t=>t.id));
+    return {silentUpload:this.silentUpload===true,configured:!!this.origin,origin:this.origin,loggedIn:!!(this.session&&this.session.expiresAt>this.clock()),defaultUserEnabled:this.defaultUser,isDefaultUser:!!this.session?.isDefault,defaultUserError:this.defaultUserError,user:this.session?.user||null,syncJobs:Object.values(this.outbox).filter(j=>(!j.origin||j.origin===this.origin)).map(({id,name,state,error,version,owner})=>({id,name,state,error,version,owner})),installations:Object.values(this.installations).filter(i=>i.origin===this.origin&&(!isTextureResource(i.type)||textures.has(i.localId)))};}
   async installationKey(){
     const file=path.join(this.directory,'installation.key');
     try{return await readFile(file,'utf8');}
@@ -98,8 +101,8 @@ export class ResourceCenter {
   async request(route,{method='GET',body,anonymous=false,binary=false,stream=false,signal,limit=2*1024*1024}={}){
     if(!this.origin)fail('请先配置 HA3D_RESOURCE_CENTER_URL',503,'not_configured');
     if(!route.startsWith('/v1/')||route.includes('://'))fail('资源中心接口无效');
-    const catalogRead = method === 'GET' && /^\/v1\/(?:resources(?:[/?]|$)|(?:blobs|previews)\/)/.test(route);
-    if (catalogRead && !this.status().loggedIn) anonymous = true;
+    const catalogRead = method === 'GET' && /^\/v1\/(?:resources(?:[/?]|$)|(?:blobs|previews|texture-previews)\/)/.test(route);
+    if (catalogRead && !(this.session?.expiresAt>this.clock())) anonymous = true;
     if(!anonymous&&(!this.session||this.session.expiresAt<=this.clock()))fail('请先登录资源中心',401,'not_logged_in');
     const requestSession=this.session;
     let response;
@@ -151,7 +154,9 @@ export class ResourceCenter {
     requireStandaloneResource(input.type,input.sourceKind);
     if(!offline&&!this.session?.user)fail('请先登录资源中心',401);
     let entry,asset=null,extraAssets=[];
-    if(input.type==='model'){
+    if(isTextureResource(input.type)){
+      entry=await prepareTextureEntry(this.projects?.textureLibrary,input);
+    }else if(input.type==='model'){
       const model=sourceSnapshot||this.platform.getModelTemplates().find(m=>m.id===input.sourceId);if(!model)fail('模型不存在',404);
       const file=assetSnapshot===undefined?await this.platform.exportModelAsset(model):assetSnapshot;
       if(model.source?.type==='upload'&&!file)fail('模型文件缺失');
@@ -161,7 +166,7 @@ export class ResourceCenter {
       const scope=this.scope(input.projectId,input.floorId),w=sourceSnapshot||this.sidebars.get(scope).draft.widgets.find(w=>w.id===input.sourceId);if(!w)fail('侧栏控件不存在',404);
       entry=portableWidget(clean(w));
     }else if(ADDITIONAL_TYPES.includes(input.type)){const source=sourceSnapshot||await buildPortableSource(this,input);entry=source.entry;extraAssets=source.assets;}else fail('不支持的资源类型',422);
-    const entryPath=({model:'model.json','sidebar-widget':'widget.json','device-control':'control.json',motion:'motion.json','device-project':'device.json'})[input.type],entryBytes=jsonBytes(entry);
+    const entryPath=isTextureResource(input.type)?'texture.json':({model:'model.json','sidebar-widget':'widget.json','device-control':'control.json',motion:'motion.json','device-project':'device.json'})[input.type],entryBytes=jsonBytes(entry);
     const sourceIdentity=ADDITIONAL_TYPES.includes(input.type)?(input.sourceKind||'')+':'+input.sourceId:input.sourceId;
     const identity=sha256(canonical([this.origin,author,input.type,sourceIdentity,input.type==='sidebar-widget'?this.scope(input.projectId,input.floorId):'']));
     const localIdentity=sha256(canonical(['automatic',input.type,sourceIdentity,input.type==='sidebar-widget'?this.scope(input.projectId,input.floorId):'']));
@@ -186,7 +191,7 @@ export class ResourceCenter {
       if(bytes.length>512*1024||!(match[1]==='image/png'?bytes.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex')):bytes[0]===255&&bytes[1]===216&&bytes[2]===255))fail('预览图内容无效');
       preview=match[1]==='image/png'?'preview.png':'preview.jpg';objects.push({path:preview,mediaType:match[1],bytes});
     }
-    const manifest=validateManifest({...(input.product!==undefined?{product:input.product}:{}),...preview?{preview}:{},format:FORMAT,resource,type:input.type,version:input.version,parent,name:input.name||entry.model?.name||entry.widget?.name||entry.control?.name||entry.panel?.name||entry.motion?.name||entry.project?.name,description:input.description||'',license:input.license||'GPL-3.0-only',changelog:input.changelog||'',compatibility:{protocol:1},entry:entryPath,files:objects.map(f=>({path:f.path,sha256:sha256(f.bytes),size:f.bytes.length,mediaType:f.mediaType})),dependencies:[],bindings:input.type!=='sidebar-widget'?[]:[{key:'primary',kind:'entity',domains:entry.widget.entityDomain?[entry.widget.entityDomain]:[],multiple:true,required:false}],permissions:input.type!=='sidebar-widget'?[]:entry.widget.actions?.length?['entities.read','actions.invoke']:['entities.read']});
+    const manifest=validateManifest({...(input.product!==undefined?{product:input.product}:{}),...preview?{preview}:{},format:FORMAT,resource,type:input.type,version:input.version,parent,name:input.name||entry.name||entry.model?.name||entry.widget?.name||entry.control?.name||entry.panel?.name||entry.motion?.name||entry.project?.name,description:input.description||'',license:input.license||'GPL-3.0-only',changelog:input.changelog||'',compatibility:{protocol:1},entry:entryPath,files:objects.map(f=>({path:f.path,sha256:sha256(f.bytes),size:f.bytes.length,mediaType:f.mediaType})),dependencies:[],bindings:input.type!=='sidebar-widget'?[]:[{key:'primary',kind:'entity',domains:entry.widget.entityDomain?[entry.widget.entityDomain]:[],multiple:true,required:false}],permissions:input.type!=='sidebar-widget'?[]:entry.widget.actions?.length?['entities.read','actions.invoke']:['entities.read']});
     validateEntry(manifest,entryBytes);
     if(this.publications[identity]!==slug||(offline&&this.publications[localIdentity]!==slug)){this.publications[identity]=slug;if(offline)this.publications[localIdentity]=slug;await this.persistPublications();}
     const id=randomUUID();for(const [key,value]of this.prepared)if(value.expiresAt<=this.clock())this.prepared.delete(key);
@@ -560,6 +565,7 @@ export class ResourceCenter {
     if(!RESOURCE.test(input.resource)||!VERSION.test(input.version)||!HASH.test(input.manifestSha256))fail('安装请求无效');
     const release=await this.request(`/v1/resources/${input.resource}/${input.version}`),manifest=validateManifest(release.manifest);
     if(manifest.resource!==input.resource||manifest.version!==input.version||sha256(canonical(manifest))!==input.manifestSha256||release.manifestSha256!==input.manifestSha256)fail('资源版本清单不匹配',409);
+    if(isTextureResource(manifest.type))return installTextureResource(this,input,release);
     if(ADDITIONAL_TYPES.includes(manifest.type))return this.installAdditional(input,release);
     if(manifest.dependencies.length)fail('第一阶段安装器暂不支持带依赖的组合资源',422,'dependencies_not_supported');
     const scope=manifest.type==='sidebar-widget'?this.scope(input.projectId,input.floorId):'';
@@ -657,6 +663,12 @@ export async function registerResourceCenterRoutes(app,store){
   });
   app.get('/api/resource-center/submissions',async req=>{
     const p=new URLSearchParams();if(req.query.offset!==undefined)p.set('offset',String(req.query.offset));return store.request('/v1/submissions?'+p);
+  });
+  app.get('/api/resource-center/texture-preview/:hash',async(req,reply)=>{
+    if(!HASH.test(req.params.hash))fail('纹理预览标识无效');
+    const bytes=await store.request('/v1/texture-previews/'+req.params.hash,{binary:true,limit:MAX_TEXTURE_BYTES});
+    const mime=bytes[0]===137?'image/png':bytes[0]===255?'image/jpeg':'image/webp';
+    return reply.header('Cache-Control','no-store').header('X-Content-Type-Options','nosniff').type(mime).send(bytes);
   });
   app.get('/api/resource-center/preview/:hash',async(req,reply)=>{
     if(!HASH.test(req.params.hash))fail('预览摘要无效');
