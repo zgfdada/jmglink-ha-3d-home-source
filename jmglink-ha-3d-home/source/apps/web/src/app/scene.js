@@ -3685,6 +3685,7 @@ function Rn({
     w = Ps(e),
     b = ue(),
     style = L.useContext(HomeStyleOverrides),
+    original = n && b === "original",
     j = b === "cartoon" && n,
     x = b === "cream" && n,
     k = ge(o, i),
@@ -3764,7 +3765,17 @@ function Rn({
         },
         children: [
           t.jsx("shapeGeometry", { args: [y] }),
-          j
+          original
+            ? t.jsx("meshBasicMaterial", {
+                color: a || c ? (tile ? surfaceColor : E) : style?.floor ?? (tile ? "#ffffff" : Te(s, e.floorMaterialId, "#c9a675")),
+                children: floorMap,
+                toneMapped: false,
+                fog: false,
+                polygonOffset: true,
+                polygonOffsetFactor: -1,
+                polygonOffsetUnits: -1,
+              }, materialKey)
+            : j
             ? t.jsx("meshToonMaterial", {
                 color: surfaceColor,
                 children: floorMap,
@@ -4027,7 +4038,7 @@ function Hn({
     const M = r / 2 + (o ? 0.026 : 0.004),
       p = i === "shade",
       P = (e.windowStyle === "floor_to_ceiling" ? 0 : e.bottom) + e.height / 2,
-      T = o
+      T = o && l === "original" ? "#ffffff" : o
         ? $(h.wallColor, h.glow, p ? 0.28 : 0.18)
         : n === "night"
           ? "#b2cdf3"
@@ -11919,6 +11930,7 @@ function _a({
     ambientScale = daylight === undefined ? 1 : 0.22 + sunlight * 0.78,
     directScale = daylight === undefined ? 1 : 0.1 + sunlight * 0.9,
     p = f === "night",
+    original = u && b === "original",
     v = b === "cartoon" && u,
     P = b === "cream" && u,
     T = L.useMemo(() => at(f, w, b), [w, f, b]),
@@ -11954,19 +11966,19 @@ function _a({
   const sceneLighting = [
         t.jsx("ambientLight", {
           intensity: (v ? 0.72 : P ? 0.54 : I ? 0.56 : u ? 0.58 : 0.76) * S * ambientScale,
-          color: v ? "#fff2df" : P ? "#fff4e4" : I ? "#a8b5dc" : "#edf4ff",
+          color: original ? "#ffffff" : v ? "#fff2df" : P ? "#fff4e4" : I ? "#a8b5dc" : "#edf4ff",
         }),
         t.jsx("hemisphereLight", {
           args: [
-            v ? "#fff4df" : P ? "#fff8ed" : I ? "#c3ceee" : "#f5f8ff",
-            v ? "#7fa5c4" : P ? "#b9aa93" : I ? "#050817" : "#647b9a",
+            original ? "#ffffff" : v ? "#fff4df" : P ? "#fff8ed" : I ? "#c3ceee" : "#f5f8ff",
+            original ? "#aaaaaa" : v ? "#7fa5c4" : P ? "#b9aa93" : I ? "#050817" : "#647b9a",
             (v ? 1.08 : P ? 0.82 : I ? 0.78 : u ? 0.82 : 1.2) * S * ambientScale,
           ],
         }),
         lightSettings.enabled!==false && t.jsx("directionalLight", {
           ref:attachSun,position: sunPosition,
           target: sunTarget,
-          color: moonActive ? "#b8ccff" : v ? "#fff0cc" : P ? "#fff2d8" : I ? "#e4eaff" : "#ffffff",
+          color: original ? "#ffffff" : moonActive ? "#b8ccff" : v ? "#fff0cc" : P ? "#fff2d8" : I ? "#e4eaff" : "#ffffff",
           intensity: celestialIntensity((solarActive && !solar.aboveHorizon ? 0 : 1) * (v ? 1.44 : P ? 1.28 : I ? 0.96 : u ? 0.88 : 1.8) * F * directScale, moon.intensity, moonActive, lightSettings),
           castShadow: R.shadows && (moonActive || !solarActive || solar.aboveHorizon),
           "shadow-mapSize": R.shadowMapSize,
@@ -11982,7 +11994,7 @@ function _a({
           !v &&
           t.jsx("directionalLight", {
             position: [-7, 7, -8],
-            color: T.glow,
+            color: original ? "#ffffff" : T.glow,
             intensity: (I ? 0.26 : 0.18) * S,
           }),
         u &&
@@ -11990,7 +12002,7 @@ function _a({
           !v &&
           t.jsx("pointLight", {
             position: [-8, 5.8, 5],
-            color: T.glow,
+            color: original ? "#ffffff" : T.glow,
             intensity: (I ? 1.35 : 0.72) * S * ambientScale,
             distance: 22,
           }),
@@ -12023,7 +12035,7 @@ function _a({
           W &&
           t.jsx("pointLight", {
             position: [4, 3.2, -2],
-            color: T.glow,
+            color: original ? "#ffffff" : T.glow,
             intensity: w === "security" ? 1.7 : 2.15,
             distance: 10,
           }),

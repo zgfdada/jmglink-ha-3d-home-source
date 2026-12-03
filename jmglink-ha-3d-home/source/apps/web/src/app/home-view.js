@@ -1865,6 +1865,7 @@ const es = "ha3d.home.sceneQuality",
     { key: "glass", label: "玻璃", short: "璃" },
     { key: "cartoon", label: "卡通", short: "漫" },
     { key: "cream", label: "奶油", short: "奶" },
+    { key: "original", label: "原色", short: "原" },
   ],
   gn = new Set(ue.map((t) => t.key)),
   Pt = { clear: Kt, fog: ba, rain: ja, snow: ka, storm: va, wind: qs };
