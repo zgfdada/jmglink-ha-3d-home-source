@@ -640,8 +640,8 @@
   background: #ffd08a24;
 }
 .scene-device-status-chip.chip-washer-running {
-  min-width: 176px;
-  max-width: min(250px, 70vw);
+  min-width: 0;
+  max-width: 188px;
 }
 .custom-control-choices.is-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -650,4 +650,26 @@
   white-space: normal;
   overflow: visible;
   line-height: 1.35;
+}
+
+
+.scene-device-status-chip {
+  width: max-content;
+  min-width: 0;
+  max-width: 188px;
+  padding: 5px 7px;
+  grid-template-columns: 6px minmax(0, 1fr);
+  gap: 1px 6px;
+  border-radius: 9px;
+}
+.scene-device-status-chip i {
+  width: 5px;
+  height: 5px;
+}
+.scene-device-status-chip span {
+  max-width: 160px;
+  line-height: 1.25;
+}
+.scene-device-status-chip strong {
+  line-height: 1.3;
 }

@@ -8279,6 +8279,7 @@ function ni({
   return t.jsxs(le, {
     position: [0, o, 0.04],
     center: !0,
+    distanceFactor: 12,
     zIndexRange: ve,
     className: `scene-device-status-chip chip-${e.kind} ${n ? "chip-warning" : ""} ${runtime?.running ? "chip-washer-running" : ""}`,
     children: [

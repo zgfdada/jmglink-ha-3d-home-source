@@ -3123,7 +3123,7 @@ function Qn({
             shadowIntensity,
             celestialSettings,
             ...sky.lighting,
-            homeSky: !lightSettingsOpen && walkthrough.mode === 'idle' ? {day,tracks,bodies:sky.bodies,north:northAngle,onPreview:setPreviewTime} : undefined,
+            homeSky: celestialSettings.showTracks !== false && !lightSettingsOpen && walkthrough.mode === 'idle' ? {day,tracks,bodies:sky.bodies,north:northAngle,onPreview:setPreviewTime} : undefined,
             wallMode: "full",
             wallThicknessScale: 0.56,
             presentation: !0,

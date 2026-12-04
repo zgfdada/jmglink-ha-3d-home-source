@@ -4,7 +4,7 @@ import {normalizeCelestialSettings,celestialIntensity,readCelestialSettings,stor
 import {readFile} from 'node:fs/promises';
 
 test('日光、月光增益独立，零值关闭光强，默认保持原值',()=>{
-  assert.deepEqual(normalizeCelestialSettings(),{sunIntensity:1,moonIntensity:1,roofOcclusion:true,wallOpacity:0.55,starfield:true});
+  assert.deepEqual(normalizeCelestialSettings(),{showTracks:true,sunIntensity:1,moonIntensity:1,roofOcclusion:true,wallOpacity:0.55,starfield:true});
   const settings={sunIntensity:2,moonIntensity:10,roofOcclusion:false};
   assert.equal(celestialIntensity(.8,.06,false,settings),1.6);
   assert.equal(celestialIntensity(.8,.06,true,settings),.6);
@@ -12,7 +12,7 @@ test('日光、月光增益独立，零值关闭光强，默认保持原值',()=
   assert.equal(celestialIntensity(.8,0,true,settings),0);
   assert.equal(celestialIntensity(.8,.06,true,{moonIntensity:0}),0);
   assert.equal(celestialIntensity(.8,.06,false,{sunIntensity:0}),0);
-  assert.deepEqual(normalizeCelestialSettings({sunIntensity:9,moonIntensity:Infinity,roofOcclusion:false}),{sunIntensity:3,moonIntensity:1,roofOcclusion:false,wallOpacity:0.55,starfield:true});
+  assert.deepEqual(normalizeCelestialSettings({sunIntensity:9,moonIntensity:Infinity,roofOcclusion:false}),{showTracks:true,sunIntensity:3,moonIntensity:1,roofOcclusion:false,wallOpacity:0.55,starfield:true});
 });
 test('照明偏好保留屋顶关闭与零强度，损坏或受限存储安全降级',()=>{
   const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
@@ -20,7 +20,10 @@ test('照明偏好保留屋顶关闭与零强度，损坏或受限存储安全�
     let stored=null;
     Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>stored,setItem:(key,value)=>{stored=value;}}});
     storeCelestialSettings({sunIntensity:0,moonIntensity:15,roofOcclusion:false,wallOpacity:0.55,starfield:true});
-    assert.deepEqual(readCelestialSettings(),{sunIntensity:0,moonIntensity:15,roofOcclusion:false,wallOpacity:0.55,starfield:true});
+    assert.deepEqual(readCelestialSettings(),{showTracks:true,sunIntensity:0,moonIntensity:15,roofOcclusion:false,wallOpacity:0.55,starfield:true});
+    storeCelestialSettings({showTracks:false});
+    assert.equal(readCelestialSettings().showTracks,false);
+    assert.equal(celestialIntensity(.8,.06,false,readCelestialSettings()),.8);
     stored='null';assert.equal(readCelestialSettings().moonIntensity,1);
     stored='{bad';assert.equal(readCelestialSettings().roofOcclusion,true);
     Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){throw new Error('blocked');}});
