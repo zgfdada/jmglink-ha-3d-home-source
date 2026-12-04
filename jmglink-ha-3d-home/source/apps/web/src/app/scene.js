@@ -3769,9 +3769,11 @@ function Rn({
         children: [
           t.jsx("shapeGeometry", { args: [y] }),
           original
-            ? t.jsx("meshBasicMaterial", {
+            ? t.jsx("meshStandardMaterial", {
                 color: a || c ? (tile ? surfaceColor : E) : style?.floor ?? (tile ? "#ffffff" : Te(s, e.floorMaterialId, "#c9a675")),
                 children: floorMap,
+                roughness: tile?.roughness ?? 0.72,
+                metalness: 0,
                 toneMapped: false,
                 fog: false,
                 polygonOffset: true,
@@ -11995,7 +11997,7 @@ function _a({
           castShadow: R.shadows && (moonActive || !solarActive || solar.aboveHorizon),
           "shadow-mapSize": R.shadowMapSize,
           ...SUN_SHADOW_PROPS,
-          "shadow-intensity": normalizeShadowIntensity(shadowIntensity) * (moonActive ? 0.35 : 1),
+          "shadow-intensity": normalizeShadowIntensity(shadowIntensity),
           children: t.jsx("orthographicCamera", {
             attach: "shadow-camera",
             args: [-16, 16, 16, -16, SUN_SHADOW_PROPS['shadow-camera-near'], SUN_SHADOW_PROPS['shadow-camera-far']],

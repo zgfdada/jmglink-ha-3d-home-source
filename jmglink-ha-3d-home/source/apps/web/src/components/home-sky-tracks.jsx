@@ -5,6 +5,8 @@ import {skyVector} from '../domain/home-sky.js';
 import {drawBody} from '../domain/sky-icon.js';
 import {ignoreSceneEffectRaycast} from '../domain/scene-picking.js';
 
+import {installSkyTrackGestures} from '../domain/sky-track-gestures.js';
+
 const arcColors=[0xc48122,0x607eaa];
 function makeIcon(label) {
   const canvas=document.createElement('canvas');canvas.width=canvas.height=96;
@@ -18,7 +20,7 @@ function makeIcon(label) {
   return map;
 }
 
-export default function HomeSkyTracks({tracks,bodies,north,day,onPreview,radius}) {
+export default function HomeSkyTracks({tracks,bodies,north,day,onPreview,onResetTime,onNorthChange,onResetNorth,radius}) {
   const {camera,gl,invalidate}=useThree();
   const group=React.useRef(null), maps=React.useMemo(()=>['日','月','北'].map(makeIcon),[]);
   const lines=React.useMemo(()=>tracks.map(track=>{
@@ -35,47 +37,58 @@ export default function HomeSkyTracks({tracks,bodies,north,day,onPreview,radius}
   React.useLayoutEffect(()=>{
     drawBody(maps[1].image,bodies[1]);maps[1].needsUpdate=true;invalidate();
   },[bodies,maps,invalidate]);
+  // Keep the gesture installed while time/north changes during dragging.
+  const latest=React.useRef(null);
+  latest.current={lines,bodies,north,day,onPreview,onResetTime,onNorthChange,onResetNorth};
   React.useEffect(()=>{
     const canvas=gl.domElement, projected=new THREE.Vector3();
-    let drag=null;
-    function nearest(event,index=null) {
-      const rect=canvas.getBoundingClientRect();let best=null;
+    function hitTest(event,kind=null){
+      if(!group.current)return null;
+      const state=latest.current,rect=canvas.getBoundingClientRect();
       group.current.updateWorldMatrix(true,false);
-      lines.forEach(({samples},i)=>{
-        if(index!==null&&i!==index)return;
-        for(const {minute,position} of samples){
-          projected.copy(position).applyMatrix4(group.current.matrixWorld).project(camera);
-          if(projected.z < -1||projected.z>1)continue;
-          const dx=rect.left+(projected.x+1)*rect.width/2-event.clientX,dy=rect.top+(1-projected.y)*rect.height/2-event.clientY;
-          const distance=dx*dx+dy*dy;
-          if(!best||distance<best.distance)best={index:i,minute,distance};
+      function distance(position){
+        projected.copy(position).applyMatrix4(group.current.matrixWorld).project(camera);
+        if(projected.z < -1||projected.z>1)return Infinity;
+        return Math.hypot(rect.left+(projected.x+1)*rect.width/2-event.clientX,rect.top+(1-projected.y)*rect.height/2-event.clientY);
+      }
+      if(kind===null){
+        // Markers take precedence at crossings: double click restores their mode.
+        const markers=[...state.bodies.map((body,i)=>({kind:i,body})),{kind:'north',body:{azimuth:0,elevation:0}}];
+        let marker=null;
+        for(const item of markers){
+          if(item.kind!=='north'&&item.body.elevation<=0)continue;
+          const d=distance(new THREE.Vector3(...skyVector(item.body,state.north)));
+          if(d<=22&&(!marker||d<marker.distance))marker={kind:item.kind,marker:true,distance:d};
         }
-      });return best;
+        if(marker)return marker;
+      }
+      let best=null;
+      function consider(hit,position){
+        const d=distance(position);
+        if(!best||d<best.distance)best={...hit,distance:d};
+      }
+      state.lines.forEach(({samples},i)=>{
+        if(kind!==null&&kind!==i)return;
+        samples.forEach(({minute,position})=>consider({kind:i,minute},position));
+      });
+      if(state.onNorthChange&&(kind===null||kind==='north')){
+        for(let angle=0;angle<360;angle++)consider({kind:'north',angle},new THREE.Vector3(...skyVector({azimuth:0,elevation:0},angle)));
+      }
+      return best&&(kind!==null||best.distance<=10)?best:null;
     }
-    function down(event){
-      if(!event.isPrimary||event.button!==0)return;
-      const hit=nearest(event);if(!hit||hit.distance>100)return;
-      event.stopImmediatePropagation();event.preventDefault();
-      drag={index:hit.index,pointer:event.pointerId};canvas.setPointerCapture(event.pointerId);
-      onPreview(day+hit.minute*60000);
-    }
-    function move(event){
-      if(drag?.pointer!==event.pointerId)return;
-      event.stopImmediatePropagation();const hit=nearest(event,drag.index);
-      if(hit)onPreview(day+hit.minute*60000);
-    }
-    function end(event){
-      if(drag?.pointer!==event.pointerId)return;
-      event.stopImmediatePropagation();drag=null;
-      if(canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);
-    }
-    const events={pointerdown:down,pointermove:move,pointerup:end,pointercancel:end,lostpointercapture:end};
-    Object.entries(events).forEach(([name,fn])=>canvas.addEventListener(name,fn,true));
-    return ()=>{
-      Object.entries(events).forEach(([name,fn])=>canvas.removeEventListener(name,fn,true));
-      if(drag&&canvas.hasPointerCapture(drag.pointer))canvas.releasePointerCapture(drag.pointer);
-    };
-  },[lines,camera,gl,onPreview,day]);
+    return installSkyTrackGestures(canvas,{
+      hitTest,
+      apply:hit=>{
+        const state=latest.current;
+        if(hit.kind==='north')state.onNorthChange?.(hit.angle);
+        else state.onPreview?.(state.day+hit.minute*60000);
+      },
+      reset:kind=>{
+        const state=latest.current;
+        if(kind==='north')state.onResetNorth?.();else state.onResetTime?.();
+      }
+    });
+  },[camera,gl]);
   function marker(index,position,size,visible=true){
     return <sprite key={index} visible={visible} renderOrder={9} position={position} scale={[size,size,1]} raycast={ignoreSceneEffectRaycast}>
       <spriteMaterial map={maps[index]} transparent depthTest={false} depthWrite={false} toneMapped={false}/>

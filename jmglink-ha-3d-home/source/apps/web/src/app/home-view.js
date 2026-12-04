@@ -2728,6 +2728,7 @@ function Qn({
     location = l.useMemo(()=>coordinates,[coordinates.latitude,coordinates.longitude,coordinates.label]),
     tracks = l.useMemo(()=>skyTracks(day,location),[day,location]),
     sky = l.useMemo(()=>homeSkyAt(s,solarClock,location,northAngle,previewTime===null),[s,solarClock,location,northAngle,previewTime]),
+    liveSky = l.useMemo(()=>homeSkyAt(s,liveClock,location,northAngle,true),[s,liveClock,location,northAngle]),
     T = "overview",
     [E, G] = l.useState(!1),
     [ee, I] = l.useState(!1),
@@ -2796,11 +2797,6 @@ function Qn({
     bs = t.dashboardWidgets ?? [],
     {daylight:lightLevel,theme:C} = homeAmbientState(ambientLight,sky.entities,solarClock);
   (l.useEffect(()=>{exitWalk();},[t.id,$,sceneSuspended]),l.useEffect(() => {
-    if (previewTime === null) return;
-    const timer = setTimeout(() => setPreviewTime(null), 30000);
-    return () => clearTimeout(timer);
-  }, [previewTime]),
-  l.useEffect(() => {
     const n = () => setSolarClock(Date.now());
     n();
     const m = window.setInterval(n, 6e4);
@@ -3123,7 +3119,7 @@ function Qn({
             shadowIntensity,
             celestialSettings,
             ...sky.lighting,
-            homeSky: celestialSettings.showTracks !== false && !lightSettingsOpen && walkthrough.mode === 'idle' ? {day,tracks,bodies:sky.bodies,north:northAngle,onPreview:setPreviewTime} : undefined,
+            homeSky: celestialSettings.showTracks !== false && !lightSettingsOpen && walkthrough.mode === 'idle' ? {day,tracks,bodies:sky.bodies,north:northAngle,onPreview:setPreviewTime,onResetTime:()=>{setSolarClock(Date.now());setPreviewTime(null)},onNorthChange:value=>setNorthPreview({projectId:t.id,value}),onResetNorth:()=>setNorthPreview(null)} : undefined,
             wallMode: "full",
             wallThicknessScale: 0.56,
             presentation: !0,
@@ -3248,9 +3244,9 @@ function Qn({
               }),
             ],
           }), discussionOpen && e.jsx(DiscussionDialog,{onClose:()=>setDiscussionOpen(false)}), systemConfigTab && e.jsx(SystemConfig,{initialTab:systemConfigTab,onClose:()=>setSystemConfigTab(null)}), lightSettingsOpen && e.jsx(AmbientStudio,{
-            sceneHost, setStudioScene, project:xe, floorId:Oe?.id, entities:isolatedEntities, simulateAction, solarEntities:sky.entities, solarClock, showAllFloors,
+            sceneHost, setStudioScene, project:xe, floorId:Oe?.id, entities:isolatedEntities, simulateAction, solarEntities:liveSky.entities, solarClock:liveClock, initialPreviewTime:previewTime, initialNorthAngle:northAngle, onPreviewTime:setPreviewTime, onResetTime:()=>{setSolarClock(Date.now());setPreviewTime(null)}, showAllFloors,
             sceneProps:{quality:g,visualStyle:palette.visualStyle,styleOverrides:palette.colors,weather:U,presentationMode:T},
-            values:{ambientLight,orbit,celestialSettings,shadowIntensity,northAngle,furnitureColor,furnitureColorFill,backgroundImage},
+            values:{ambientLight,orbit,celestialSettings,shadowIntensity,northAngle:t.northAngle??0,furnitureColor,furnitureColorFill,backgroundImage},
             close:()=>setLightSettingsOpen(false),
             commit:async (draft,original)=>{
               if(draft.northAngle!==original.northAngle){

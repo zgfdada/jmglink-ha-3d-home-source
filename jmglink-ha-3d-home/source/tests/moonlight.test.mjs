@@ -34,5 +34,5 @@ test('隐藏屋顶不会被描边替代材质画成实体面，月光复用现�
   assert.match(source,/g.colorWrite === !1 \|\| g.wireframe === !0/);
   assert.match(source,/colorWrite: false, depthWrite: false/);
   assert.match(source,/moon.intensity, moonActive, lightSettings/);
-  assert.match(source,/moonActive \? 0.35 : 1/);
+  assert.doesNotMatch(source,/moonActive \? 0.35 : 1/);
 });
