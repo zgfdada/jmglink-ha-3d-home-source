@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import * as THREE from "three";
 import { FLOOR_MATERIALS } from "../packages/schema/src/room-flooring.js";
 import { floorPatternLayout, floorPatternTile } from "../apps/web/src/domain/room-flooring-texture.js";
+import {polishedFloorSurface} from '../apps/web/src/domain/polished-floor.js';
 
 // Record drawing commands instead of depending on a browser or a native canvas
 // binding. This also distinguishes truly different artwork from extra labels.
@@ -252,6 +253,7 @@ test("editor and home rotate the shared flooring repeat in world metres across a
     return memos[i].value;
   };
   const bindings = {
+    polishedFloorSurface,
     surfaceOwner: (kind, item) => ({kind, objectId:item.id}),
     t: { jsx, jsxs: jsx }, L: { useMemo, useContext: () => null },
     Xa: THREE, Le: THREE.Shape, Ps: () => [0, 0], floorPatternTile, useLocalTextureImage: () => undefined,

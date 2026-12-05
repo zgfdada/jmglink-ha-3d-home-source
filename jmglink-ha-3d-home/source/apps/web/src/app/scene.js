@@ -18,6 +18,7 @@ import HomeSkyTracks from "../components/home-sky-tracks.jsx";
 import OrbitStarfield from "../components/orbit-starfield.jsx";
 import {wallTintBlend} from "../domain/wall-appearance.js";
 import {floorPatternTile} from "../domain/room-flooring-texture.js";
+import {polishedFloorSurface} from "../domain/polished-floor.js";
 import {useEditorTextureLibrary, useLocalTextureImage} from "../domain/editor-textures.js";
 import {floorTexturePreference, tintedCabinetPart} from "../../../../packages/schema/src/texture-preferences.js";
 import {floorStackGap} from "../domain/floor-stack.js";
@@ -3668,13 +3669,11 @@ function Rn({
   presentationMode: i,
   highlighted: a,
   accented: c,
-  lit: l,
-  lightColor: f,
-  lightLevel: u,
   onFocus: h,
   onHover: m,
 }) {
   const finish = e.floorFinish;
+  const polishedSurface = polishedFloorSurface(s, e);
   const floorImage = useLocalTextureImage(finish?.textureId);
   const tile = L.useMemo(() => floorPatternTile(finish, floorImage, textureTint),
     [finish?.material, finish?.style, finish?.pattern, finish?.lengthCm, finish?.widthCm, finish?.rotationDeg, finish?.textureId, floorImage, textureTint]);
@@ -3694,55 +3693,37 @@ function Rn({
     k = ge(o, i),
     C = a
       ? k.roomHighlight
-      : n && i === "lighting" && !l
+      : n && i === "lighting"
         ? Bt(s, e, o, i, b)
         : c
           ? k.roomAccent
           : n
             ? Bt(s, e, o, i, b)
             : Te(s, e.floorMaterialId, "#c9a675"),
-    O = Qe(u ?? 0, 0, 1),
-    N = f ?? k.glow,
-    E = n && style?.floor && !a && !c ? style.floor : n && l ? $(C, N, a ? 0.16 : 0.4 + O * 0.16) : C,
+    E = n && style?.floor && !a && !c ? style.floor : C,
     d = j
       ? a
         ? 0.44
-        : l
-          ? 0.34
-          : c
+        : c
             ? 0.28
             : 0.2
       : x
         ? a
           ? 0.22
-          : l
-            ? 0.115 + O * 0.045
-            : c
+          : c
               ? 0.1
               : 0.058
         : n
           ? a
             ? 0.18
-            : l
-              ? 0.065 + O * 0.04
-              : c
+            : c
                 ? 0.075
                 : 0.026
           : a
             ? 0.86
             : c
               ? 0.62
-              : 0.24,
-    g = a ? 0.1 : c ? 0.045 : 0,
-    _ =
-      n && l
-        ? $(N, k.glow, 0.2)
-        : a || c
-          ? E
-          : n
-            ? $(E, k.glow, 0.06)
-            : "#000000",
-    M = n ? Math.max(g, l ? 0.052 + O * 0.078 : 0.008) : g;
+              : 0.24;
   // ShapeGeometry UVs are in world metres (x, -z). A clockwise plan angle
   // becomes negative here. Three rotates about (0,0) before applying repeat.
   const floorMap = tile && t.jsx("canvasTexture", {
@@ -3769,7 +3750,18 @@ function Rn({
         },
         children: [
           t.jsx("shapeGeometry", { args: [y] }),
-          original
+          polishedSurface
+            ? t.jsx("meshPhysicalMaterial", {
+                ...polishedSurface,
+                color: tile ? "#ffffff" : Te(s, e.floorMaterialId, "#f4efe5"),
+                children: floorMap,
+                toneMapped: false,
+                fog: false,
+                polygonOffset: true,
+                polygonOffsetFactor: -1,
+                polygonOffsetUnits: -1,
+              }, materialKey)
+            : original
             ? t.jsx("meshStandardMaterial", {
                 color: a || c ? (tile ? surfaceColor : E) : style?.floor ?? (tile ? "#ffffff" : Te(s, e.floorMaterialId, "#c9a675")),
                 children: floorMap,
@@ -3785,8 +3777,6 @@ function Rn({
             ? t.jsx("meshToonMaterial", {
                 color: surfaceColor,
                 children: floorMap,
-                emissive: _,
-                emissiveIntensity: M * 0.58,
                 polygonOffset: !0,
                 polygonOffsetFactor: -1,
                 polygonOffsetUnits: -1,
@@ -3794,13 +3784,11 @@ function Rn({
             : t.jsx("meshPhysicalMaterial", {
                 color: surfaceColor,
                 children: floorMap,
-                roughness: tile ? (tile.roughness ?? floorFinishRoughness[finish.material]) : n ? (l ? 0.5 : 0.46) : 0.72,
+                roughness: tile ? (tile.roughness ?? floorFinishRoughness[finish.material]) : n ? 0.46 : 0.72,
                 metalness: n ? 0.02 : 0.015,
-                clearcoat: n ? (l ? 0.18 : 0.2) : 0,
+                clearcoat: n ? 0.2 : 0,
                 clearcoatRoughness: n ? 0.68 : 0.82,
-                reflectivity: n ? (l ? 0.12 : 0.14) : 0.08,
-                emissive: _,
-                emissiveIntensity: M,
+                reflectivity: n ? 0.14 : 0.08,
                 polygonOffset: n,
                 polygonOffsetFactor: -1,
                 polygonOffsetUnits: -1,
@@ -3810,9 +3798,7 @@ function Rn({
               color:
                 j || x || a || c
                   ? k.roomEdgeColor
-                  : l
-                    ? $(N, "#ffffff", 0.42)
-                    : n
+                  : n
                       ? k.wallEdgeColor
                       : "#6f6253",
               threshold: j ? 18 : x ? 24 : 30,
@@ -10944,7 +10930,6 @@ function fi({
           );
         })
       : [],
-    F = !l || f === "overview" || f === "lighting",
     verticalElevations = resolveFloorVerticalElevations(e, r, {
       presentation: l,
     });
@@ -10967,25 +10952,11 @@ function fi({
               ? (K == null ? void 0 : K.source) !== "unconfigured"
               : ee.length > 0,
           te = f === "environment" ? X : W.modeMatches > 0 || X,
-          Q = f === "security" && W.alerts > 0,
-          Z = En(S, e, r),
-          ye = F && Z.active > 0;
+          Q = f === "security" && W.alerts > 0;
         return t.jsxs(
           "group",
           {
             children: [
-              l &&
-                ye &&
-                t.jsx(Dt, {
-                  room: S,
-                  color: Z.color,
-                  opacity: Z.opacity,
-                  alert: !1,
-                  y: 0.041,
-                  renderOrder: 1,
-                  edgeOpacity: Z.edgeOpacity,
-                  blending: Se,
-                }),
               l &&
                 Q &&
                 W.opacity > 0 &&
@@ -11005,10 +10976,7 @@ function fi({
                 theme: c,
                 presentation: l,
                 presentationMode: f,
-                accented: (te || ye || W.active > 0) || W.alerts > 0,
-                lit: ye,
-                lightColor: Z.color,
-                lightLevel: Z.level,
+                accented: f === "security" && W.alerts > 0,
                 highlighted:
                   G === B ||
                   ((h == null ? void 0 : h.floorId) === e.id &&

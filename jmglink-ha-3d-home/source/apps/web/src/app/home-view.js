@@ -2880,6 +2880,7 @@ function Qn({
       });
     },
     Be = l.useMemo(() => {
+      if (!Ve) return [];
       const n = N.trim().toLowerCase(),
         m = (R) =>
           !n || `${R.name} ${R.entityId} ${R.state}`.toLowerCase().includes(n),
@@ -2917,7 +2918,7 @@ function Qn({
           H.push({ key: "unplaced", label: "未放置到户型", entities: X }),
         H
       );
-    }, [F, V, Ce, N]),
+    }, [F, V, Ce, N, Ve]),
     ks = l.useMemo(() => V.filter(Dt).length, [V]),
     Is = Be.reduce((n, m) => n + m.entities.length, 0),
     Ie = l.useMemo(() => V.filter((n) => n.domain === "person"), [V]),
@@ -3283,7 +3284,7 @@ function Qn({
             }),
         ],
       }),
-      e.jsxs(
+      Ve && e.jsxs(
         "aside",
         {
           ref: sidebarRef,

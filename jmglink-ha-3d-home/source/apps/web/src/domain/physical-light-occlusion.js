@@ -3,28 +3,55 @@
 export function physicalLightShader(shader,uniforms,count,lightingChunk){
  Object.assign(shader.uniforms,uniforms);
  shader.uniforms.physicalWallCount={value:count};
+ const nodeCount=uniforms.physicalWallNodeBounds?.value?.length??0;
  const declarations=`
  uniform int physicalWallCount;
  uniform mat4 physicalViewToFloor;
  uniform vec4 physicalWalls[${Math.max(1,count)}];
  uniform vec2 physicalWallHeights[${Math.max(1,count)}];
- float physicalWallVisibility(vec3 sourceView,vec3 pointView){
-  vec3 source=(physicalViewToFloor*vec4(sourceView,1.)).xyz;
-  vec3 point=(physicalViewToFloor*vec4(pointView,1.)).xyz;
+ ${nodeCount?`uniform int physicalWallNodeCount;
+ uniform vec4 physicalWallNodeBounds[${nodeCount}];
+ uniform vec4 physicalWallNodeRanges[${nodeCount}];
+ bool physicalBoundsHit(vec2 source,vec2 point,vec4 bounds){
+  bounds.xy-=vec2(0.000001);bounds.zw+=vec2(0.000001);
+  if(any(lessThan(max(source,point),bounds.xy))||any(greaterThan(min(source,point),bounds.zw)))return false;
+  vec2 ray=point-source;
+  vec2 safeRay=vec2(abs(ray.x)<0.00000001?0.00000001:ray.x,abs(ray.y)<0.00000001?0.00000001:ray.y);
+  vec2 a=(bounds.xy-source)/safeRay,b=(bounds.zw-source)/safeRay;
+  vec2 nearT=min(a,b),farT=max(a,b);
+  return max(0.,max(nearT.x,nearT.y))<=min(1.,min(farT.x,farT.y));
+ }`:''}
+ bool physicalWallBlocks(int wi,vec3 source,vec3 point){
   vec2 ray=point.xz-source.xz;
   float epsilon=0.0001/max(length(point-source),0.001);
-  for(int wi=0;wi<physicalWallCount;wi++){
    vec4 wall=physicalWalls[wi];
-   if(max(source.x,point.x)<min(wall.x,wall.z)||min(source.x,point.x)>max(wall.x,wall.z)||max(source.z,point.z)<min(wall.y,wall.w)||min(source.z,point.z)>max(wall.y,wall.w))continue;
+   if(max(source.x,point.x)<min(wall.x,wall.z)||min(source.x,point.x)>max(wall.x,wall.z)||max(source.z,point.z)<min(wall.y,wall.w)||min(source.z,point.z)>max(wall.y,wall.w))return false;
    vec2 edge=wall.zw-wall.xy;
    float den=ray.x*edge.y-ray.y*edge.x;
-   if(abs(den)<0.0000001)continue;
+   if(abs(den)<0.0000001)return false;
    vec2 q=wall.xy-source.xz;
    float t=(q.x*edge.y-q.y*edge.x)/den;
    float u=(q.x*ray.y-q.y*ray.x)/den;
    float y=mix(source.y,point.y,t);
-   if(t>epsilon&&t<1.-epsilon&&u>=0.&&u<=1.&&y>=physicalWallHeights[wi].x&&y<=physicalWallHeights[wi].y)return 0.;
-  }
+   return t>epsilon&&t<1.-epsilon&&u>=0.&&u<=1.&&y>=physicalWallHeights[wi].x&&y<=physicalWallHeights[wi].y;
+ }
+ float physicalWallVisibility(vec3 sourceView,vec3 pointView){
+  vec3 source=(physicalViewToFloor*vec4(sourceView,1.)).xyz;
+  vec3 point=(physicalViewToFloor*vec4(pointView,1.)).xyz;
+  ${nodeCount?`int nodeIndex=0;
+  for(int step=0;step<physicalWallNodeCount;step++){
+   if(nodeIndex>=physicalWallNodeCount)break;
+   vec4 range=physicalWallNodeRanges[nodeIndex];
+   if(!physicalBoundsHit(source.xz,point.xz,physicalWallNodeBounds[nodeIndex])){nodeIndex=int(range.z);continue;}
+   if(range.y==0.){nodeIndex++;continue;}
+   for(int j=0;j<4;j++){
+    if(j>=int(range.y))break;
+    if(physicalWallBlocks(int(range.x)+j,source,point))return 0.;
+   }
+   nodeIndex=int(range.z);
+  }`:`for(int wi=0;wi<physicalWallCount;wi++){
+   if(physicalWallBlocks(wi,source,point))return 0.;
+  }`}
   return 1.;
  }
  `;
@@ -115,7 +142,7 @@ export function bindPhysicalLightOcclusion(root,uniforms,count,lightingChunk,sur
   const compile=material.onBeforeCompile,key=material.customProgramCacheKey;
   materials.set(material,{compile,key});
   material.onBeforeCompile=function(shader,renderer){compile.call(this,shader,renderer);physicalLightShader(shader,uniforms,count,lightingChunk);if(fill)applySurfaceColorFill(shader,surfaceColorFill);};
-  material.customProgramCacheKey=function(){return key.call(this)+'-physical-walls-'+count+(fill?'-surface-color-fill':'');};
+  material.customProgramCacheKey=function(){return key.call(this)+'-physical-walls-'+count+'-wall-index-'+(uniforms.physicalWallNodeBounds?.value?.length??0)+(fill?'-surface-color-fill':'');};
   material.needsUpdate=true;
  };
  const add=(node,parentEligible=false)=>{

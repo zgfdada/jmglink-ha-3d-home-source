@@ -7,6 +7,7 @@ import {Object3D,Vector2,Vector4,Matrix4} from 'three';
 import {RectAreaLightTexturesLib} from 'three/addons/lights/RectAreaLightTexturesLib.js';
 import {fixtureLightProfile,fixtureLightOutput,DEFAULT_FIXTURE_BEAM_ANGLE} from '../domain/fixture-lighting.js';
 import {wallLightBlockers} from '../domain/light-occlusion.js';
+import {buildWallLightIndex,canUseWallLightIndex} from '../domain/light-wall-index.js';
 import {normalizeBeamAngle} from '../domain/light-beam-settings.js';
 export const FloorLightContext=createContext(null);
 function StripAreaLight({color,brightness,on,stripLength,intensityScale,fixtureId,roomId}) {
@@ -48,7 +49,10 @@ function StripAreaLight({color,brightness,on,stripLength,intensityScale,fixtureI
 }
 export function FloorLightOcclusion({floor,root,children,colorFill=0}){
  const value=useMemo(()=>({root,blockers:wallLightBlockers(floor)}),[floor,root]);
- const physicalUniforms=useMemo(()=>({physicalViewToFloor:{value:new Matrix4()},physicalWalls:{value:value.blockers.length?value.blockers.map(b=>new Vector4(...b.segment)):[new Vector4()]},physicalWallHeights:{value:value.blockers.length?value.blockers.map(b=>new Vector2(...b.height)):[new Vector2()]}}),[value]);
+ const index=useMemo(()=>buildWallLightIndex(value.blockers),[value]);
+ const maxFragmentUniforms=useThree(state=>state.gl.capabilities.maxFragmentUniforms);
+ const indexed=canUseWallLightIndex(index,maxFragmentUniforms);
+ const physicalUniforms=useMemo(()=>({physicalViewToFloor:{value:new Matrix4()},physicalWalls:{value:index.walls.length?index.walls.map(b=>new Vector4(...b.segment)):[new Vector4()]},physicalWallHeights:{value:index.walls.length?index.walls.map(b=>new Vector2(...b.height)):[new Vector2()]},...(indexed?{physicalWallNodeCount:{value:index.nodes.length},physicalWallNodeBounds:{value:index.nodes.map(n=>new Vector4(...n.bounds))},physicalWallNodeRanges:{value:index.nodes.map(n=>new Vector4(...n.range))}}:{})}),[index,indexed]);
  const surfaceColorFill=useRef({value:0}).current;
  const invalidate=useThree(state=>state.invalidate);
  useLayoutEffect(()=>{surfaceColorFill.value=colorFill;invalidate();},[colorFill,surfaceColorFill,invalidate]);
