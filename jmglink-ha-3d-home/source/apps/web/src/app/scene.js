@@ -1,3 +1,4 @@
+import {ceilingFixtureOffset} from '../domain/fixture-mount.js';
 import {SurfaceFinishBridge, surfaceOwner} from './surface-renderer.js';
 import {PreviewLighting} from '../components/preview-lighting.js';
 import {placedModelDimensions, placementScale} from "../domain/placement-dimensions.js";
@@ -5003,7 +5004,7 @@ function Kt({ color: e, level: s, radius: r, position: o, elongated: n = !1 }) {
   });
 }
 function je(props) {return t.jsx(FixtureLight,props);}
-function $s(props){return t.jsx(FixtureLightTransition,{on:props.appearance.isOn&&!props.unavailable,brightness:props.appearance.brightness,color:props.appearance.color,children:t.jsx(BuiltinFixtureBody,props)});}
+function $s(props){return t.jsx(FixtureLightTransition,{on:props.appearance.isOn&&!props.unavailable,brightness:props.appearance.brightness,color:props.appearance.color,children:t.jsx("group",{position:[0,ceilingFixtureOffset(props.modelId),0],children:t.jsx(BuiltinFixtureBody,props)})});}
 function BuiltinFixtureBody({
   modelId: e,
   bodyColor: s,

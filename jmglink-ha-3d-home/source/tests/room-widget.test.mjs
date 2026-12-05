@@ -93,3 +93,21 @@ test('two curtain layers keep independent animation positions',()=>{
  assert.ok(x.all().some(e=>e.textContent?.startsWith('开合度 75%')));
  assert.ok(x.all().some(e=>e.textContent?.startsWith('开合度 50%')));
 });
+
+
+test('brightness is read-only outside manual; stale manual handlers cannot dispatch',async()=>{
+ const x=setup(false,{lightMode:'select.mode'},[{entityId:'select.mode',state:'自动',attributes:{}}]);
+ const lamp=x.entities.find(e=>e.entityId==='light.one');lamp.attributes.brightness=128;x.update();
+ const range=()=>x.all().find(e=>e.attributes['aria-label']==='房间灯光亮度');
+ assert.ok(range());assert.equal(range().disabled,true);
+ x.entities.find(e=>e.entityId==='select.mode').state='手动';x.update();
+ const old=range();assert.equal(old.disabled,false);old.value='70';old.oninput();assert.equal(x.calls.length,0);
+ x.entities.find(e=>e.entityId==='select.mode').state='自动';await old.onchange();assert.equal(x.calls.length,0);
+});
+test('manual brightness sends once on release only to enabled dimmable lights',async()=>{
+ const x=setup(false,{lightMode:'select.mode'},[{entityId:'select.mode',state:'手动',attributes:{}}]);
+ x.entities.find(e=>e.entityId==='light.one').attributes.brightness=128;x.update();
+ const slider=x.all().find(e=>e.attributes['aria-label']==='房间灯光亮度');
+ assert.ok(slider);slider.value='65';slider.oninput();assert.equal(x.calls.length,0);await slider.onchange();
+ assert.equal(x.calls.length,1);assert.equal(x.calls[0][0],'room-light-brightness');assert.equal(x.calls[0][1].brightness_pct,65);assert.equal(x.calls[0][2],'light.one');
+});

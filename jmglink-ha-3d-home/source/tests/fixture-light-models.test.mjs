@@ -81,3 +81,24 @@ test('支撑杆与底座保持原色，灯罩和灯面继续发光',()=>{
   assert.equal(chandelierShades,1,model+' shade must follow the light transition');
  }
 });
+
+
+test('ceiling fixture tops align to their mounting plane instead of protruding above it',async()=>{
+ const {ceilingFixtureOffset}=await import('../apps/web/src/domain/fixture-mount.js');
+ const {Box3,BoxGeometry,CylinderGeometry,Mesh,MeshBasicMaterial,Group}=await import('three');
+ function build(node){
+  const group=new Group();if(!node||typeof node!=='object')return group;
+  if(node.props?.position)group.position.fromArray(node.props.position);
+  if(node.props?.rotation)group.rotation.fromArray([...node.props.rotation,'XYZ']);
+  const children=[node.props?.children].flat(Infinity).filter(Boolean);
+  const geometry=children.find(n=>n.type==='cylinderGeometry');
+  if(geometry)group.add(new Mesh(new CylinderGeometry(...geometry.props.args),new MeshBasicMaterial()));
+  if(typeof node.type==='function'&&node.props?.args?.length===3)group.add(new Mesh(new BoxGeometry(...node.props.args),new MeshBasicMaterial()));
+  for(const child of children)group.add(build(child));return group;
+ }
+ for(const id of ['light.downlight','light.ceiling_panel','light.ceiling_round','light.ceiling']){
+  const model=build(render(id,true,'original')),box=new Box3().setFromObject(model);
+  assert.ok(Math.abs(box.max.y+ceilingFixtureOffset(id))<.007,`${id} highest solid point must match mount`);
+ }
+ assert.equal(ceilingFixtureOffset('light.floor_lamp'),0);
+});

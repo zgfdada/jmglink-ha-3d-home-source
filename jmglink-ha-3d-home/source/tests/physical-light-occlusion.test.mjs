@@ -91,3 +91,13 @@ test('家具及设备共享颜色补偿，异步模型继承，镜面和玻璃�
  assert.equal(compile(mirror).uniforms.surfaceColorFill, undefined);
  cleanup();
 });
+
+
+test('客厅六盏筒灯到次卧标记位置的光路保持实体隔墙遮挡',()=>{
+ const floor={height:2.64,walls:[{id:'divider',start:[1.4,2.4],end:[1.4,6.5305],height:2.8}],openings:[]};
+ const blockers=wallLightBlockers(floor);
+ for(const [x,z] of [[-1.6,2.9],[.9,2.9],[.9,4.2],[.9,5.5],[-1.6,4.2],[-1.6,5.5]]){
+  assert.equal(lightPathBlocked([x,2.64-.013-.09,z],[1.8,.05,3.1],blockers),true);
+  assert.equal(lightPathBlocked([x,2.64-.013-.09,z],[1.8,2.60,3.1],blockers),true);
+ }
+});

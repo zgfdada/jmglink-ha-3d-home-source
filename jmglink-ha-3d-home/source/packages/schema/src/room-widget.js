@@ -1,7 +1,9 @@
 // Room-specific entity IDs and HA actions belong to the editable runtime configuration.
 export function roomWidgetCode(settings = {}) {
+  const rooms = settings.roomConfigurations || [settings];
+  const actions = settings.roomConfigurations ? settings.roomConfigurations.flatMap(room => room.actions || []) : settings.actions || [];
   return {
-    actions: settings.roomConfigurations ? settings.roomConfigurations.flatMap(room => room.actions || []) : settings.actions || [],
+    actions: [...actions, ...(rooms.some(room=>room.lightGroup || room.lightEntities?.length) && !actions.some(action=>action.id==='room-light-brightness') ? [{id:'room-light-brightness',label:'手动房间亮度',domain:'light',service:'turn_on',target:'primary',data:{}}] : [])],
     html: '<div id="room"></div>',
     css: `*{box-sizing:border-box}#room{padding:8px;display:grid;gap:12px;font:13px system-ui}h2{font-size:18px;margin:2px 4px}h3{font-size:15px;margin:0 0 14px}section{border:1px solid var(--widget-line);border-radius:14px;padding:14px;background:#ffffff08}.grid{display:grid;gap:7px;grid-template-columns:repeat(3,minmax(0,1fr))}.pair{grid-template-columns:repeat(2,minmax(0,1fr))}.modes{grid-template-columns:repeat(4,minmax(0,1fr))}button,select{min-width:0;min-height:36px;border:1px solid var(--widget-line);border-radius:9px;background:#ffffff14;color:inherit;font:inherit;padding:7px 4px;cursor:pointer}button.active{background:#168fe5;color:white;border-color:#63c5ff}button:disabled,select:disabled{opacity:.4;cursor:default}.label{margin:15px 0 8px;color:var(--widget-muted);font-size:12px}.warm{background:#efbe72;color:#283348}.cool{background:#a1d3f4;color:#20364c}.custom{background:#e9d9b7;color:#283348}.status{font-size:12px;color:var(--widget-muted);margin:8px 0}.track{height:112px;position:relative;border-top:4px solid #729fbe;background:linear-gradient(#88b2cc33,#e1ecf522);border-radius:5px;overflow:hidden}.fabric{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(90deg,#97b9df,#c3d8f0 6px,#7094bb 12px);box-shadow:0 3px 12px #122b4444;pointer-events:none}.left{left:0}.right{right:0}.track input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:.01;pointer-events:none}.track.dragging .fabric,.track.dragging .handle{transition:none}.handle{touch-action:none;cursor:ew-resize;position:absolute;top:50%;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;background:#c6e8ff;border:1px solid #6eb4e3;color:#2178ba;display:grid;place-items:center;font-size:22px;pointer-events:auto}.climate-card{position:relative}.climate-card>h3{padding-right:90px;min-height:30px}.climate-power{position:absolute;right:14px;top:12px;min-height:30px;font-size:12px;padding:5px 9px}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}.temperature{font-size:22px;font-weight:700;margin:10px 0;white-space:nowrap}.adjust{display:flex;align-items:center;justify-content:center;gap:4px}.adjust button{flex:0 0 24px;width:24px;min-height:30px;font-size:18px}.adjust .temperature{font-size:20px}.metric-label{font-size:12px;color:var(--widget-muted)}.detail{width:100%;margin-top:12px}.error{color:#b53836;font-size:12px}input[type=range]{accent-color:#3faafa}select{width:100%}.detail-field{display:block;margin:12px 0}.detail-field select{margin-top:6px}.detail-field input[type=range]{display:block;width:100%;margin:12px 0 0}.hint{text-align:center;font-size:11px;color:var(--widget-muted)}@container(max-width:280px){.modes{grid-template-columns:repeat(2,minmax(0,1fr))}}`,
     js: 'const settings=' + JSON.stringify(settings) + ';\n(' + roomRuntime.toString() + ')(settings);',
@@ -72,6 +74,32 @@ function roomRuntime(initialSettings) {
     options(lights, '控制模式', 'lightMode', settings.lightModeOptions?.length === 4 ? 'modes' : '');
     options(lights, '自动模式选择', 'lightPlan');
     options(lights, '色温控制', 'lightColor');
+    if (settings.lightGroup || settings.lightEntities?.length) {
+      const config = settings;
+      const manual = () => ha.getEntity(config.lightMode)?.state === (config.manualLightMode || '手动');
+      const eligible = () => [...new Set(config.lightEntities || ha.getEntity(config.lightGroup)?.attributes?.entity_id || [config.lightGroup])]
+        .map(id=>ha.getEntity(id)).filter(e=>valid(e) && e.state==='on' && e.entityId?.startsWith('light.') &&
+          (Number.isFinite(e.attributes?.brightness) || e.attributes?.supported_color_modes?.some(mode=>mode!=='onoff'&&mode!=='unknown')));
+      const lamps = eligible(), levels = lamps.map(e=>e.attributes?.brightness).filter(Number.isFinite);
+      const pct = levels.length ? Math.round(levels.reduce((sum,n)=>sum+n,0)/levels.length/255*100) : null;
+      const label = make('label', null, 'detail-field');
+      const value = make('span', '灯光亮度 · '+(pct===null?'--':pct+'%'));
+      const range = make('input'); range.type='range';range.min=1;range.max=100;range.step=1;range.value=pct??50;
+      range.setAttribute('aria-label','房间灯光亮度');
+      range.disabled=busy || !manual() || !lamps.length;
+      range.oninput=()=>{value.textContent='灯光亮度 · '+range.value+'%'};
+      range.onchange=async()=>{
+        if(busy || settings!==config || !manual()) {render();return;}
+        const pct=Number(range.value);if(!Number.isFinite(pct)||pct<1||pct>100)return;
+        busy=true;error='';render();
+        try {for(const lamp of eligible()){
+          if(settings!==config || !manual())break;
+          await ha.runAction('room-light-brightness',{brightness_pct:Math.round(pct)},lamp.entityId);
+        }} catch(e){error=e.message} finally{busy=false;render()}
+      };
+      label.append(value,range);lights.append(label);
+      lights.append(make('div',!manual()?'切换到手动模式后可调节':!lamps.length?'请先开启支持调光的灯具':'仅调节已开启且支持调光的灯具','hint'));
+    }
     if (settings.customTemperature) {
       const custom = find('customTemperature');
       if (valid(custom) && find('lightColor')?.state === '自定义') {
