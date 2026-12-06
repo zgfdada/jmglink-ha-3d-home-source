@@ -26,6 +26,11 @@ export default function SceneLightingEffects({outlineRenderer=null,quality='bala
   const target=new WebGLRenderTarget(4,4,{type:HalfFloatType,samples:quality==='smooth'?0:4});
   const composer=new EffectComposer(gl,target),render=new LightingScenePass(scene,camera,outlineRenderer);
   const bloom=new UnrealBloomPass(new Vector2(4,4),FIXTURE_BLOOM.strength,FIXTURE_BLOOM.radius,FIXTURE_BLOOM.threshold);
+  // Large mip blurs merge neighbouring lamps into a room-wide white veil.
+  // Tint masks stay zero even when UnrealBloom interpolates radius/factors.
+  bloom.radius=0;
+  bloom.strength=.18;
+  bloom.compositeMaterial.uniforms.bloomTintColors.value.forEach((tint,index)=>tint.setScalar(index===0?1:index===1?.12:0));
   // Keep the presentation canvas transparent; bloom must not replace its alpha.
   Object.assign(bloom.blendMaterial,{blending:CustomBlending,blendEquation:AddEquation,blendSrc:OneFactor,blendDst:OneFactor,blendEquationAlpha:AddEquation,blendSrcAlpha:ZeroFactor,blendDstAlpha:OneFactor});
   const output=new OutputPass();
