@@ -1,4 +1,6 @@
 import {ceilingFixtureOffset} from '../domain/fixture-mount.js';
+import CeilingFixtureVisibility from '../components/ceiling-fixture-visibility.jsx';
+import {neutralSceneLighting} from '../domain/neutral-scene-lighting.js';
 import {SurfaceFinishBridge, surfaceOwner} from './surface-renderer.js';
 import {PreviewLighting} from '../components/preview-lighting.js';
 import {placedModelDimensions, placementScale} from "../domain/placement-dimensions.js";
@@ -4990,7 +4992,7 @@ function Kt({ color: e, level: s, radius: r, position: o, elongated: n = !1 }) {
   });
 }
 function je(props) {return t.jsx(FixtureLight,props);}
-function $s(props){return t.jsx(FixtureLightTransition,{on:props.appearance.isOn&&!props.unavailable,brightness:props.appearance.brightness,color:props.appearance.color,children:t.jsx("group",{position:[0,ceilingFixtureOffset(props.modelId),0],children:t.jsx(BuiltinFixtureBody,props)})});}
+function $s(props){return t.jsx(FixtureLightTransition,{on:props.appearance.isOn&&!props.unavailable,brightness:props.appearance.brightness,color:props.appearance.color,children:t.jsx("group",{position:[0,ceilingFixtureOffset(props.modelId),0],children:t.jsx(CeilingFixtureVisibility,{modelId:props.modelId,presentation:props.presentation,selected:props.selected,children:t.jsx(BuiltinFixtureBody,props)})})});}
 function BuiltinFixtureBody({
   modelId: e,
   bodyColor: s,
@@ -11913,6 +11915,7 @@ function _a({
     directScale = daylight === undefined ? 1 : 0.1 + sunlight * 0.9,
     p = f === "night",
     original = u && b === "original",
+    neutralLighting = !u || original ? neutralSceneLighting(daylight) : null,
     v = b === "cartoon" && u,
     P = b === "cream" && u,
     T = L.useMemo(() => at(f, w, b), [w, f, b]),
@@ -11948,21 +11951,21 @@ function _a({
   const sceneLighting = [
         homeSky && t.jsx(HomeSkyTracks,{...homeSky,radius:M.distance*.43}),
         t.jsx("ambientLight", {
-          intensity: (v ? 0.72 : P ? 0.54 : I ? 0.56 : u ? 0.58 : 0.76) * S * ambientScale,
-          color: original ? "#ffffff" : v ? "#fff2df" : P ? "#fff4e4" : I ? "#a8b5dc" : "#edf4ff",
+          intensity: neutralLighting?.ambientIntensity ?? (v ? 0.72 : P ? 0.54 : I ? 0.56 : u ? 0.58 : 0.76) * S * ambientScale,
+          color: neutralLighting?.ambientColor ?? (v ? "#fff2df" : P ? "#fff4e4" : I ? "#a8b5dc" : "#edf4ff"),
         }),
         t.jsx("hemisphereLight", {
           args: [
-            original ? "#ffffff" : v ? "#fff4df" : P ? "#fff8ed" : I ? "#c3ceee" : "#f5f8ff",
-            original ? "#aaaaaa" : v ? "#7fa5c4" : P ? "#b9aa93" : I ? "#050817" : "#647b9a",
-            (v ? 1.08 : P ? 0.82 : I ? 0.78 : u ? 0.82 : 1.2) * S * ambientScale,
+            neutralLighting?.hemisphereColors[0] ?? (v ? "#fff4df" : P ? "#fff8ed" : I ? "#c3ceee" : "#f5f8ff"),
+            neutralLighting?.hemisphereColors[1] ?? (v ? "#7fa5c4" : P ? "#b9aa93" : I ? "#050817" : "#647b9a"),
+            neutralLighting?.hemisphereIntensity ?? (v ? 1.08 : P ? 0.82 : I ? 0.78 : u ? 0.82 : 1.2) * S * ambientScale,
           ],
         }),
         lightSettings.enabled!==false && t.jsx("directionalLight", {
           ref:attachSun,position: sunPosition,
           target: sunTarget,
           color: moonActive ? "#bad1ef" : homeSky ? (solar.elevation<18 ? "#ffd4a1" : "#ffefdc") : original ? "#ffffff" : v ? "#fff0cc" : P ? "#fff2d8" : I ? "#e4eaff" : "#ffffff",
-          intensity: celestialIntensity((solarActive && !solar.aboveHorizon ? 0 : 1) * (v ? 1.44 : P ? 1.28 : I ? 0.96 : u ? 0.88 : 1.8) * F * directScale, moon.intensity, moonActive, lightSettings),
+          intensity: celestialIntensity((solarActive && !solar.aboveHorizon ? 0 : 1) * (neutralLighting?.sunIntensity ?? (v ? 1.44 : P ? 1.28 : I ? 0.96 : u ? 0.88 : 1.8) * F * directScale), moon.intensity, moonActive, lightSettings),
           castShadow: R.shadows && (moonActive || !solarActive || solar.aboveHorizon),
           "shadow-mapSize": R.shadowMapSize,
           ...SUN_SHADOW_PROPS,
