@@ -1,16 +1,6 @@
-import {FLOOR_MATERIALS} from "../../../../packages/schema/src/room-flooring.js";
+import {SURFACE_MATERIALS} from "../../../../packages/schema/src/surface-materials.js";
+export {SURFACE_MATERIALS} from "../../../../packages/schema/src/surface-materials.js";
 import {floorPatternTile} from "./room-flooring-texture.js";
-
-const simpleFamilies = [
-  ["paint", "哑光漆", [["smooth", "平涂", "#e8e5da"], ["linen", "织纹漆", "#d0c7b8", "cross"]]],
-  ["cloth", "织物", [["linen", "亚麻", "#c4bea8", "cross"], ["plain", "素布", "#b9aa9d"]]],
-  ["metal", "金属", [["plain", "素面", "#abb2b3"], ["brushed", "拉丝", "#aaa9a3", "parallel"]]],
-  ["glass", "玻璃", [["clear", "清玻", "#dbe9ec"], ["reeded", "细纹玻璃", "#cbdcda", "reeded"]]],
-].map(([id, label, styles]) => ({
-  id, label, simple: true, styles: styles.map(([id, label, color, grain]) => ({id, label, color, grain})),
-}));
-
-export const SURFACE_MATERIALS = [simpleFamilies[0], ...FLOOR_MATERIALS, ...simpleFamilies.slice(1)];
 
 function simpleTile(style) {
   const canvas = document.createElement("canvas");

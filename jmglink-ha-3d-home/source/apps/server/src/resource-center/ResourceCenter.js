@@ -659,7 +659,7 @@ export async function registerResourceCenterRoutes(app,store){
     return store.request('/v1/resources/'+resource+'/'+version+'/lineage');
   });
   app.get('/api/resource-center/resources',async req=>{
-    const p=new URLSearchParams();for(const key of ['q','type','offset','limit'])if(req.query[key]!==undefined)p.set(key,String(req.query[key]));return store.request('/v1/resources?'+p);
+    const p=new URLSearchParams();for(const key of ['q','type','material','offset','limit'])if(req.query[key]!==undefined)p.set(key,String(req.query[key]));return store.request('/v1/resources?'+p);
   });
   app.get('/api/resource-center/submissions',async req=>{
     const p=new URLSearchParams();if(req.query.offset!==undefined)p.set('offset',String(req.query.offset));return store.request('/v1/submissions?'+p);

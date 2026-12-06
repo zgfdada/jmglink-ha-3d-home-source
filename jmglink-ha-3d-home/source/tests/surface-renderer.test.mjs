@@ -69,3 +69,23 @@ test("imported indexed mesh preserves separate material slots on coincident-faci
   scanSurfaceScene(f.runtime,{},null);
   assert.equal(surfaceTopology(g,true).slots.length,2);
 });
+
+test("surface library tints update mounted face material without rewriting saved colour", () => {
+  const previous = globalThis.document;
+  globalThis.document = {createElement() {return {width:128,height:128,getContext() {return {fillRect(){},drawImage(){},getImageData(){return {data:new Uint8ClampedArray([232,229,218,255])};},putImageData(){}};}};}};
+  try {
+    const f=fixture();
+    scanSurfaceScene(f.runtime,{},f.editor);
+    const face=f.runtime.faces.find(item=>item.partLabel==="left" && item.faceId==="front");
+    const finish={material:"paint",texture:"paint/smooth",color:"#112233"};
+    const project={surfaceFinishes:{[face.key]:finish}};
+    const key="builtin:surface_texture:paint:smooth";
+    scanSurfaceScene(f.runtime,project,f.editor,{[key]:{tint:"#ffffff"}});
+    const painted=()=>f.runtime.states.get(f.first).paints.find(Boolean).material;
+    assert.equal(painted().color.getHexString(),"112233");
+    scanSurfaceScene(f.runtime,project,f.editor,{[key]:{tint:"#808080"}});
+    assert.equal(painted().color.getHexString(),"09111a");
+    assert.equal(finish.color,"#112233");
+    scanSurfaceScene(f.runtime,{},f.editor);
+  } finally {globalThis.document=previous;}
+});

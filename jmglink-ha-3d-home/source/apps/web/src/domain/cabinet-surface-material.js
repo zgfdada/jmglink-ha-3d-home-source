@@ -2,6 +2,13 @@ import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SR
 import { getCabinetFinishStyle } from "../../../../packages/schema/src/cabinet-finishes.js";
 
 const finishes = {
+  paint: {roughness: .9, metalness: 0},
+  ceramic: {roughness: .36, metalness: 0},
+  stone: {roughness: .26, metalness: 0},
+  terrazzo: {roughness: .48, metalness: 0},
+  selfLeveling: {roughness: .34, metalness: 0},
+  cloth: {roughness: .97, metalness: 0},
+  glass: {roughness: .1, metalness: 0, opacity: .3, transparent: true},
   matte: { roughness: 0.9, metalness: 0, clearcoat: 0 },
   wood: { roughness: 0.6, metalness: 0, clearcoat: 0.12, clearcoatRoughness: 0.62 },
   lacquer: { roughness: 0.24, metalness: 0, clearcoat: 0.92, clearcoatRoughness: 0.15 },

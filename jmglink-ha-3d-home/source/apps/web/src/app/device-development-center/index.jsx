@@ -38,7 +38,7 @@ function Icon({ name }) {
   const paths = {
     cube: "M12 3 4.5 7.2v9.6L12 21l7.5-4.2V7.2L12 3Zm0 0v9m7.5-4.8L12 12l-7.5-4.8",
     project: "M6 3h9l3 3v15H6V3Zm9 0v4h4M9 11h6M9 15h6",
-    floor_texture: "M3 7l9-4 9 4-9 4-9-4Zm0 5 9 4 9-4M3 17l9 4 9-4",
+    surface_texture: "M3 7l9-4 9 4-9 4-9-4Zm0 5 9 4 9-4M3 17l9 4 9-4",
     cabinet_texture: "M4 3h16v18H4V3Zm8 0v18M9 10v4m6-4v4",
     motion: 'M3 12h4l3-8 4 16 3-8h4',
     search: "m21 21-4.4-4.4m2.4-5.1A7.5 7.5 0 1 1 4 11.5a7.5 7.5 0 0 1 15 0Z",
@@ -511,7 +511,7 @@ export default function DeviceDevelopmentCenter({ open, onClose }) {
 
           {Object.entries(TEXTURE_LIBRARIES).map(([kind, title]) => <button key={kind}
             title={title} aria-label={title} className={section === kind ? 'active' : ''} onClick={() => changeSection(kind)}>
-            <Icon name={kind}/><span><b className="tx-nav-full">{title}</b><b className="tx-nav-short">{kind === "floor_texture" ? "地砖纹理" : "柜面纹理"}</b><small>本地与在线纹理</small></span>
+            <Icon name={kind}/><span><b className="tx-nav-full">{title}</b><b className="tx-nav-short">饰面纹理</b><small>本地与在线纹理</small></span>
           </button>)}
         </aside>
         <CatalogViewport wheelPaging><main className="ddc-next-main" aria-busy={busy}>

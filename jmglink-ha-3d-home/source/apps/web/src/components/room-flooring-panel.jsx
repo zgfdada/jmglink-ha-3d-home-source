@@ -65,7 +65,7 @@ function visibleMaterialFinish(finish, material, library) {
   if (!floorTexturePreference(next, library?.preferences)?.hidden) return next;
   const first = material.styles.find(style => !library.preferences[builtinTextureKey("floor_texture", material.id, style.id)]?.hidden);
   if (first) return updateFloorFinish(next, {style: first.id, textureId: undefined});
-  const local = library.textures.find(item => item.kind === "floor_texture" && item.material === material.id);
+  const local = library.textures.find(item => ["floor_texture", "surface_texture"].includes(item.kind) && item.material === material.id);
   if (local) return updateFloorFinish(next, {textureId: local.id});
 }
 
@@ -174,7 +174,7 @@ export default function RoomFlooringPanel({rooms, room, onRoom, onChange, onAppl
   const baseStyles = visibleStyles.filter(style => !style.ref);
   const seriesStyles = material ? visibleStyles.filter(style => style.ref) : [];
   const selectedStyle = !finish?.textureId && material?.styles.find(style => style.id === finish.style);
-  const local = library?.textures.filter(item => item.kind === "floor_texture" && item.material === material?.id) ?? [];
+  const local = library?.textures.filter(item => ["floor_texture", "surface_texture"].includes(item.kind) && item.material === material?.id) ?? [];
   const collection = material?.collection;
   function update(patch) {
     onChange(updateFloorFinish(finish, patch));

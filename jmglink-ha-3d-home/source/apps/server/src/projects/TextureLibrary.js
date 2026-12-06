@@ -1,3 +1,4 @@
+import {SURFACE_MATERIALS, surfaceBuiltinTextureKey, normalizeSurfaceMaterial} from "../../../../packages/schema/src/surface-materials.js";
 import { createHash, randomUUID } from "node:crypto";
 import { copyFile, link, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -9,6 +10,7 @@ import { builtinTextureKey } from "../../../../packages/schema/src/texture-prefe
 
 const error = (message, statusCode) => Object.assign(Error(message), {statusCode});
 const builtinIds = new Set([
+  ...SURFACE_MATERIALS.flatMap(m => m.styles.map(s => surfaceBuiltinTextureKey(m.id,s.id))),
   ...FLOOR_MATERIALS.flatMap(m => m.styles.map(s => builtinTextureKey("floor_texture",m.id,s.id))),
   ...CABINET_FINISH_STYLES.map(s => builtinTextureKey("cabinet_texture",s.material,s.id)),
 ]);
@@ -32,10 +34,10 @@ function* references(project) {
     const texture = finish.texture;
     const location = [project.name || project.id, "表面饰面", face].join(" / ");
     if (normalizeTextureId(texture)) {
-      yield {id: texture, location};
+      yield {id: texture, material: finish.material, location};
     } else if (texture?.includes("/")) {
       const [material, style] = texture.split("/");
-      const id = builtinTextureKey("floor_texture", material, style);
+      const id = surfaceBuiltinTextureKey(material, style);
       if (builtinIds.has(id)) yield {id, kind:"floor_texture", material, location};
     }
   }
@@ -194,7 +196,7 @@ export class TextureLibrary {
         continue;
       }
       const entry = this.records.get(ref.id);
-      if (!entry || (ref.kind && entry.kind !== ref.kind) || (ref.material && ref.material !== entry.material)) {
+      if (!entry || (ref.kind && entry.kind !== ref.kind && entry.kind !== "surface_texture") || (ref.material && normalizeSurfaceMaterial(ref.material) !== normalizeSurfaceMaterial(entry.material))) {
         throw error(`${ref.location}引用的纹理不存在或质地不匹配，请先导入纹理或重新选择。`, 409);
       }
     }

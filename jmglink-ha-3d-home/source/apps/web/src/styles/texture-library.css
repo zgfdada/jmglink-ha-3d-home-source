@@ -41,3 +41,17 @@
   .ddc-next-sidebar b.tx-nav-full { display: none; }
   .ddc-next-sidebar b.tx-nav-short { display: block; }
 }
+
+.tx-description { color: #7183a3; margin: .4rem 0 0; font-size: .88rem; }
+.tx-materials { display: flex; gap: 8px; flex-wrap: wrap; padding: 16px; background: white; border: 1px solid #d9e4f4; border-radius: 12px; margin-bottom: 18px; }
+.tx-materials button { border: 1px solid transparent; border-radius: 8px; background: #f4f7fb; color: #2b466e; padding: 8px 15px; cursor: pointer; }
+.tx-materials button[aria-pressed=true] { background: #356be8; color: white; }
+.tx-materials button:focus-visible { outline: 2px solid #356be8; outline-offset: 2px; }
+.tx-grid[data-density=compact] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
+.tx-grid[data-density=large] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.tx-grid[data-density=large] .tx-swatch { height: 205px; }
+.tx-grid[data-density=compact] .tx-swatch { height: 110px; }
+@media (max-width: 760px) {
+  .tx-materials { gap: 4px; padding: 8px; }
+  .tx-materials button { padding: 7px 10px; }
+}

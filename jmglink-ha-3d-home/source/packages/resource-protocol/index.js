@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 
 export const FORMAT = 'ha3d-resource-v1';
 export const LIMITS = Object.freeze({file:16*1024*1024, package:32*1024*1024, entry:1024*1024, files:32, dependencies:16, nodes:64, depth:8});
-export const TYPES = ['model','sidebar-widget','device-project','device-control','motion','cabinet_texture','floor_texture'];
+export const TYPES = ['model','sidebar-widget','device-project','device-control','motion','cabinet_texture','floor_texture','surface_texture'];
 export const SUPPORTED_TYPES = [...TYPES];
 export const HASH = /^[a-f0-9]{64}$/;
 export const RESOURCE = /^[a-z][a-z0-9-]{2,31}\/[a-z][a-z0-9-]{1,63}$/;

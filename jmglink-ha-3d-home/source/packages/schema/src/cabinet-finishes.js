@@ -1,3 +1,4 @@
+import {SURFACE_MATERIALS} from "./surface-materials.js";
 import { normalizeTextureId } from "./texture-reference.js";
 
 export const CABINET_FINISH_MATERIALS = [
@@ -59,7 +60,8 @@ function normalizePart(value) {
     const color = normalizeCabinetColor(value?.color);
     const textureId = normalizeTextureId(value?.textureId);
     const legacyMaterial = CABINET_FINISH_MATERIALS.find(entry => entry.id === value?.material)?.id;
-    if (textureId) return { textureId, ...(legacyMaterial && { material: legacyMaterial }), ...(color && { color }) };
+    const textureMaterial = legacyMaterial || SURFACE_MATERIALS.find(entry => entry.id === value?.material)?.id;
+    if (textureId) return { textureId, ...(textureMaterial && { material: textureMaterial }), ...(color && { color }) };
     const style = getCabinetFinishStyle(value);
     if (style) return { style: style.id, ...(color && { color }) };
     if (!color && !legacyMaterial) return undefined;

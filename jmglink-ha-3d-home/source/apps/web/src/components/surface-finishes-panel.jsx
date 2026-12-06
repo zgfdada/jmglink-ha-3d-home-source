@@ -1,7 +1,7 @@
+import {surfaceBuiltinTextureKey, normalizeSurfaceMaterial} from "../../../../packages/schema/src/surface-materials.js";
 import {a as React} from "../vendor/react.js";
 import {SURFACE_MATERIALS, surfacePatternTile} from "../domain/surface-patterns.js";
 import {textureImageUrl} from "../domain/editor-textures.js";
-import {builtinTextureKey} from "../../../../packages/schema/src/texture-preferences.js";
 import "../styles/surface-finishes.css";
 
 const localColors = new Map();
@@ -101,13 +101,24 @@ export function useSurfaceEditor({active, floorId, project, commit, blocked}) {
     }};
 }
 
-function PatternPreview({material, styleId}) {
+function PatternPreview({material, styleId, tint}) {
   const ref = React.useRef(null);
   React.useEffect(() => {
     const sample = surfacePatternTile(material, styleId);
-    if (sample) ref.current.getContext("2d").drawImage(sample.canvas, 0, 0, 120, 48);
-  }, [material,styleId]);
+    if (sample) {
+      const ctx = ref.current.getContext("2d");
+      ctx.globalCompositeOperation = "source-over";
+      ctx.drawImage(sample.canvas, 0, 0, 120, 48);
+      if (tint) {ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = tint; ctx.fillRect(0,0,120,48);}
+    }
+  }, [material,styleId,tint]);
   return <canvas ref={ref} aria-hidden="true" width={120} height={48}/>;
+}
+
+export function SurfaceTexturePreview({item, preference, onLoad}) {
+  return <span className="surface-texture-preview" style={{"--surface-texture-tint":preference?.tint ?? "#ffffff"}}>
+    <img alt="" src={item.imageUrl ?? textureImageUrl(item.id)} onLoad={onLoad}/>
+  </span>;
 }
 
 export function SurfaceIcon({size=18}) {
@@ -119,8 +130,8 @@ export default function SurfaceFinishesPanel({editor, values, library, blocked, 
   const [,refreshColors] = React.useReducer(count => count + 1, 0);
   if (!selected) return <p className="surface-empty" role="status">当前楼层暂无可编辑的表面。</p>;
   const finish = values?.[selected.key] ?? {};
-  const family = SURFACE_MATERIALS.find(family => family.id === (finish.material ?? selected.material)) ?? SURFACE_MATERIALS[0];
-  const local = library.textures.filter(item => item.material === family.id && !library.preferences?.[item.id]?.hidden);
+  const family = SURFACE_MATERIALS.find(family => family.id === normalizeSurfaceMaterial(finish.material ?? selected.material)) ?? SURFACE_MATERIALS[0];
+  const local = library.textures.filter(item => normalizeSurfaceMaterial(item.material) === family.id && !library.preferences?.[item.id]?.hidden);
   const color = faceColor(selected, values);
   const currentPart = partKey(selected);
   const partFaces = parts.get(currentPart);
@@ -151,15 +162,15 @@ export default function SurfaceFinishesPanel({editor, values, library, blocked, 
       <span>纹理样式</span>
       <div className="surface-patterns">
         {family.styles.map(style => {
-          const preference = library.preferences?.[builtinTextureKey("floor_texture", family.id, style.id)];
+          const preference = library.preferences?.[surfaceBuiltinTextureKey(family.id, style.id)];
           if (preference?.hidden) return null;
           const key = family.id + "/" + style.id;
           return <button type="button" key={key} aria-pressed={finish.texture === key} onClick={() => chooseTexture(key)}>
-            <PatternPreview material={family.id} styleId={style.id}/>{preference?.name ?? style.label}
+            <PatternPreview material={family.id} styleId={style.id} tint={preference?.tint}/>{preference?.name ?? style.label}
           </button>;
         })}
         {local.map(item => <button type="button" key={item.id} aria-pressed={finish.texture === item.id} onClick={() => chooseTexture(item.id)}>
-          <img alt="" src={item.imageUrl ?? textureImageUrl(item.id)} onLoad={event => recordColor(item,event.currentTarget)}/>
+          <SurfaceTexturePreview item={item} preference={library.preferences?.[item.id]} onLoad={event => recordColor(item,event.currentTarget)}/>
           {library.preferences?.[item.id]?.name ?? item.name}
         </button>)}
       </div>

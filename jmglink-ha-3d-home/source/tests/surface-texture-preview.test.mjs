@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+import {fileURLToPath} from 'node:url';
+const {outputFiles} = await build({entryPoints:[fileURLToPath(new URL('../apps/web/src/components/surface-finishes-panel.jsx',import.meta.url))],bundle:true,format:'esm',platform:'node',outdir:'unused',write:false,logLevel:'silent'});
+const css=outputFiles.find(file=>file.path.endsWith('.css')).text;
+const js=outputFiles.find(file=>file.path.endsWith('.js')).contents;
+const module=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+test('surface imported thumbnail multiplies the library tint while preserving original image and load callback',()=>{
+  assert.equal(typeof module.SurfaceTexturePreview,'function');
+  const item={id:'tex-'+'a'.repeat(64),imageUrl:'original.png'};
+  const preference={tint:'#123456'};
+  const onLoad=()=>{};
+  const tree=module.SurfaceTexturePreview({item,preference,onLoad});
+  assert.equal(tree.props.style['--surface-texture-tint'],'#123456');
+  const img=tree.props.children;
+  assert.equal(img.type,'img');
+  assert.equal(img.props.src,'original.png');
+  assert.equal(img.props.onLoad,onLoad);
+  assert.deepEqual(item,{id:'tex-'+'a'.repeat(64),imageUrl:'original.png'});
+  assert.deepEqual(preference,{tint:'#123456'});
+  assert.equal(module.SurfaceTexturePreview({item}).props.style['--surface-texture-tint'],'#ffffff');
+  assert.match(css,/\.surface-texture-preview::after/);
+  assert.match(css,/mix-blend-mode:\s*multiply/);
+  assert.match(css,/isolation:\s*isolate/);
+});

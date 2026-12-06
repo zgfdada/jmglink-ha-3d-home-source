@@ -18,3 +18,8 @@
 .surface-sides button { padding: 4px; overflow-wrap: anywhere; }
 .surface-sides i { display: inline-block; width: 9px; height: 9px; border: 1px solid #888; border-radius: 50%; margin-right: 3px; }
 .surface-empty { padding: 10px; }
+
+/* Match the shared library swatch: preserve the source pixels for colour sampling. */
+.surface-texture-preview { display: block; position: relative; isolation: isolate; overflow: hidden; height: 32px; border-radius: 4px; margin-bottom: 3px; }
+.surface-texture-preview img { margin-bottom: 0; }
+.surface-texture-preview::after { content: ''; position: absolute; inset: 0; pointer-events: none; background-color: var(--surface-texture-tint, white); mix-blend-mode: multiply; }

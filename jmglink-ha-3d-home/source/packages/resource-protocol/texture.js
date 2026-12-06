@@ -4,6 +4,7 @@ export const MAX_TEXTURE_BYTES = 4 * 1024 * 1024;
 export const MAX_TEXTURE_EDGE = 4096;
 export const MAX_TEXTURE_ENTRY_BYTES = 6 * 1024 * 1024;
 export const TEXTURE_MATERIALS = Object.freeze({
+  surface_texture: ['wood', 'ceramic', 'stone', 'terrazzo', 'selfLeveling', 'paint', 'lacquer', 'cloth', 'metal', 'glass', 'matte'],
   floor_texture: ['wood', 'ceramic', 'stone', 'terrazzo', 'selfLeveling'],
   cabinet_texture: ['wood', 'matte', 'lacquer', 'metal'],
 });

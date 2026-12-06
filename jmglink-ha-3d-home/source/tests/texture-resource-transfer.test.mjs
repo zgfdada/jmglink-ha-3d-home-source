@@ -8,7 +8,7 @@ import {ProjectStore} from '../apps/server/src/projects/ProjectStore.js';
 
 const imageDataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPYl2cDAANWAWmUyYa4AAAAAElFTkSuQmCC';
 
-for (const type of ['cabinet_texture','floor_texture']) {
+for (const type of ['cabinet_texture','floor_texture','surface_texture']) {
   test(type+' can be prepared, shared, previewed and reinstalled after local deletion', async t=>{
     const dir=await mkdtemp(path.join(tmpdir(),'texture-transfer-'));
     t.after(()=>rm(dir,{recursive:true,force:true}));

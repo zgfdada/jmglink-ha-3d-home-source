@@ -364,7 +364,7 @@ function normalizeDashboardWidgets(value) {
         .sort((first, second) => first.order - second.order);
 }
 /** Upgrades persisted project JSON without discarding supported user-authored fields. */
-const surfaceMaterials = new Set(["paint","wood","stone","cloth","metal","glass","ceramic","terrazzo","selfLeveling"]);
+const surfaceMaterials = new Set(["paint","lacquer","wood","stone","cloth","metal","glass","ceramic","terrazzo","selfLeveling"]);
 function normalizeSurfaceFinishes(value) {
     if (!isRecord(value)) return {};
     const entries = [];

@@ -217,3 +217,33 @@ test("逐面饰面在重启后保留，并保护使用中的导入纹理", async
   await reopened.saveProject({...reopened.getProject(), surfaceFinishes:{}});
   await reopened.textureLibrary.remove(texture.id);
 });
+
+test("统一饰面纹理可用于地面与柜体，备份恢复保留新旧偏好及纹理 ID", async t => {
+  const source = await fixture(t), target = await fixture(t);
+  const texture = await source.lib.import({...floorEntry, kind:"surface_texture"});
+  const old = await source.lib.import(floorEntry);
+  assert.notEqual(texture.id, old.id);
+  const simpleKey = "builtin:surface_texture:paint:smooth";
+  const oldKey = "builtin:cabinet_texture:matte:minimalist";
+  await source.lib.edit(simpleKey,{name:"我的平涂",tint:"#aabbcc"});
+  await source.lib.edit(oldKey,{tint:"#ccbbaa"});
+  await source.lib.edit(texture.id,{tint:"#887766"});
+  const p = structuredClone(source.store.getProject());
+  p.floors[0].rooms[0].floorFinish = {material:"wood",textureId:texture.id};
+  p.floors[0].furniture = [{id:"test-cabinet",kind:"cabinet",cabinetFinishes:{body:{textureId:texture.id,material:"wood"},doors:{style:"minimalist"}}}];
+  p.surfaceFinishes = {"test/wall/front":{material:"paint",texture:"paint/smooth",color:"#abcdef"}};
+  const saved = await source.store.saveProject(p);
+  await assert.rejects(source.lib.remove(simpleKey), e => e.statusCode === 409);
+  await assert.rejects(source.lib.remove(texture.id), e => e.statusCode === 409);
+  const bundle = createCompleteBackup(saved,{},await source.lib.exportEntries(saved),source.lib.getPreferences(saved));
+  const platform = {exportBundle:async()=>({}),importBundle:async()=>{}};
+  const imported = await importProjectPayload(target.store,platform,target.store.getProject(),bundle);
+  assert.equal(imported.floors[0].rooms[0].floorFinish.textureId,texture.id);
+  assert.equal(imported.floors[0].furniture[0].cabinetFinishes.body.textureId,texture.id);
+  for (const id of [simpleKey,oldKey,texture.id]) assert.deepEqual(target.lib.getPreferences()[id],source.lib.getPreferences()[id]);
+  const reopened = await ProjectStore.create(target.dir);
+  assert.deepEqual(reopened.textureLibrary.getPreferences(),target.lib.getPreferences());
+  const bad = structuredClone(saved);
+  bad.floors[0].rooms[0].floorFinish.material = "stone";
+  await assert.rejects(source.store.saveProject(bad), e => e.statusCode === 409);
+});

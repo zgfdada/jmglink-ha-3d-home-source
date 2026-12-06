@@ -1,11 +1,12 @@
+import {surfaceTexturePreference, multiplyTextureColor} from "../../../../packages/schema/src/texture-preferences.js";
 import * as THREE from "three";
 import {a as React} from "../vendor/react.js";
 import {surfacePatternTile} from "../domain/surface-patterns.js";
 import {surfaceTopology,splitSurfaceGeometry,faceNames} from "../domain/surface-geometry.js";
-import {observeTextureImage} from "../domain/editor-textures.js";
+import {observeTextureImage, useEditorTextureLibrary} from "../domain/editor-textures.js";
 
 const physical = {
-  paint:[.85,0,1], wood:[.65,0,1], stone:[.26,0,1], cloth:[.97,0,1], metal:[.27,.88,1],
+  lacquer:[.24,0,1], paint:[.85,0,1], wood:[.65,0,1], stone:[.26,0,1], cloth:[.97,0,1], metal:[.27,.88,1],
   glass:[.1,0,.3], ceramic:[.36,0,1], terrazzo:[.48,0,1], selfLeveling:[.34,0,1]
 };
 const objectNames={room:"地面",wall:"墙体",opening:"门窗",fixture:"灯具",furniture:"家具",device:"设备"};
@@ -13,7 +14,7 @@ export function surfaceOwner(kind,item,label) {
   return {kind,objectId:item.id,material:item.floorFinish?.material,objectLabel:item.name || label || item.entityId || objectNames[kind]+" "+item.id};
 }
 
-function paintedMaterial(source,finish,geometry,side,invalidate) {
+function paintedMaterial(source,finish,geometry,side,invalidate,tint) {
   let material;
   if (physical[finish.material] && !source.isMeshStandardMaterial) {
     material=new THREE.MeshStandardMaterial();
@@ -44,7 +45,7 @@ function paintedMaterial(source,finish,geometry,side,invalidate) {
     }
     privateMap.needsUpdate=true;
     material.map=privateMap;
-    material.color?.set(customColor?finish.color:"#ffffff");
+    material.color?.set(multiplyTextureColor(customColor?finish.color:"#ffffff",tint));
     material.needsUpdate=true;
     invalidate();
   }
@@ -60,7 +61,7 @@ function paintedMaterial(source,finish,geometry,side,invalidate) {
       setMap(customColor && tile.tintCanvas || tile.canvas,tile.widthM,tile.heightM);
     }
   }
-  if(customColor) material.color?.set(finish.color);
+  if(customColor) material.color?.set(multiplyTextureColor(finish.color,tint));
   // Apply the tint to the source texture's luminance, including compressed GPU
   // textures which cannot be read by Canvas. Preserve alpha, UV and other maps.
   if(neutralize) {
@@ -110,7 +111,7 @@ function restore(mesh,state) {
   state.geometry.dispose();
   state.paints.forEach(entry=>entry?.dispose());
 }
-export function scanSurfaceScene(runtime,project,editor) {
+export function scanSurfaceScene(runtime,project,editor,preferences = {}) {
   const finishes=project.surfaceFinishes || {};
   const edited=new Set(Object.keys(finishes).map(key=>key.split("/").slice(0,3).join("/")));
   const active=new Set(), hits=new Map(), faces=[];
@@ -143,11 +144,12 @@ export function scanSurfaceScene(runtime,project,editor) {
       active.add(mesh);
       overrides.forEach((finish,i)=>{
         const slot=topology.slots[i], material=baseMaterial(original,slot.materialIndex);
-        const signature=finish?JSON.stringify([finish.material,finish.color,finish.texture,material.map?.uuid,material.color?.getHex()]):"";
+        const tint=surfaceTexturePreference(finish,preferences)?.tint;
+        const signature=finish?JSON.stringify([tint,finish.material,finish.color,finish.texture,material.map?.uuid,material.color?.getHex()]):"";
         if(state.signatures[i]===signature) return;
         state.signatures[i]=signature;
         state.paints[i]?.dispose();
-        const entry=finish?paintedMaterial(material,finish,source,slot.side,runtime.invalidate):null;
+        const entry=finish?paintedMaterial(material,finish,source,slot.side,runtime.invalidate,tint):null;
         state.paints[i]=entry;
         state.materials[i]=entry?.material || material;
       });
@@ -216,6 +218,7 @@ export function pickSurfaceFace(runtime,event) {
   }
 }
 export function SurfaceFinishBridge({project,editor,useThree,useFrame}) {
+  const {preferences}=useEditorTextureLibrary();
   const {scene,gl,camera,invalidate}=useThree();
   const runtime=React.useMemo(()=>({scene,canvas:gl.domElement,camera,invalidate,states:new Map(),hits:new Map(),faces:[]}),[scene,gl]);
   runtime.camera=camera;runtime.editor=editor;runtime.invalidate=invalidate;
@@ -227,7 +230,7 @@ export function SurfaceFinishBridge({project,editor,useThree,useFrame}) {
   },[runtime,scene]);
   const finishes=project.surfaceFinishes;
   const active=!!editor || !!finishes && Object.keys(finishes).length>0;
-  React.useLayoutEffect(()=>{runtime.lastTime=undefined;invalidate();},[project,!!editor,invalidate,runtime]);
+  React.useLayoutEffect(()=>{runtime.lastTime=undefined;invalidate();},[project,preferences,!!editor,invalidate,runtime]);
   React.useLayoutEffect(()=>{runtime.signature=null;},[!!editor,runtime]);
   useFrame(({clock},delta)=>{
     if(!active && !runtime.states.size) {runtime.signature=null;return;}
@@ -238,7 +241,7 @@ export function SurfaceFinishBridge({project,editor,useThree,useFrame}) {
       if(!runtime.trailing) runtime.trailing=setTimeout(()=>{runtime.trailing=null;runtime.lastTime=undefined;invalidate();},260);
       return;
     }
-    runtime.lastTime=now;scanSurfaceScene(runtime,project,editor);
+    runtime.lastTime=now;scanSurfaceScene(runtime,project,editor,preferences);
   });
   React.useEffect(()=>()=>clearTimeout(runtime.trailing),[runtime]);
   React.useEffect(()=>{

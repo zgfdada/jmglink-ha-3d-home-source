@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {transformSync} from 'esbuild';
 import {Group,SpotLight,Object3D,Color} from 'three';
 import * as lighting from '../apps/web/src/domain/fixture-lighting.js';
+import {fixtureEmitterPosition} from '../apps/web/src/domain/fixture-mount.js';
 import {normalizeBeamAngle} from '../apps/web/src/domain/light-beam-settings.js';
 
 test('实际灯光组件批量渐变只改强度，关灯不改变渲染光源数量',()=>{
@@ -11,7 +12,7 @@ test('实际灯光组件批量渐变只改强度，关灯不改变渲染光源�
  const code=transformSync(src.slice(src.indexOf('function DiscreteFixtureLight('))+'\nreturn DiscreteFixtureLight;', {loader:'jsx',jsxFactory:'React.createElement',jsxFragment:'React.Fragment'}).code;
  const frames=[],refs=[],state={level:0,balance:lighting.FIXTURE_LIGHT_BALANCE,color:new Color('#fff')};
  const React={createElement:(type,props,...children)=>({type,props:props||{},children}),Fragment:Symbol()};
- const component=new Function('useLayoutEffect','React','useRef','useMemo','useFrame','useThree','useFixtureLightTransition','fixtureLightProfile','fixtureLightOutput','Object3D','normalizeBeamAngle','DEFAULT_FIXTURE_BEAM_ANGLE',code)(()=>{},React,()=>{const r={current:null};refs.push(r);return r;},fn=>fn(),fn=>frames.push(fn),fn=>fn({invalidate(){}}),()=>state,lighting.fixtureLightProfile,lighting.fixtureLightOutput,Object3D,normalizeBeamAngle,lighting.DEFAULT_FIXTURE_BEAM_ANGLE);
+ const component=new Function('useLayoutEffect','React','useRef','useMemo','useFrame','useThree','useFixtureLightTransition','fixtureLightProfile','fixtureLightOutput','Object3D','normalizeBeamAngle','DEFAULT_FIXTURE_BEAM_ANGLE','fixtureEmitterPosition',code)(()=>{},React,()=>{const r={current:null};refs.push(r);return r;},fn=>fn(),fn=>frames.push(fn),fn=>fn({invalidate(){}}),()=>state,lighting.fixtureLightProfile,lighting.fixtureLightOutput,Object3D,normalizeBeamAngle,lighting.DEFAULT_FIXTURE_BEAM_ANGLE,fixtureEmitterPosition);
  component({variant:'downlight'});const root=new Group(),lamp=new SpotLight();root.add(lamp);refs[0].current=root;refs[1].current=[lamp];
  for(const level of [0,.001,.1,1,.4,0]){state.level=level;frames.forEach(fn=>fn());let count=0;root.traverseVisible(n=>{if(n.isLight)count++;});assert.equal(count,1,'level '+level);assert.equal(lamp.intensity,lighting.fixtureLightOutput(level,'downlight').intensity);}
 });

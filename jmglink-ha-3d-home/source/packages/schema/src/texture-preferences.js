@@ -1,3 +1,4 @@
+import {surfaceBuiltinTextureKey} from "./surface-materials.js";
 import {getCabinetFinishStyle} from "./cabinet-finishes.js";
 import {FLOOR_MATERIALS} from "./room-flooring.js";
 
@@ -33,4 +34,10 @@ export function tintedCabinetPart(part, preferences) {
     const tint = cabinetTexturePreference(part, preferences)?.tint;
     if (!tint || tint.toLowerCase() === "#ffffff") return part;
     return {...part, color: multiplyTextureColor(part.color ?? getCabinetFinishStyle(part)?.color, tint)};
+}
+
+export function surfaceTexturePreference(finish, preferences) {
+    if (!finish?.texture || !preferences) return;
+    if (finish.texture.startsWith("tex-")) return preferences[finish.texture];
+    if (finish.texture.includes("/")) return preferences[surfaceBuiltinTextureKey(...finish.texture.split("/"))];
 }

@@ -27,7 +27,7 @@ function FinishSample({motif, color, imageUrl}) {
 }
 
 function StylePicker({part, current, style, onSelect, onTexture, library}) {
-  const local = library?.textures.filter(item => item.kind === "cabinet_texture") ?? [];
+  const local = library?.textures.filter(item => ["cabinet_texture", "surface_texture"].includes(item.kind)) ?? [];
   const selected = local.find(item => item.id === current?.textureId);
   const preferences = library?.preferences ?? {};
   const currentPref = cabinetTexturePreference(current, preferences);

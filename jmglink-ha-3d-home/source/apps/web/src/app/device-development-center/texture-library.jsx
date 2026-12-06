@@ -1,23 +1,29 @@
 import {a as React} from '../../vendor/react.js';
-import {FLOOR_MATERIALS} from '../../../../../packages/schema/src/room-flooring.js';
-import {CABINET_FINISH_MATERIALS, CABINET_FINISH_STYLES} from '../../../../../packages/schema/src/cabinet-finishes.js';
+import {SURFACE_MATERIALS, normalizeSurfaceMaterial, surfaceBuiltinTextureKey} from '../../../../../packages/schema/src/surface-materials.js';
+import {CABINET_FINISH_STYLES} from '../../../../../packages/schema/src/cabinet-finishes.js';
 import {builtinTextureKey} from '../../../../../packages/schema/src/texture-preferences.js';
+import {surfacePatternTile} from '../../domain/surface-patterns.js';
 import {floorPatternTile} from '../../domain/room-flooring-texture.js';
 import {LocalCatalogPage} from '../resource-center/catalog-pager.jsx';
 import ResourceDiscovery from '../resource-center/discovery.jsx';
 import '../../styles/cabinet-finishes.css';
 import '../../styles/texture-library.css';
 
-export const TEXTURE_LIBRARIES = {cabinet_texture:'柜体与柜门纹理库', floor_texture:'地砖纹理库'};
+export const TEXTURE_LIBRARIES = {surface_texture:'饰面纹理库'};
 const libraryChanged = 'ha3d-texture-library-changed';
-const materialsFor = kind => kind === 'floor_texture' ? FLOOR_MATERIALS : CABINET_FINISH_MATERIALS;
+const materialOrder = ['wood','ceramic','stone','terrazzo','selfLeveling','paint','lacquer','cloth','metal','glass'];
+const materialsFor = () => materialOrder.map(id => SURFACE_MATERIALS.find(m=>m.id===id)).filter(Boolean);
 
-function stockTextures(kind) {
-  function preset(material, style) {
-    return {id:builtinTextureKey(kind, material, style.id), name:style.label, kind, material, builtin:true, style};
-  }
-  if (kind === 'cabinet_texture') return CABINET_FINISH_STYLES.map(style => preset(style.material, style));
-  return FLOOR_MATERIALS.flatMap(m => m.styles.map(style => preset(m.id, style)));
+export function stockTextures() {
+  const surfaces = SURFACE_MATERIALS.flatMap(m => m.styles.map(style => ({
+    id:surfaceBuiltinTextureKey(m.id, style.id), name:style.label,
+    kind:m.simple ? 'surface_texture' : 'floor_texture', material:m.id, builtin:true, style,
+  })));
+  const cabinets = CABINET_FINISH_STYLES.map(style => ({
+    id:builtinTextureKey('cabinet_texture', style.material, style.id), name:style.label,
+    kind:'cabinet_texture', material:style.material, builtin:true, style,
+  }));
+  return [...surfaces,...cabinets];
 }
 
 async function api(path, data, method = data ? 'POST' : 'GET') {
@@ -56,7 +62,8 @@ async function thumbnail(url) {
 function Swatch({texture, tint = texture.tint}) {
   const {kind, imageUrl, material, style} = texture;
   const src = React.useMemo(() => imageUrl || (kind === 'floor_texture' && style &&
-    floorPatternTile({material, style:style.id})?.url), [kind, imageUrl, material, style]);
+    floorPatternTile({material, style:style.id})?.url) ||
+    (kind === 'surface_texture' && style && surfacePatternTile(material, style.id)?.canvas.toDataURL()), [kind, imageUrl, material, style]);
   return <div className="tx-swatch tx-local-swatch" style={{'--tx-tint':tint || '#ffffff'}} aria-hidden="true">
     {src ? <img src={src} alt="" loading="lazy"/> :
       <span className="cabinet-finish-sample" data-motif={style?.motif}
@@ -81,7 +88,7 @@ export function TextureCard({texture, materialLabel, onAction}) {
 const dialogTitles = {edit:'编辑纹理', remove:'删除纹理', share:'上传到资源中心', import:'导入纹理'};
 const submitLabels = {edit:'保存修改', remove:'确认删除', share:'提交审核', import:'导入本地库'};
 
-function TextureForm({kind, action, texture, onClose, onDone}) {
+function TextureForm({kind, action, texture, material, onClose, onDone}) {
   const [name, setName] = React.useState(texture?.name || '');
   const [tint, setTint] = React.useState(texture?.tint || '#ffffff');
   const [error, setError] = React.useState('');
@@ -106,7 +113,7 @@ function TextureForm({kind, action, texture, onClose, onDone}) {
       } else if (action === 'share') {
         const status = await api('resource-center/status');
         if (!status.loggedIn) throw Error('请先在设备开发中心右上角登录资源中心');
-        const prepared = await api('resource-center/prepare', {type:kind, sourceId:texture.id, name:name.trim(),
+        const prepared = await api('resource-center/prepare', {type:texture.kind, sourceId:texture.id, name:name.trim(),
           license:fields.license.value.trim(), description:fields.description.value.trim(),
           version:fields.version.value.trim(), previewDataUrl:await thumbnail(texture.imageUrl)});
         await api('resource-center/publish', {preparedId:prepared.preparedId, reviewed:true});
@@ -116,7 +123,7 @@ function TextureForm({kind, action, texture, onClose, onDone}) {
         if (!file || file.size > 4 * 1024 * 1024) throw Error('请选择不超过 4 MiB 的纹理图片');
         await api('texture-library', {kind, name:name.trim(), material:fields.material.value, imageDataUrl:await imageData(file)});
         window.dispatchEvent(new Event(libraryChanged));
-        onDone('已导入，本地风格选择器中可使用此纹理');
+        onDone('已导入，本地风格选择器中可使用此纹理', fields.material.value);
       }
     } catch (e) { setError(e.message); }
     finally { lock.current = false; setBusy(false); }
@@ -136,7 +143,7 @@ function TextureForm({kind, action, texture, onClose, onDone}) {
         <label>叠加色调<input type="color" aria-label="叠加色调" value={tint} onChange={e=>setTint(e.target.value)}/></label>
         <span>{tint.toUpperCase()}</span><button type="button" disabled={tint==='#ffffff'} onClick={()=>setTint('#ffffff')}>恢复原色</button>
       </div>}
-      {action === 'import' && <label>质地<select name="material">{materialsFor(kind).map(m=><option key={m.id} value={m.id}>{m.label}</option>)}</select></label>}
+      {action === 'import' && <label>质地<select name="material" defaultValue={material || 'wood'}>{materialsFor(kind).map(m=><option key={m.id} value={m.id}>{m.label}</option>)}</select></label>}
       {action === 'share' && <>
         {texture.tint && <p>将上传原始图片。本地叠加色调仅用于当前纹理库。</p>}
         <label>版本<input name="version" required defaultValue="1.0.0" placeholder="1.0.0"/></label>
@@ -149,7 +156,21 @@ function TextureForm({kind, action, texture, onClose, onDone}) {
     </fieldset></form></section></div>;
 }
 
+// Keep stored ids, kinds and material values intact; only classify the visible rows.
+export function filterTextureRows(library, stock, material = '', query = '') {
+  const search = query.trim().toLowerCase();
+  const label = id => materialsFor().find(m=>m.id===normalizeSurfaceMaterial(id))?.label || id;
+  return [...library.textures.filter(t=>['surface_texture','floor_texture','cabinet_texture'].includes(t.kind)),...stock].flatMap(t=>{
+    const pref = library.preferences?.[t.id];
+    if (pref?.hidden || (material && normalizeSurfaceMaterial(t.material) !== material)) return [];
+    const name = pref?.name || t.name;
+    if (!(name+' '+label(t.material)).toLowerCase().includes(search)) return [];
+    return [{...t, name, originalName:t.name, tint:pref?.tint}];
+  });
+}
+
 export default function TextureLibrary({kind, query, onAccount, notify}) {
+  const [density, setDensity] = React.useState('standard');
   const [tab, setTab] = React.useState('local');
   const [library, setLibrary] = React.useState(null);
   const [material, setMaterial] = React.useState('');
@@ -173,32 +194,30 @@ export default function TextureLibrary({kind, query, onAccount, notify}) {
   }, [revision, tab]);
   const materials = materialsFor(kind);
   const label = id => materials.find(m=>m.id===id)?.label || id;
-  const search = query.trim().toLowerCase();
-  const rows = !library ? [] : [...library.textures.filter(t=>t.kind===kind),...stock].flatMap(t=>{
-    const pref = library.preferences?.[t.id];
-    if (pref?.hidden || (material && t.material !== material)) return [];
-    const name = pref?.name || t.name;
-    if (!(name+' '+label(t.material)).toLowerCase().includes(search)) return [];
-    return [{...t, name, originalName:t.name, tint:pref?.tint}];
-  });
-  return <section className="tx-library"><header className="ddc-next-heading"><h1>{TEXTURE_LIBRARIES[kind]}</h1>
+  const rows = library ? filterTextureRows(library, stock, material, query) : [];
+  return <section className="tx-library"><header className="ddc-next-heading"><div><h1>{TEXTURE_LIBRARIES[kind]}</h1><p className="tx-description">地面、墙面、柜体与家具的纹理，集中管理</p></div>
     <button className="primary" onClick={()=>setDialog({action:'import'})}>＋ 导入纹理</button></header>
+    <nav className="tx-materials" aria-label="材质分类">
+      {[{id:'',label:'全部材质'},...materials].map(m=><button key={m.id} type="button"
+        aria-pressed={material===m.id} onClick={()=>setMaterial(m.id)}>{m.label}</button>)}
+    </nav>
     <div className="ddc-catalog-tabbar"><nav className="ddc-model-tabs" aria-label="纹理来源">
       <button className={tab==='local'?'active':''} onClick={()=>setTab('local')}>本地纹理</button>
       <button className={tab==='online'?'active':''} onClick={()=>setTab('online')}>在线纹理</button></nav></div>
-    {tab==='online' ? <ResourceDiscovery resourceType={kind} searchQuery={query} onAccount={onAccount}
+      <div className="tx-filter"><span>{tab==='online' ? '在线纹理' : library ? rows.length+' 个纹理' : '本地纹理'}</span>
+        <label>显示 <select value={density} onChange={e=>setDensity(e.target.value)}>
+          <option value="standard">标准卡片</option><option value="compact">紧凑卡片</option><option value="large">大图预览</option>
+        </select></label></div>
+    {tab==='online' ? <ResourceDiscovery resourceType={kind} material={material} textureDensity={density} searchQuery={query} onAccount={onAccount}
       onChanged={()=>window.dispatchEvent(new Event(libraryChanged))}/> : <>
-      <div className="tx-filter"><label>质地 <select value={material} onChange={e=>setMaterial(e.target.value)}>
-        <option value="">全部质地</option>{materials.map(m=><option key={m.id} value={m.id}>{m.label}</option>)}</select></label>
-        {library && <span>{rows.length} 个纹理</span>}</div>
       {error && <p role="alert">{error} <button onClick={refresh}>重试</button></p>}
       {!library && !error && <p role="status">正在读取本地纹理…</p>}
       {library && <LocalCatalogPage key={JSON.stringify([kind,query,material])} resourceType={kind} items={rows}>{page=>
-        page.length ? <div className="tx-grid">{page.map(t=><TextureCard key={t.id} texture={t}
-          materialLabel={label(t.material)} onAction={setDialog}/>)}</div> :
+        page.length ? <div className="tx-grid" data-density={density}>{page.map(t=><TextureCard key={t.id} texture={t}
+          materialLabel={label(normalizeSurfaceMaterial(t.material))} onAction={setDialog}/>)}</div> :
           <p className="ddc-next-empty">没有匹配的纹理</p>}</LocalCatalogPage>}
     </>}
-    {dialog && <TextureForm kind={kind} {...dialog} onClose={()=>setDialog(null)}
-      onDone={message=>{setDialog(null);notify(message);}}/>}
+    {dialog && <TextureForm kind={kind} material={material} {...dialog} onClose={()=>setDialog(null)}
+      onDone={(message,importedMaterial)=>{setDialog(null);if(importedMaterial){setTab('local');setMaterial(importedMaterial);}notify(message);}}/>}
   </section>;
 }

@@ -11,14 +11,14 @@ function entryQuery(item) {
   return new URLSearchParams({resource:item.manifest.resource, version:item.manifest.version, manifestSha256:item.manifestSha256}).toString();
 }
 
-export default function ResourceDiscovery({resourceType,searchQuery='',sort='recent',destination,onChanged,onAccount,onLocal,onCreate}){
+export default function ResourceDiscovery({resourceType,material='',textureDensity='standard',searchQuery='',sort='recent',destination,onChanged,onAccount,onLocal,onCreate}){
  const [pageSize,changeSize]=useCatalogSize('online', resourceType);
  const [state,setState]=React.useState(null),[items,setItems]=React.useState([]),[query,setQuery]=React.useState(''),[offset,setOffset]=React.useState(0),[total,setTotal]=React.useState(0),[selected,setSelected]=React.useState(null),[busy,setBusy]=React.useState(false),[loading,setLoading]=React.useState(true),[notice,setNotice]=React.useState(''),[error,setError]=React.useState('');
  const [previewItem,setPreviewItem]=React.useState(null);
  const generation=React.useRef(0),locked=React.useRef(false),alive=React.useRef(true);
  const inflight=React.useRef(null);
- const label=({'model':'模型','device-control':'自定义控件','motion':'动效','device-project':'设备项目',floor_texture:'地砖纹理',cabinet_texture:'柜面纹理'}[resourceType]||'控件');
- const texture=resourceType==='floor_texture'||resourceType==='cabinet_texture';
+ const label=({'model':'模型','device-control':'自定义控件','motion':'动效','device-project':'设备项目',surface_texture:'饰面纹理',floor_texture:'地砖纹理',cabinet_texture:'柜面纹理'}[resourceType]||'控件');
+ const texture=['surface_texture','floor_texture','cabinet_texture'].includes(resourceType);
  const sidebar=resourceType==='sidebar-widget';
  const classified=!sidebar&&resourceType!=='motion'&&!texture;
  const pagedByServer=sort!=='name'&&!classified;
@@ -42,7 +42,7 @@ export default function ResourceDiscovery({resourceType,searchQuery='',sort='rec
      setState(status);
      if(!status.configured){setItems([]);setTotal(0);return;}
      const path=pagedByServer?'resources':'catalog-page';
-     const params=new URLSearchParams({type:resourceType,q:pagedByServer?serverQuery:(sidebar?query:searchQuery),limit:String(pageSize),...(!pagedByServer&&{...catalog.filters,sort})});
+     const params=new URLSearchParams({type:resourceType,...(texture&&material&&{material}),q:pagedByServer?serverQuery:(sidebar?query:searchQuery),limit:String(pageSize),...(!pagedByServer&&{...catalog.filters,sort})});
      const requestPage=(offset,limit)=>{params.set('offset',offset);params.set('limit',limit);return api(path+'?'+params,undefined,controller.signal);};
      const read=offset=>pagedByServer?readResourceWindow(requestPage,offset,pageSize):requestPage(offset,pageSize);
      let page=await read(start);
@@ -65,7 +65,7 @@ export default function ResourceDiscovery({resourceType,searchQuery='',sort='rec
    const timer=setTimeout(refresh,180);
    window.addEventListener('ha3d-account-changed',refresh);
    return()=>{clearTimeout(timer);window.removeEventListener('ha3d-account-changed',refresh);inflight.current?.abort();generation.current++;};
- },[serverQuery,resourceType,pagedByServer,searchQuery,filterKey,sort,pageSize]);
+ },[serverQuery,resourceType,material,pagedByServer,searchQuery,filterKey,sort,pageSize]);
  async function install(item){if(locked.current)return;locked.current=true;setBusy(true);setError('');try{const m=item.manifest;if(m.type==='sidebar-widget'&&!destination)throw Error('请先选择本地楼层');const result=await api('install',{resource:m.resource,version:m.version,manifestSha256:item.manifestSha256,...(m.type==='sidebar-widget'?destination:{})});const status=await api('status');if(!alive.current)return;setState(status);setNotice(result.alreadyInstalled?'此版本已安装，本地副本保持不变。':m.type==='model'?'已添加到本地模型库。':m.type==='sidebar-widget'?'已添加到当前楼层的本地控件，请绑定实体后发布到主页。':m.type==='device-project'?'已添加到本地项目，请重新匹配设备和实体。':'已添加到本地资源库。');onChanged?.();}catch(e){if(alive.current)setError(e.message);}finally{locked.current=false;if(alive.current)setBusy(false);}}
  const installed=item=>state?.installations?.some(i=>i.status==='installed'&&i.resource===item.manifest.resource&&i.version===item.manifest.version&&(resourceType!=='sidebar-widget'||i.projectId===destination?.projectId&&i.floorId===destination?.floorId));
  const picture=item=>{const m=item.manifest,f=m.files.find(f=>f.path===m.preview);return f?<img src={'api/resource-center/preview/'+f.sha256} alt={m.name+'预览图'} loading="lazy"/>:<div className="rd-no-preview"><span aria-hidden="true">◇</span><small>暂无预览图</small></div>;};
@@ -90,7 +90,7 @@ export default function ResourceDiscovery({resourceType,searchQuery='',sort='rec
  {versioned&&previewItem?<VersionDetails key={previewItem.manifestSha256} item={previewItem} picture={picture} installButton={installButton} onBack={()=>setPreviewItem(null)}/>:<>
  {state?.configured&&classified&&<ResourceClassificationFilters catalog={{...catalog,options:options||catalog.options,count:total}}/>}
  {texture && (previewItem ? <TextureDetails key={previewItem.manifestSha256} item={previewItem} onBack={()=>setPreviewItem(null)} installButton={installButton}/> :
-   <div className="tx-grid">{ordered.map(item=><article key={item.manifestSha256} className="tx-card">
+   <div className="tx-grid" data-density={textureDensity}>{ordered.map(item=><article key={item.manifestSha256} className="tx-card">
      <button className="tx-swatch" aria-label={'查看'+item.manifest.name} onClick={()=>setPreviewItem(item)}>{item.manifest.preview ? picture(item) :
        <img src={'api/resource-center/texture-preview/'+item.manifestSha256} loading="lazy" alt=""/>}</button>
      <div className="tx-body"><h3><button className="rd-card-link" onClick={()=>setPreviewItem(item)}>{item.manifest.name}</button></h3>
