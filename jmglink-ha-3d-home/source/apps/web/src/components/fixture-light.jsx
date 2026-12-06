@@ -9,6 +9,7 @@ import {fixtureLightProfile,fixtureLightOutput,DEFAULT_FIXTURE_BEAM_ANGLE} from 
 import {wallLightBlockers} from '../domain/light-occlusion.js';
 import {buildWallLightIndex,canUseWallLightIndex} from '../domain/light-wall-index.js';
 import {normalizeBeamAngle} from '../domain/light-beam-settings.js';
+import {fixtureEmitterPosition} from '../domain/fixture-mount.js';
 export const FloorLightContext=createContext(null);
 function StripAreaLight({color,brightness,on,stripLength,intensityScale,fixtureId,roomId}) {
  const lights=useRef([]);
@@ -65,12 +66,12 @@ export function FloorLightOcclusion({floor,root,children,colorFill=0}){
 export default function FixtureLight(props){
  return props.variant==='strip'?<StripAreaLight {...props}/>:<DiscreteFixtureLight {...props}/>;
 }
-function DiscreteFixtureLight({color,brightness,on=true,variant,beamAngle=DEFAULT_FIXTURE_BEAM_ANGLE,intensityScale=1,fixtureId,roomId}){
+function DiscreteFixtureLight({color,brightness,on=true,variant,modelId,beamAngle=DEFAULT_FIXTURE_BEAM_ANGLE,intensityScale=1,fixtureId,roomId}){
  const root=useRef(),lights=useRef([]);
  const profile=fixtureLightProfile(variant),state=useFixtureLightTransition({on,brightness,color});
  const invalidate=useThree(state=>state.invalidate);
  useLayoutEffect(()=>{invalidate();},[variant,intensityScale,invalidate]);
- const source=[0,variant==='floor'?1.02:variant==='chandelier'?-.55:-.09,variant==='wall'?.13:0];
+ const source=fixtureEmitterPosition(modelId,variant);
  const target=useMemo(()=>{
   const object=new Object3D();
   object.position.set(0,-1,variant==='wall'?-.35:0);

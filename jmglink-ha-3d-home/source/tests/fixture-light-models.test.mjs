@@ -102,3 +102,12 @@ test('ceiling fixture tops align to their mounting plane instead of protruding a
  }
  assert.equal(ceilingFixtureOffset('light.floor_lamp'),0);
 });
+
+test('实际模型把自身型号传给光源，光源锚点与模型发光面一致',async()=>{
+ const {fixtureEmitterPosition}=await import('../apps/web/src/domain/fixture-mount.js');
+ for(const id of models.filter(id=>id!=='light.strip')){
+  const lamps=[],faces=[];const walk=n=>{if(!n||typeof n!=='object')return;const p=n.props??{};if(p.variant&&p.beamAngle!==undefined)lamps.push(p);const children=[p.children].flat(Infinity).filter(Boolean);if(n.type==='mesh'&&children.some(c=>['circleGeometry','planeGeometry'].includes(c.type)))faces.push(p.position);children.forEach(walk);};
+  walk(render(id,true,'original'));assert.equal(lamps.length,1,id);assert.equal(lamps[0].modelId,id);
+  assert.ok(faces.some(p=>JSON.stringify(p)===JSON.stringify(fixtureEmitterPosition(lamps[0].modelId,lamps[0].variant))),id+' emitter must originate at a real diffuser face');
+ }
+});

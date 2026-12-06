@@ -5224,7 +5224,7 @@ function BuiltinFixtureBody({
             }),
           ],
         }),
-        t.jsx(je, { on: h, fixtureId:c?.id, roomId:c?.roomId, color: r.color, brightness: y, variant: "ceiling", beamAngle }),
+        t.jsx(je, { modelId:e, on: h, fixtureId:c?.id, roomId:c?.roomId, color: r.color, brightness: y, variant: "ceiling", beamAngle }),
       ],
     });
   }
@@ -5256,7 +5256,7 @@ function BuiltinFixtureBody({
             N(h ? 0.78 : 0.38),
           ],
         }),
-        t.jsx(je, { on: h, fixtureId:c?.id, roomId:c?.roomId, color: r.color, brightness: y, variant: "ceiling", beamAngle }),
+        t.jsx(je, { modelId:e, on: h, fixtureId:c?.id, roomId:c?.roomId, color: r.color, brightness: y, variant: "ceiling", beamAngle }),
       ],
     });
   if (e === "light.downlight") {
@@ -5303,7 +5303,7 @@ function BuiltinFixtureBody({
           renderOrder: 8,
           children: [t.jsx("circleGeometry", { args: [0.07, 48] }), N(0.42)],
         }),
-        t.jsx(je, { on: h, fixtureId:c?.id, roomId:c?.roomId, color: r.color, brightness: y, variant: "downlight", beamAngle }),
+        t.jsx(je, { modelId:e, on: h, fixtureId:c?.id, roomId:c?.roomId, color: r.color, brightness: y, variant: "downlight", beamAngle }),
       ],
     });
   }
@@ -5346,7 +5346,7 @@ function BuiltinFixtureBody({
           rotation: [-Math.PI / 2, 0, 0],
           children: [t.jsx("circleGeometry", { args: [0.25, 40] }), N()],
         }),
-        t.jsx(je, { on: h, fixtureId:c?.id, roomId:c?.roomId, color: r.color, brightness: y, variant: "chandelier", beamAngle }),
+        t.jsx(je, { modelId:e, on: h, fixtureId:c?.id, roomId:c?.roomId, color: r.color, brightness: y, variant: "chandelier", beamAngle }),
       ],
     });
   if (e === "light.wall_sconce")
@@ -5385,7 +5385,7 @@ function BuiltinFixtureBody({
             C(0.16),
           ],
         }),
-        t.jsx(je, { on: h, fixtureId:c?.id, roomId:c?.roomId, color: r.color, brightness: y, variant: "wall", beamAngle }),
+        t.jsx(je, { modelId:e, on: h, fixtureId:c?.id, roomId:c?.roomId, color: r.color, brightness: y, variant: "wall", beamAngle }),
       ],
     });
   if (e === "light.floor_lamp")
@@ -5427,7 +5427,7 @@ function BuiltinFixtureBody({
           rotation: [-Math.PI / 2, 0, 0],
           children: [t.jsx("circleGeometry", { args: [0.21, 40] }), N()],
         }),
-        t.jsx(je, { on: h, fixtureId:c?.id, roomId:c?.roomId, color: r.color, brightness: y, variant: "floor", beamAngle }),
+        t.jsx(je, { modelId:e, on: h, fixtureId:c?.id, roomId:c?.roomId, color: r.color, brightness: y, variant: "floor", beamAngle }),
       ],
     });
   if (e === "light.strip") {
@@ -5445,7 +5445,7 @@ function BuiltinFixtureBody({
             position: F,
             rotation: [0, -I, 0],
             children: [
-              t.jsx(je, { on: h, fixtureId:c?.id, roomId:c?.roomId,color:r.color,brightness:y,variant:"strip",stripLength:T,intensityScale:T/totalLength,beamAngle}),
+              t.jsx(je, { modelId:e, on: h, fixtureId:c?.id, roomId:c?.roomId,color:r.color,brightness:y,variant:"strip",stripLength:T,intensityScale:T/totalLength,beamAngle}),
               t.jsxs("mesh", {
                 rotation: [0, 0, Math.PI / 2],
                 children: [
@@ -5487,7 +5487,7 @@ function BuiltinFixtureBody({
       });
     }
     return t.jsx("group", {
-      children: [t.jsx(je, { on: h, fixtureId:c?.id, roomId:c?.roomId,color:r.color,brightness:y,variant:"strip",stripLength:.88,beamAngle}),t.jsxs("mesh", {
+      children: [t.jsx(je, { modelId:e, on: h, fixtureId:c?.id, roomId:c?.roomId,color:r.color,brightness:y,variant:"strip",stripLength:.88,beamAngle}),t.jsxs("mesh", {
         rotation: [0, 0, Math.PI / 2],
         children: [
           t.jsx("capsuleGeometry", { args: [d, 0.88, 8, 28] }),
@@ -5546,7 +5546,7 @@ function BuiltinFixtureBody({
           }),
         ],
       }),
-      t.jsx(je, { on: h, fixtureId:c?.id, roomId:c?.roomId, color: r.color, brightness: y, variant: "ceiling", beamAngle }),
+      t.jsx(je, { modelId:e, on: h, fixtureId:c?.id, roomId:c?.roomId, color: r.color, brightness: y, variant: "ceiling", beamAngle }),
     ],
   });
 }
