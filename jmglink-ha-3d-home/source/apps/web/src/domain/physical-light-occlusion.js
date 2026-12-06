@@ -69,14 +69,34 @@ export function physicalLightShader(shader,uniforms,count,lightingChunk,suppress
   if(loop<0)continue;
   const start=chunk.lastIndexOf('#pragma unroll_loop_start',loop);
   const end=chunk.indexOf('#pragma unroll_loop_end',loop)+'#pragma unroll_loop_end'.length;
-  const original=chunk.slice(start,end);
+  let original=chunk.slice(start,end);
   const direct=original.match(/RE_Direct\([^;]+;/)?.[0];
   if(!direct)continue;
-  const condition='NUM_'+kind+'_LIGHT_SHADOWS == 0'+(kind==='SPOT'?' && NUM_SPOT_LIGHT_MAPS == 0':'');
+  // Shadowed/map loops still need constant sampler indices. Guard the whole
+  // body inside the unrolled loop, without a continue outside a real loop.
+  const assignment=new RegExp(`(${variable} = ${variable}s\\[ i \\];)`);
+  original=original.replace(assignment,`$1\n if(any(notEqual(${variable}.color,vec3(0.0)))) {`)
+   .replace(/}\s*#pragma unroll_loop_end/,'}\n }\n #pragma unroll_loop_end');
+  const shadowLimit='NUM_'+kind+'_LIGHT_SHADOWS';
+  const condition=kind==='SPOT'?'NUM_SPOT_LIGHT_MAPS == 0':'1';
+  // Only sampler access is unrolled. Never replicate the wall BVH or BRDF
+  // in each shadow slot: driver inlining otherwise makes compilation huge.
+  const colors='physical'+kind+'ShadowColors';
+  const shadowed=original.replace('i < '+limit+';','i < '+shadowLimit+';')
+   .replace(`if(directLight.visible) directLight.color*=physicalWallVisibility(${variable}.position,geometryPosition);`,'')
+   .replace(direct,`${colors}[i]=directLight.color;`);
   const compact=`#if ${condition}
+   #if ${shadowLimit} > 0
+   vec3 ${colors}[${shadowLimit}];
+   ${shadowed}
+   #endif
    for(int lampIndex=0;lampIndex<${limit};lampIndex++){
     ${variable}=${variable}s[lampIndex];
+    if(all(equal(${variable}.color,vec3(0.0))))continue;
     ${method}( ${variable}, geometryPosition, directLight );
+    #if ${shadowLimit} > 0
+    if(lampIndex<${shadowLimit})directLight.color=${colors}[lampIndex];
+    #endif
     if(directLight.visible){
      directLight.color*=physicalWallVisibility(${variable}.position,geometryPosition);
      ${direct}
@@ -90,12 +110,14 @@ export function physicalLightShader(shader,uniforms,count,lightingChunk,suppress
  const areaCall='RE_Direct_RectArea( rectAreaLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
  if(!chunk.includes(areaCall))throw new Error('Renderer lighting chunk changed: area light');
  chunk=chunk.replace(areaCall,`
+  if(any(notEqual(rectAreaLight.color,vec3(0.0)))) {
   rectAreaLight.color *= (
    physicalWallVisibility(rectAreaLight.position - rectAreaLight.halfWidth * 0.75, geometryPosition) +
    physicalWallVisibility(rectAreaLight.position, geometryPosition) +
    physicalWallVisibility(rectAreaLight.position + rectAreaLight.halfWidth * 0.75, geometryPosition)
   ) / 3.0;
   ${areaCall}
+  }
  `);
  // Toon and legacy lit materials lack the LTC area-light BRDF. Integrate
  // along the strip length and feed the resulting irradiance to their BRDF.
@@ -103,6 +125,7 @@ export function physicalLightShader(shader,uniforms,count,lightingChunk,suppress
  #if ( NUM_RECT_AREA_LIGHTS > 0 ) && !defined( RE_Direct_RectArea ) && defined( RE_Direct )
   for ( int i = 0; i < NUM_RECT_AREA_LIGHTS; i ++ ) {
    RectAreaLight strip = rectAreaLights[ i ];
+   if(any(notEqual(strip.color,vec3(0.0)))) {
    float halfLength = max(length(strip.halfWidth), 0.001);
    vec3 axis = strip.halfWidth / halfLength;
    vec3 toLight = strip.position - geometryPosition;
@@ -117,11 +140,33 @@ export function physicalLightShader(shader,uniforms,count,lightingChunk,suppress
    directLight.color = strip.color * (2.0 * length(strip.halfHeight) * spread * facing * visible / distanceToLine);
    directLight.visible = facing > 0.0 && visible > 0.0;
    RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+   }
   }
  #endif
  `;
  if(suppressLocalHighlights)chunk=suppressFloorLocalHighlights(chunk);
+ chunk=softenLocalLightOverlap(chunk);
  shader.fragmentShader=declarations+shader.fragmentShader.replace('#include <lights_fragment_begin>',chunk);
+}
+
+// Apply a soft shoulder to accumulated local diffuse illumination, not to
+// individual lamps. This preserves hue and gradients while avoiding a hard
+// white plateau; sunlight, environment reflections and emitters are unchanged.
+export function softenLocalLightOverlap(chunk){
+ let local=false;
+ const body=chunk.replace(/get(Point|Spot|Directional|Sun)LightInfo\([^;]+;|directLight\.color = strip\.color[^;]+;|RE_Direct(?:_RectArea)?\([^;]+;/g,(call,kind)=>{
+  if(kind){local=kind==='Point'||kind==='Spot';return call;}
+  if(call.startsWith('directLight.color')){local=true;return call;}
+  if(!local&&!call.startsWith('RE_Direct_RectArea'))return call;
+  return `{vec3 beforeLocalDiffuse=reflectedLight.directDiffuse;${call}\nlocalFixtureDiffuse+=reflectedLight.directDiffuse-beforeLocalDiffuse;}`;
+ });
+ return `vec3 localFixtureDiffuse=vec3(0.0);\n${body}\n
+ float localPeak=max(localFixtureDiffuse.r,max(localFixtureDiffuse.g,localFixtureDiffuse.b));
+ if(localPeak>0.8){
+  float excess=localPeak-0.8;
+  float compressed=0.8+excess/(1.0+excess/1.2);
+  reflectedLight.directDiffuse+=localFixtureDiffuse*(compressed/localPeak-1.0);
+ }`;
 }
 
 // Floor-only presentation policy: keep local irradiance and wall visibility,

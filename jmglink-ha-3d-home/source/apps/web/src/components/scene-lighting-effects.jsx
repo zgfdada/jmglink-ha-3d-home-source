@@ -5,7 +5,7 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {Pass} from 'three/addons/postprocessing/Pass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
-import {FIXTURE_BLOOM,selectFixtureShadows} from '../domain/fixture-lighting.js';
+import {FIXTURE_BLOOM,selectStableFixtureShadows,selectFixtureLightPool} from '../domain/fixture-lighting.js';
 
 // The same HDR -> UnrealBloom -> Output chain as house-control. The scene pass
 // also draws our existing cartoon outlines into HDR, rather than rendering twice.
@@ -19,6 +19,8 @@ class LightingScenePass extends Pass{
 }
 export default function SceneLightingEffects({outlineRenderer=null,quality='balanced'}){
  const {gl,scene,camera,size,viewport,invalidate}=useThree();
+ const lightPoolCapacity=React.useRef(new Map());
+ const shadowsStarted=React.useRef(false);
  const pipeline=React.useMemo(()=>{
   if(quality==='eco'||!gl.extensions.has('EXT_color_buffer_float'))return null;
   const target=new WebGLRenderTarget(4,4,{type:HalfFloatType,samples:quality==='smooth'?0:4});
@@ -43,15 +45,24 @@ export default function SceneLightingEffects({outlineRenderer=null,quality='bala
   if(pipeline){pipeline.bloom.dispose();pipeline.output.dispose();pipeline.composer.dispose();}
  },[pipeline]);
  useFrame(()=>{
-  const fixtures=[],all=[];let otherShadows=0;
-  scene.traverse(light=>{if(light.isLight&&light.userData.fixtureLight)all.push(light);});
-  scene.traverseVisible(light=>{
+  const fixtures=[],all=[],descriptors=[];let otherShadows=0;
+  scene.traverse(light=>{
    if(!light.isLight)return;
-   if(light.userData.fixtureLight&&light.intensity>0)fixtures.push({id:light.uuid,variant:light.userData.fixtureVariant,roomId:light.userData.roomId});
-   else if(light.castShadow)otherShadows++;
+   for(let parent=light.parent;parent;parent=parent.parent)if(!parent.visible)return;
+   if(light.userData.fixtureLight){
+    all.push(light);
+    const descriptor={id:light.uuid,variant:light.userData.fixtureVariant,roomId:light.userData.roomId,active:light.intensity>0};
+    descriptors.push(descriptor);if(light.intensity>0)fixtures.push(descriptor);
+   }else if(light.visible&&light.castShadow)otherShadows++;
   });
-  const selected=selectFixtureShadows(fixtures,gl.capabilities.maxTextures,otherShadows);
-  for(const light of all)light.castShadow=gl.shadowMap.enabled&&selected.has(light.uuid);
+  const pool=selectFixtureLightPool(descriptors,lightPoolCapacity.current);
+  if(fixtures.some(light=>light.variant!=='strip'))shadowsStarted.current=true;
+  const selected=shadowsStarted.current?selectStableFixtureShadows(descriptors.filter(light=>pool.has(light.id)),fixtures,gl.capabilities.maxTextures,otherShadows):new Set();
+  for(const light of all){
+   light.visible=pool.has(light.uuid);
+   light.castShadow=gl.shadowMap.enabled&&selected.has(light.uuid);
+   if(light.shadow){light.shadow.autoUpdate=light.intensity>0;if(light.intensity===0)light.shadow.needsUpdate=false;}
+  }
  },.5);
  useFrame((_,delta)=>{
   if(pipeline)pipeline.composer.render(delta);

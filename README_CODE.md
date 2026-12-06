@@ -1,5 +1,9 @@
 # 开发说明
 
+批量灯光：`selectFixtureLightPool` 按 spot / point / area 分组按需扩容（16 个槽一批），当前场景生命周期内不随熄灯缩容，始终保留全部活动灯。`SceneLightingEffects` 统一控制光源 visibility 和阴影槽，首次有活动灯后保持阴影采样数量，休眠灯的 shadow.autoUpdate 为 false。组件自身保持父节点可见供调度发现；不得用裁剪活动灯数量换取性能。首次建立资源或跨批扩容仍有编译成本。
+
+`physical-light-occlusion.js` 只展开需要常量索引的阴影纹理采样，将采样颜色交给单个灯光循环完成墙体 BVH 与 BRDF，避免重复内联墙体遍历。无 spot map 时走此路径，带投影贴图时保留原路径。`softenLocalLightOverlap` 累积室内灯漫反射后使用连续 shoulder 压缩高亮，各颜色通道同比缩放；日月方向光、环境反射和灯体自发光不参与压缩。禁止通过修改用户底色、整房叠色或关闭墙体遮挡处理过曝。
+
 主页原生设备面板按实际打开状态挂载；关闭时不得保留仅靠 CSS 隐藏的全量实体列表。墙体光路使用 `light-wall-index.js` 的 preorder BVH 筛选候选墙段，最终交点与墙高判断仍由精确算法执行。GPU uniform 预算不足时退回线性遍历，不移除遮挡。该优化不是帧率保证，需区分 CPU 候选检查减少与实际 GPU 表现。
 
 地面的开灯状态不再驱动整房 `meshBasicMaterial` 叠色、底色混合或自发光。显式项目地面材质 `roughness <= 0.2` 且非金属时，由 `polished-floor.js` 提供物理亮面参数；保留原纹理和实际日月、灯具照明，不把照片中的高光写入颜色贴图。

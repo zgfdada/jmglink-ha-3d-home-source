@@ -45,3 +45,31 @@ export function selectFixtureShadows(lights,maxTextures,otherShadows=0){
  for(const light of ranked){if(selected.length>=cap)break;if(!selected.includes(light.id))selected.push(light.id);}
  return new Set(selected);
 }
+
+// Match the existing active-light priorities, then reserve unused shadow slots
+// with dormant fixtures so switching a room cannot change shader sampler counts.
+export function selectStableFixtureShadows(all,active,maxTextures,otherShadows=0){
+ const selected=selectFixtureShadows(active,maxTextures,otherShadows);
+ const capacity=selectFixtureShadows(all,maxTextures,otherShadows).size;
+ for(const light of all.filter(l=>l.variant!=='strip').sort((a,b)=>fixtureLightProfile(a.variant).priority-fixtureLightProfile(b.variant).priority)){
+  if(selected.size>=capacity)break;
+  selected.add(light.id);
+ }
+ return selected;
+}
+
+// Small fixed-capacity pools avoid reserving an entire home's lights at boot.
+// Active lights always win; capacity grows in blocks and never drops a lit lamp.
+export function selectFixtureLightPool(lights,previousCapacity=new Map()){
+ const selected=new Set(),groups=new Map();
+ for(const light of lights){const type=light.variant==='strip'?'area':fixtureLightProfile(light.variant).type;if(!groups.has(type))groups.set(type,[]);groups.get(type).push(light);}
+ for(const [type,group] of groups){
+  const active=group.filter(light=>light.active);
+  const capacity=Math.min(group.length,Math.max(previousCapacity.get(type)||0,Math.ceil(active.length/16)*16));
+  previousCapacity.set(type,capacity);
+  for(const light of active)selected.add(light.id);
+  let count=active.length;
+  for(const light of group){if(count>=capacity)break;if(!selected.has(light.id)){selected.add(light.id);count++;}}
+ }
+ return selected;
+}

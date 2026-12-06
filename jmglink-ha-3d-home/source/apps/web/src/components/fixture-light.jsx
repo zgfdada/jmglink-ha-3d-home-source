@@ -29,8 +29,9 @@ function StripAreaLight({color,brightness,on,stripLength,intensityScale,fixtureI
   const output=fixtureLightOutput(state.level,'strip',state.balance).intensity*outputScale;
   for(const light of lights.current){
    if(!light)continue;
-   light.visible=output>0;
-   if(!light.visible)continue;
+   // Keep the renderer light layout stable; zero intensity means fully off.
+   light.visible=true;
+   if(output===0){light.intensity=0;continue;}
    // Three reads RectAreaLight dimensions directly and ignores its world scale.
    light.updateWorldMatrix(true,false);
    const matrix=light.matrixWorld.elements;
@@ -44,7 +45,7 @@ function StripAreaLight({color,brightness,on,stripLength,intensityScale,fixtureI
  return <group position={[0,-.09,0]}>{[-1,1].map((side,index)=>
   <rectAreaLight key={side} ref={node=>{lights.current[index]=node}} userData={metadata}
    position={[0,0,-side*.05]} rotation={[-side*Math.PI/5,side<0?Math.PI:0,0]}
-   width={width} height={height} intensity={0} visible={false}/>
+   width={width} height={height} intensity={0}/>
  )}</group>;
 }
 export function FloorLightOcclusion({floor,root,children,colorFill=0}){
@@ -78,7 +79,8 @@ function DiscreteFixtureLight({color,brightness,on=true,variant,beamAngle=DEFAUL
  const positions=useMemo(()=>[[0,0,0]],[]);
  useFrame(()=>{
   if(!root.current)return;
-  root.current.visible=state.level>0;
+  // Toggling visibility changes NUM_*_LIGHTS and recompiles every lit material.
+  root.current.visible=true;
   const output=fixtureLightOutput(state.level,variant,state.balance);
   for(const light of lights.current){if(light){light.intensity=output.intensity*Math.max(0,Number.isFinite(intensityScale)?intensityScale:1)/positions.length;light.color.copy(state.color);}}
  });
