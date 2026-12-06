@@ -1,5 +1,7 @@
 # 开发说明
 
+室内灯高亮压缩：`softenLocalLightOverlap` 将累计漫反射除以当前像素的纹理底色峰值，再在 0.15 起使用连续压缩（额外余量 0.35，渐近上限 0.5）。比例统一乘回各通道，不改变底色或压平深浅纹理。原先 2.0 的 HDR 上限在浅色地砖叠加基础光后仍会产生中央白块；仅调 Bloom 无法消除。回归需保持同视角对比全关和多灯全开，不能只检查灯旁光晕。
+
 SceneLightingEffects 的 Bloom 采用紧凑合成：radius=0、strength=.18，五层 tint 权重为 1 / .12 / 0 / 0 / 0。大范围模糊必须通过 tint 屏蔽，不能只把 bloomFactors 置零，因为 UnrealBloomPass 的 radius 插值会将零 factor 重新变成非零贡献。此处理只影响后期光晕，不改变灯具照射角、物理光照、底色和遮挡算法。
 
 批量灯光：`selectFixtureLightPool` 按 spot / point / area 分组按需扩容（16 个槽一批），当前场景生命周期内不随熄灯缩容，始终保留全部活动灯。`SceneLightingEffects` 统一控制光源 visibility 和阴影槽，首次有活动灯后保持阴影采样数量，休眠灯的 shadow.autoUpdate 为 false。组件自身保持父节点可见供调度发现；不得用裁剪活动灯数量换取性能。首次建立资源或跨批扩容仍有编译成本。

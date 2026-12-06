@@ -161,10 +161,14 @@ export function softenLocalLightOverlap(chunk){
   return `{vec3 beforeLocalDiffuse=reflectedLight.directDiffuse;${call}\nlocalFixtureDiffuse+=reflectedLight.directDiffuse-beforeLocalDiffuse;}`;
  });
  return `vec3 localFixtureDiffuse=vec3(0.0);\n${body}\n
- float localPeak=max(localFixtureDiffuse.r,max(localFixtureDiffuse.g,localFixtureDiffuse.b));
- if(localPeak>0.8){
-  float excess=localPeak-0.8;
-  float compressed=0.8+excess/(1.0+excess/1.2);
+ // Compress illumination relative to the textured albedo, so dark veins
+ // retain their contrast. Leave headroom for ambient and directional light;
+ // the former 2.0 HDR ceiling still washed out pale tiles in a 12-light room.
+ float localAlbedo=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b));
+ float localPeak=max(localFixtureDiffuse.r,max(localFixtureDiffuse.g,localFixtureDiffuse.b))/max(localAlbedo,0.001);
+ if(localPeak>0.15){
+  float excess=localPeak-0.15;
+  float compressed=0.15+excess/(1.0+excess/0.35);
   reflectedLight.directDiffuse+=localFixtureDiffuse*(compressed/localPeak-1.0);
  }`;
 }

@@ -25,10 +25,21 @@ test('叠光柔和压缩只作用于室内灯漫反射，保留日月与镜面�
  assert.doesNotMatch(dir,/beforeLocalDiffuse|localFixtureDiffuse/);
  assert.doesNotMatch(text,/directSpecular\s*=|clearcoatSpecularDirect\s*=/);
  const expression=text.match(/float compressed=([^;]+);/)[1];
- const compress=peak=>peak<=.8?peak:new Function('excess',`return ${expression}`)(peak-.8);
- assert.equal(compress(.2),.2);assert.equal(compress(.8),.8);
+ const knee=Number(text.match(/if\(localPeak>([\d.]+)\)/)[1]);
+ const compress=peak=>peak<=knee?peak:new Function('excess',`return ${expression}`)(peak-knee);
+ assert.equal(compress(.05),.05);assert.equal(compress(knee),knee);
  let last=0;
  for(const peak of [0,.2,.8,.81,1,2,5,20,100]){const value=compress(peak);assert.ok(value>=last&&value<=peak&&value<2.001);last=value;}
- assert.ok(Math.abs(compress(.800001)-.800001)<1e-10,'过渡连续而不是硬截断');
+ assert.ok(Math.abs(compress(knee+.000001)-(knee+.000001))<1e-10,'过渡连续而不是硬截断');
  assert.match(text,/localFixtureDiffuse\*\(compressed\/localPeak-1.0\)/,'各颜色通道同比缩放，不统一涂白');
+});
+
+test('十二灯重叠不再进入白色平台，压缩依据受光量而非砖纹明暗',()=>{
+ const text=softenLocalLightOverlap(ShaderChunk.lights_fragment_begin);
+ const knee=Number(text.match(/if\(localPeak>([\d.]+)\)/)[1]);
+ const expression=text.match(/float compressed=([^;]+);/)[1];
+ const compress=peak=>peak<=knee?peak:new Function('excess',`return ${expression}`)(peak-knee);
+ for(const peak of [.5,1,2,12,100])assert.ok(compress(peak)<.5,'灯光直接漫反射需给基础光和日月光保留显示余量');
+ assert.match(text,/localAlbedo=max\(diffuseColor.r,max\(diffuseColor.g,diffuseColor.b\)\)/);
+ assert.match(text,/\/max\(localAlbedo,0.001\)/,'先移除材质亮度再计算压缩比例，防止深浅砖纹被压平');
 });
