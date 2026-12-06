@@ -1,6 +1,6 @@
 // Uniform wall visibility is evaluated before the BRDF: both diffuse and specular
 // contributions vanish together. It does not depend on receiveShadow or quality.
-export function physicalLightShader(shader,uniforms,count,lightingChunk){
+export function physicalLightShader(shader,uniforms,count,lightingChunk,suppressLocalHighlights=false){
  Object.assign(shader.uniforms,uniforms);
  shader.uniforms.physicalWallCount={value:count};
  const nodeCount=uniforms.physicalWallNodeBounds?.value?.length??0;
@@ -120,7 +120,31 @@ export function physicalLightShader(shader,uniforms,count,lightingChunk){
   }
  #endif
  `;
+ if(suppressLocalHighlights)chunk=suppressFloorLocalHighlights(chunk);
  shader.fragmentShader=declarations+shader.fragmentShader.replace('#include <lights_fragment_begin>',chunk);
+}
+
+// Floor-only presentation policy: keep local irradiance and wall visibility,
+// but omit the sharp analytical lamp image from both base and clearcoat lobes.
+// Directional sun/moon and indirect/environment reflections remain untouched.
+export function suppressFloorLocalHighlights(chunk){
+ let local=false;
+ return chunk.replace(/get(Point|Spot|Directional|Sun)LightInfo\([^;]+;|directLight\.color = strip\.color[^;]+;|RE_Direct(?:_RectArea)?\([^;]+;/g,(call,kind)=>{
+  if(kind){local=kind==='Point'||kind==='Spot';return call;}
+  if(call.startsWith('directLight.color')){local=true;return call;}
+  if(!local&&!call.startsWith('RE_Direct_RectArea'))return call;
+  return `{
+   vec3 floorSavedSpecular = reflectedLight.directSpecular;
+   #ifdef USE_CLEARCOAT
+    vec3 floorSavedClearcoat = clearcoatSpecularDirect;
+   #endif
+   ${call}
+   reflectedLight.directSpecular = floorSavedSpecular;
+   #ifdef USE_CLEARCOAT
+    clearcoatSpecularDirect = floorSavedClearcoat;
+   #endif
+  }`;
+ });
 }
 
 // Use the shaded material's own base colour, including its colour texture.
@@ -140,9 +164,10 @@ export function bindPhysicalLightOcclusion(root,uniforms,count,lightingChunk,sur
   if(!material||materials.has(material)||!(material.isMeshStandardMaterial||material.isMeshPhysicalMaterial||material.isMeshPhongMaterial||material.isMeshLambertMaterial||material.isMeshToonMaterial))return;
   const fill = surfaceColorFill && eligible && !material.transparent && !material.transmission && !material.emissiveMap && !material.isMeshMatcapMaterial && (material.metalness ?? 0) < .85;
   const compile=material.onBeforeCompile,key=material.customProgramCacheKey;
+  const suppressLocalHighlights=material.userData?.suppressFloorLocalHighlights===true;
   materials.set(material,{compile,key});
-  material.onBeforeCompile=function(shader,renderer){compile.call(this,shader,renderer);physicalLightShader(shader,uniforms,count,lightingChunk);if(fill)applySurfaceColorFill(shader,surfaceColorFill);};
-  material.customProgramCacheKey=function(){return key.call(this)+'-physical-walls-'+count+'-wall-index-'+(uniforms.physicalWallNodeBounds?.value?.length??0)+(fill?'-surface-color-fill':'');};
+  material.onBeforeCompile=function(shader,renderer){compile.call(this,shader,renderer);physicalLightShader(shader,uniforms,count,lightingChunk,suppressLocalHighlights);if(fill)applySurfaceColorFill(shader,surfaceColorFill);};
+  material.customProgramCacheKey=function(){return key.call(this)+'-physical-walls-'+count+'-wall-index-'+(uniforms.physicalWallNodeBounds?.value?.length??0)+(fill?'-surface-color-fill':'')+(suppressLocalHighlights?'-floor-local-highlights-off':'');};
   material.needsUpdate=true;
  };
  const add=(node,parentEligible=false)=>{

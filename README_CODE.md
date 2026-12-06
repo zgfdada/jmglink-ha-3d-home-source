@@ -922,4 +922,4 @@ GitHub 源码仓的 `feature/online` 与独立服务端 `zgfdada/3dhome-resource
 原色配色迁移：`components/palette-upgrade.jsx` 的 keep 只返回明确保存的 wall/floor/background/furniture 六位色值，visualStyle 固定 original，不重写浏览器旧偏好。原色场景禁用旧装饰补光，真实日月与灯具照明保持；回归入口 `tests/original-palette.test.mjs`。
 
 
-俯视灯具视觉通过 `components/ceiling-fixture-visibility.jsx` 与 `domain/ceiling-fixture-visibility.js` 分离本体和真实光源，只隐藏可绘制节点并暂时禁用其拾取，不隐藏或移动光源；清理时恢复原可见性和raycast。仅作用于四类内置天花灯。`domain/neutral-scene-lighting.js` 提供编辑页及原色主页共享的基础照明，地砖材质与贴图维持原值；主页昼夜缩放和屋顶遮光继续生效。
+灯体保持原有显示，不通过隐藏灯具解决地砖高光。`polishedFloorSurface` 标记亮面地砖的 `suppressFloorLocalHighlights`，由 `physical-light-occlusion.js` 在点光、聚光及面光源 BRDF 调用前后保存并恢复镜面与清漆直接高光累加器；漫反射、日月方向光、环境反射以及墙体遮挡保持。此标记不施加给家具或灯体，不修改项目颜色、纹理和粗糙度。`domain/neutral-scene-lighting.js` 提供编辑页及原色主页共享的基础照明；主页昼夜缩放和屋顶遮光继续生效。
