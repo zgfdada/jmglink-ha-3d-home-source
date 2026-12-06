@@ -11975,6 +11975,7 @@ function _a({
         u &&
           W &&
           !v &&
+          !original &&
           t.jsx("directionalLight", {
             position: [-7, 7, -8],
             color: original ? "#ffffff" : T.glow,
@@ -11983,6 +11984,7 @@ function _a({
         u &&
           W &&
           !v &&
+          !original &&
           t.jsx("pointLight", {
             position: [-8, 5.8, 5],
             color: original ? "#ffffff" : T.glow,
@@ -11992,6 +11994,7 @@ function _a({
         u &&
           W &&
           !v &&
+          !original &&
           t.jsx("pointLight", {
             position: [6, 4.4, -4],
             color: w === "lighting" ? "#ffd08a" : I ? "#d6c5b6" : "#fff4dd",
@@ -12000,6 +12003,7 @@ function _a({
           }),
         w === "lighting" &&
           ee &&
+          !original &&
           t.jsx("pointLight", {
             position: [0, 2.8, 0],
             color: "#ffd08a",
@@ -12016,6 +12020,7 @@ function _a({
           }),
         I &&
           W &&
+          !original &&
           t.jsx("pointLight", {
             position: [4, 3.2, -2],
             color: original ? "#ffffff" : T.glow,

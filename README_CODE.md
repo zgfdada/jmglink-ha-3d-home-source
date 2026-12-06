@@ -917,3 +917,6 @@ App入口addon-entry.js调用addonMcpEnvironment，将mcp_enabled／mcp_public_p
 ## online-v0.1.0 源码快照（2026-11-19）
 
 GitHub 源码仓的 `feature/online` 与独立服务端 `zgfdada/3dhome-resource-center` 各自保留了 `online-v0.1.0` 标签，用于复现配套快照。该标签上的客户端基于 `0.1.5-custom.45`，合入后的主线源码同时包含 `.46` 和 `.47` 更新。服务端协议为来源，`scripts/sync-protocol.mjs --check` 检查副本。设备控件/面板、动效和完整设备沿用现有模型/侧栏的审核与私有网关链路，使用自包含包及稳定本地安装身份。仅提交源码，不迁移或修改用户数据。
+
+
+原色配色迁移：`components/palette-upgrade.jsx` 的 keep 只返回明确保存的 wall/floor/background/furniture 六位色值，visualStyle 固定 original，不重写浏览器旧偏好。原色场景禁用旧装饰补光，真实日月与灯具照明保持；回归入口 `tests/original-palette.test.mjs`。
