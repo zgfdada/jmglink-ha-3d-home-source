@@ -201,12 +201,20 @@ export class ResourceCenter {
   }
   preparedItem(id){const value=this.prepared.get(id);if(!value||value.expiresAt<=this.clock()||value.username!==this.session?.user?.username)fail('发布预览已过期，请重新准备');return value;}
   transfer(id){const {manifest,objects}=this.preparedItem(id);return {format:'ha3d-resource-transfer-v1',manifest,objects:objects.map(f=>({sha256:sha256(f.bytes),dataBase64:f.bytes.toString('base64')}))};}
-  async publish(id,reviewed){
+  async uploadTexture(input) {
+    if (!isTextureResource(input.type)) fail('仅支持纹理上传');
+    await this.ensureDefaultUser();
+    const prepared = await this.prepare({type:input.type, sourceId:input.sourceId,
+      name:input.name, previewDataUrl:input.previewDataUrl, version:'1.0.0'});
+    return this.publish(prepared.preparedId, true, true);
+  }
+  async publish(id,reviewed,automaticTexture=false){
     if(reviewed!==true)fail('请先检查资源代码和隐私内容');
     const {manifest,objects,sourceManifestSha256}=this.preparedItem(id),result=await this.request('/v1/blobs/check',{method:'POST',body:{hashes:manifest.files.map(f=>f.sha256)}});
     const available=new Set(result.available||[]);let uploadedBytes=0;
     for(const file of objects){const hash=sha256(file.bytes);if(!available.has(hash)){await this.request('/v1/blobs/'+hash,{method:'PUT',body:file.bytes});uploadedBytes+=file.bytes.length;available.add(hash);}}
-    const release=await this.request('/v1/releases',{method:'POST',body:sourceManifestSha256?{manifest,sourceManifestSha256}:manifest});this.prepared.delete(id);return {...release,uploadedBytes};
+    const auto=automaticTexture && isTextureResource(manifest.type);
+    const release=await this.request(auto?'/v1/releases/auto':'/v1/releases',{method:'POST',body:auto?{requestId:id,manifest}:sourceManifestSha256?{manifest,sourceManifestSha256}:manifest});this.prepared.delete(id);return {...release,uploadedBytes};
   }
   // Capture immutable bytes locally before any remote request. Local saves never wait for the network.
   async enqueue(input,savedSource,savedFile){
@@ -680,6 +688,7 @@ export async function registerResourceCenterRoutes(app,store){
     const resource=`${req.params.owner}/${req.params.slug}`;if(!RESOURCE.test(resource))fail('资源名称无效');return store.request('/v1/resources/'+resource);
   });
   app.post('/api/resource-center/prepare',async req=>store.prepare(req.body||{}));
+  app.post('/api/resource-center/upload-texture',async req=>store.uploadTexture(req.body||{}));
   app.post('/api/resource-center/publish',async req=>store.publish(req.body?.preparedId,req.body?.reviewed));
   app.post('/api/resource-center/export',async req=>store.transfer(req.body?.preparedId));
   app.post('/api/resource-center/install',async req=>store.install(req.body||{}));

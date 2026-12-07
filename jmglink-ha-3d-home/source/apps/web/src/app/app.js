@@ -1364,7 +1364,7 @@ const $ = pe((t, e) => ({
   },
   async saveProject(s, options = {}) {
     const i = await We(s, options.expectedVersion ?? s.version);
-    t({ project: i });
+    if (!options.onlyIfCurrent || e().project?.id === s.id) t({ project: i });
     return i;
   },
   async importBlueprint(s) {

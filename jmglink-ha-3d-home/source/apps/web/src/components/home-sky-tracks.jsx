@@ -20,7 +20,7 @@ function makeIcon(label) {
   return map;
 }
 
-export default function HomeSkyTracks({tracks,bodies,north,day,onPreview,onResetTime,onNorthChange,onResetNorth,radius}) {
+export default function HomeSkyTracks({tracks,bodies,north,day,onPreview,onResetTime,onNorthChange,onResetNorth,onCommit,radius}) {
   const {camera,gl,invalidate}=useThree();
   const group=React.useRef(null), maps=React.useMemo(()=>['日','月','北'].map(makeIcon),[]);
   const lines=React.useMemo(()=>tracks.map(track=>{
@@ -39,7 +39,7 @@ export default function HomeSkyTracks({tracks,bodies,north,day,onPreview,onReset
   },[bodies,maps,invalidate]);
   // Keep the gesture installed while time/north changes during dragging.
   const latest=React.useRef(null);
-  latest.current={lines,bodies,north,day,onPreview,onResetTime,onNorthChange,onResetNorth};
+  latest.current={lines,bodies,north,day,onPreview,onResetTime,onNorthChange,onResetNorth,onCommit};
   React.useEffect(()=>{
     const canvas=gl.domElement, projected=new THREE.Vector3();
     function hitTest(event,kind=null){
@@ -78,6 +78,7 @@ export default function HomeSkyTracks({tracks,bodies,north,day,onPreview,onReset
     }
     return installSkyTrackGestures(canvas,{
       hitTest,
+      commit:kind=>latest.current.onCommit?.(kind),
       apply:hit=>{
         const state=latest.current;
         if(hit.kind==='north')state.onNorthChange?.(hit.angle);

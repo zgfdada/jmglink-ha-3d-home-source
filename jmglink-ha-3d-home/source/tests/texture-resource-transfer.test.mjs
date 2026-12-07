@@ -58,3 +58,25 @@ for (const type of ['cabinet_texture','floor_texture','surface_texture']) {
     assert.equal((await receiver.projects.textureLibrary.get(first.localId)).imageDataUrl,imageDataUrl);
   });
 }
+
+for (const type of ['cabinet_texture','floor_texture','surface_texture']) {
+ test(type+' direct upload uses automatic revision and preserves the local texture', async t=>{
+  const dir=await mkdtemp(path.join(tmpdir(),'texture-direct-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const projects=await ProjectStore.create(dir);let submitted=0;
+  const center=await ResourceCenter.create({projects,origin:'https://textures.example.test',directory:path.join(dir,'center'),fetchImpl:async(url,{body})=>{
+   const route=new URL(url).pathname;
+   if(route==='/v1/submissions')return Response.json({items:[]});
+   if(route==='/v1/blobs/check')return Response.json({available:[]});
+   if(route.startsWith('/v1/blobs/'))return Response.json({});
+   assert.equal(route,'/v1/releases/auto');
+   const payload=JSON.parse(body);assert.ok(payload.requestId);assert.equal(payload.manifest.type,type);
+   submitted++;return Response.json({status:'pending'});
+  }});t.after(()=>center.stopSync());
+  center.session={user:{username:'test'},expiresAt:Date.now()+60000,accessToken:'test'};
+  const local=await projects.textureLibrary.import({name:'原纹理',kind:type,material:'wood',imageDataUrl});
+  const before=await projects.textureLibrary.get(local.id);
+  for(let i=0;i<2;i++)assert.equal((await center.uploadTexture({type,sourceId:local.id,name:'原纹理'})).status,'pending');
+  assert.equal(submitted,2);assert.deepEqual(await projects.textureLibrary.get(local.id),before);
+  await assert.rejects(()=>center.uploadTexture({type:'model',sourceId:'none'}),/仅支持纹理/);
+ });
+}

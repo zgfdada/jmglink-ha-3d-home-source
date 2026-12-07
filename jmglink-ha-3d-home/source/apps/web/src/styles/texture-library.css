@@ -12,7 +12,7 @@
 .tx-body { padding: .85rem 1rem; overflow-wrap: anywhere; }
 .tx-body h3 { margin: 0 0 .35rem; font-size: 1rem; }
 .tx-body small { color: #546786; }
-.tx-body footer { margin-top: .85rem; flex-wrap: wrap; }
+.tx-body footer { margin-top: .85rem; flex-wrap: nowrap; gap: .4rem; }
 .tx-body footer button, .tx-detail footer button, .tx-dialog footer button, .tx-filter select { border: 1px solid #cbd9ea; border-radius: 7px; background: white; padding: .42rem .7rem; color: #25416a; }
 .tx-library button.primary { background: #356be8; color: #fff; }
 .tx-body footer .tx-remove { color: #9b3d3a; }
@@ -55,3 +55,6 @@
   .tx-materials { gap: 4px; padding: 8px; }
   .tx-materials button { padding: 7px 10px; }
 }
+
+.tx-body footer button { white-space: nowrap; padding-inline: .45rem; }
+.tx-body footer button:disabled { opacity: .6; cursor: wait; }

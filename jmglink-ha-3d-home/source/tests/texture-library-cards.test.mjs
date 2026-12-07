@@ -31,7 +31,7 @@ for (const kind of ['cabinet_texture','floor_texture','surface_texture']) {
       const called=[];
       const tree=TextureCard({texture,materialLabel:'木纹',onAction:action=>called.push(action)});
       const actions=buttons(tree);
-      assert.deepEqual(actions.map(b=>b.props.children),builtin?['编辑','删除']:['编辑','删除','上传到资源中心']);
+      assert.deepEqual(actions.map(b=>b.props.children),builtin?['编辑','删除']:['编辑','删除','上传']);
       for(const action of actions)action.props.onClick();
       assert.deepEqual(called.map(event=>event.action),builtin?['edit','remove']:['edit','remove','share']);
       assert.ok(called.every(event=>event.texture===texture));
@@ -62,3 +62,10 @@ test('material filtering preserves legacy identity, image, name and tint prefere
   library.preferences.legacy.hidden=true;
   assert.deepEqual(filterTextureRows(library,[],'paint').map(t=>t.id),['surface']);
 });
+
+ test('upload uses the same button typography and blue primary action',()=>{
+  const actions=buttons(TextureCard({texture:{id:'local',name:'test'},materialLabel:'陶瓷',onAction(){},uploading:true}));
+  assert.equal(actions[2].props.className,'primary');
+  assert.equal(actions[2].props.disabled,true);
+  assert.match(css,/flex-wrap: nowrap/);
+ });

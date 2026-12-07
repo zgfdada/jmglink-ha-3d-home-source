@@ -1,3 +1,4 @@
+import {createSkyProjectSaver} from '../domain/sky-project-save.js';
 import {PaletteUpgrade, readUpgradePalette} from "../components/palette-upgrade.jsx";
 import {applyLocalAction} from '../../../../packages/schema/src/local-device-action.js';
 import {createCurtainCommand} from '../../../../packages/schema/src/curtain-command.js';
@@ -2674,6 +2675,20 @@ function Qn({
   const [celestialSettings,setCelestialSettings] = l.useState(readCelestialSettings);
   const changeCelestialSettings = patch => setCelestialSettings(previous=>{const next={...previous,...patch};storeCelestialSettings(next);return next;});
   const [northPreview,setNorthPreview] = l.useState(null);
+  const [skySaveNotice,setSkySaveNotice]=l.useState('');
+  const skyPending=l.useRef({}),skyRetry=l.useRef(null);
+  const skySaver=l.useRef(null);
+  if(!skySaver.current)skySaver.current=createSkyProjectSaver(()=>Se.getState().project,p=>Se.getState().saveProject(p,{onlyIfCurrent:true}));
+  const saveSkyPatch=patch=>{
+    const projectId=t.id;
+    const run=()=>{setSkySaveNotice('正在保存日月与北向…');return skySaver.current(projectId,patch).then(()=>setSkySaveNotice('日月与北向已保存'),error=>setSkySaveNotice('保存失败：'+error.message));};
+    skyRetry.current=run;return run();
+  };
+  const changeHomeNorth=value=>{skyPending.current={projectId:t.id,patch:{...((skyPending.current.projectId===t.id&&skyPending.current.patch)||{}),northAngle:value}};setNorthPreview({projectId:t.id,value});};
+  const changeHomeTime=value=>{skyPending.current={projectId:t.id,patch:{...((skyPending.current.projectId===t.id&&skyPending.current.patch)||{}),celestialPreviewTime:value}};setPreviewTime(value);};
+  const commitHomeSky=()=>{const pending=skyPending.current;if(pending.projectId===t.id&&pending.patch){skyPending.current={};saveSkyPatch(pending.patch);}};
+  const resetHomeTime=()=>{setSolarClock(Date.now());changeHomeTime(null);commitHomeSky();};
+
   const northAngle = northPreview?.projectId === t.id ? northPreview.value : (t.northAngle ?? 0);
   const [simulatedChanges,setSimulatedChanges]=l.useState({});
   const [lightSettingsOpen, setLightSettingsOpen] = l.useState(false);
@@ -2721,7 +2736,9 @@ function Qn({
       return ((n = t.floors[0]) == null ? void 0 : n.id) ?? "all";
     }),
     [liveClock,setSolarClock] = l.useState(Date.now),
-    [previewTime,setPreviewTime] = l.useState(null),
+    [timePreview,setTimePreview] = l.useState(null),
+    previewTime = timePreview?.projectId===t.id ? timePreview.value : (t.celestialPreviewTime ?? null),
+    setPreviewTime = value=>setTimePreview({projectId:t.id,value}),
     solarClock = previewTime ?? liveClock,
     day = skyDay(solarClock),
     coordinates = skyLocation(s),
@@ -3120,7 +3137,7 @@ function Qn({
             shadowIntensity,
             celestialSettings,
             ...sky.lighting,
-            homeSky: celestialSettings.showTracks !== false && !lightSettingsOpen && walkthrough.mode === 'idle' ? {day,tracks,bodies:sky.bodies,north:northAngle,onPreview:setPreviewTime,onResetTime:()=>{setSolarClock(Date.now());setPreviewTime(null)},onNorthChange:value=>setNorthPreview({projectId:t.id,value}),onResetNorth:()=>setNorthPreview(null)} : undefined,
+            homeSky: celestialSettings.showTracks !== false && !lightSettingsOpen && walkthrough.mode === 'idle' ? {day,tracks,bodies:sky.bodies,north:northAngle,onPreview:changeHomeTime,onResetTime:resetHomeTime,onNorthChange:changeHomeNorth,onResetNorth:()=>setNorthPreview(null),onCommit:commitHomeSky} : undefined,
             wallMode: "full",
             wallThicknessScale: 0.56,
             presentation: !0,
@@ -3144,6 +3161,7 @@ function Qn({
             onEntitySelect: Fs,
             ...(lightSettingsOpen ? studioScene : null),
           }), sceneHost)}),
+          skySaveNotice && e.jsx('div',{role:'status',style:{position:'absolute',bottom:16,left:'50%',transform:'translateX(-50%)',zIndex:12,background:'#fff',color:'#243858',padding:'8px 12px',borderRadius:8},children:[skySaveNotice,skySaveNotice.startsWith('保存失败')&&e.jsx('button',{onClick:()=>skyRetry.current?.(),children:'重试'}),e.jsx('button',{onClick:()=>setSkySaveNotice(''),children:'×','aria-label':'关闭保存提示'})]}),
           walkthrough.mode !== 'idle' && e.jsx(FirstPersonOverlay,{mode:walkthrough.mode,input:walkInput,onExit:exitWalk,notice:walkNotice,locked:walkLocked}),
           e.jsx(PublishedSidebar, { projectId: t.id, entities: F, hidden: !sidebarVisible, dock: sidebarDock,
             onDockChange: edge => { setSidebarDock(edge); writeHomePreference("sidebarDock", edge); },

@@ -1,5 +1,5 @@
 // Delay changes until a deliberate double click or a drag exceeding 5 CSS pixels.
-export function installSkyTrackGestures(canvas,{hitTest,apply,reset}) {
+export function installSkyTrackGestures(canvas,{hitTest,apply,reset,commit}) {
   let pending=null, suppressDoubleUntil=0;
   const consume=e=>{e.stopImmediatePropagation();e.preventDefault()};
   function down(e){
@@ -20,7 +20,7 @@ export function installSkyTrackGestures(canvas,{hitTest,apply,reset}) {
   function end(e){
     if(pending?.pointer!==e.pointerId)return;
     consume(e);
-    if(pending.moved)suppressDoubleUntil=Date.now()+500;
+    if(pending.moved){suppressDoubleUntil=Date.now()+500;commit?.(pending.hit.kind);}
     pending=null;
     if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
   }
@@ -29,7 +29,7 @@ export function installSkyTrackGestures(canvas,{hitTest,apply,reset}) {
     const hit=hitTest(e);if(!hit)return;
     consume(e);
     if(Date.now()<suppressDoubleUntil)return;
-    if(hit.marker)reset(hit.kind);else apply(hit);
+    if(hit.marker)reset(hit.kind);else {apply(hit);commit?.(hit.kind);}
   }
   const events={pointerdown:down,pointermove:move,pointerup:end,pointercancel:end,lostpointercapture:end,click,dblclick:double};
   Object.entries(events).forEach(([name,fn])=>canvas.addEventListener(name,fn,true));

@@ -71,7 +71,7 @@ function Swatch({texture, tint = texture.tint}) {
   </div>;
 }
 
-export function TextureCard({texture, materialLabel, onAction}) {
+export function TextureCard({texture, materialLabel, onAction, uploading = false}) {
   return <article className="tx-card">
     <Swatch texture={texture}/>
     <div className="tx-body">
@@ -79,14 +79,14 @@ export function TextureCard({texture, materialLabel, onAction}) {
       <footer>
         <button onClick={()=>onAction({action:'edit',texture})}>编辑</button>
         <button className="tx-remove" onClick={()=>onAction({action:'remove',texture})}>删除</button>
-        {!texture.builtin && <button onClick={()=>onAction({action:'share',texture})}>上传到资源中心</button>}
+        {!texture.builtin && <button className="primary" disabled={uploading} aria-busy={uploading} title={uploading ? "正在上传" : "上传到资源中心"} onClick={()=>onAction({action:'share',texture})}>上传</button>}
       </footer>
     </div>
   </article>;
 }
 
-const dialogTitles = {edit:'编辑纹理', remove:'删除纹理', share:'上传到资源中心', import:'导入纹理'};
-const submitLabels = {edit:'保存修改', remove:'确认删除', share:'提交审核', import:'导入本地库'};
+const dialogTitles = {edit:'编辑纹理', remove:'删除纹理', import:'导入纹理'};
+const submitLabels = {edit:'保存修改', remove:'确认删除', import:'导入本地库'};
 
 function TextureForm({kind, action, texture, material, onClose, onDone}) {
   const [name, setName] = React.useState(texture?.name || '');
@@ -110,14 +110,6 @@ function TextureForm({kind, action, texture, material, onClose, onDone}) {
         }, 'PATCH');
         window.dispatchEvent(new Event(libraryChanged));
         onDone(action === 'remove' ? '已从本地纹理库删除' : '纹理修改已保存');
-      } else if (action === 'share') {
-        const status = await api('resource-center/status');
-        if (!status.loggedIn) throw Error('请先在设备开发中心右上角登录资源中心');
-        const prepared = await api('resource-center/prepare', {type:texture.kind, sourceId:texture.id, name:name.trim(),
-          license:fields.license.value.trim(), description:fields.description.value.trim(),
-          version:fields.version.value.trim(), previewDataUrl:await thumbnail(texture.imageUrl)});
-        await api('resource-center/publish', {preparedId:prepared.preparedId, reviewed:true});
-        onDone('已提交到资源中心审核');
       } else {
         const file = fields.image.files[0];
         if (!file || file.size > 4 * 1024 * 1024) throw Error('请选择不超过 4 MiB 的纹理图片');
@@ -144,11 +136,6 @@ function TextureForm({kind, action, texture, material, onClose, onDone}) {
         <span>{tint.toUpperCase()}</span><button type="button" disabled={tint==='#ffffff'} onClick={()=>setTint('#ffffff')}>恢复原色</button>
       </div>}
       {action === 'import' && <label>质地<select name="material" defaultValue={material || 'wood'}>{materialsFor(kind).map(m=><option key={m.id} value={m.id}>{m.label}</option>)}</select></label>}
-      {action === 'share' && <>
-        {texture.tint && <p>将上传原始图片。本地叠加色调仅用于当前纹理库。</p>}
-        <label>版本<input name="version" required defaultValue="1.0.0" placeholder="1.0.0"/></label>
-        <label>许可证<input name="license" maxLength="80" required placeholder="例如 CC0-1.0 或 CC-BY-4.0"/></label>
-        <label>说明<textarea name="description" maxLength="2000" rows="2"/></label></>}
       {error && <p role="alert">{error}</p>}
       <footer><button type="button" autoFocus={action==='remove'} onClick={onClose}>取消</button>
         <button type="submit" disabled={!name.trim()} className={action==='remove'?'tx-danger':'primary'}>
@@ -176,6 +163,21 @@ export default function TextureLibrary({kind, query, onAccount, notify}) {
   const [material, setMaterial] = React.useState('');
   const [dialog, setDialog] = React.useState(null);
   const [error, setError] = React.useState('');
+  const [uploading, setUploading] = React.useState(null);
+  const uploadLock = React.useRef(false);
+  async function handleAction(event) {
+    if (event.action !== 'share') { setDialog(event); return; }
+    if (uploadLock.current) return;
+    uploadLock.current = true;
+    setUploading(event.texture.id);
+    try {
+      await api('resource-center/upload-texture', {type:event.texture.kind,
+        sourceId:event.texture.id, name:event.texture.name,
+        previewDataUrl:await thumbnail(event.texture.imageUrl)});
+      notify('已上传到资源中心');
+    } catch (e) { notify('上传失败：'+e.message); }
+    finally { uploadLock.current=false; setUploading(null); }
+  }
   const [revision, refresh] = React.useReducer(n=>n+1,0);
   const stock = React.useMemo(()=>stockTextures(kind),[kind]);
   React.useEffect(() => {
@@ -214,7 +216,7 @@ export default function TextureLibrary({kind, query, onAccount, notify}) {
       {!library && !error && <p role="status">正在读取本地纹理…</p>}
       {library && <LocalCatalogPage key={JSON.stringify([kind,query,material])} resourceType={kind} items={rows}>{page=>
         page.length ? <div className="tx-grid" data-density={density}>{page.map(t=><TextureCard key={t.id} texture={t}
-          materialLabel={label(normalizeSurfaceMaterial(t.material))} onAction={setDialog}/>)}</div> :
+          materialLabel={label(normalizeSurfaceMaterial(t.material))} onAction={handleAction} uploading={uploading!==null}/>)}</div> :
           <p className="ddc-next-empty">没有匹配的纹理</p>}</LocalCatalogPage>}
     </>}
     {dialog && <TextureForm kind={kind} material={material} {...dialog} onClose={()=>setDialog(null)}

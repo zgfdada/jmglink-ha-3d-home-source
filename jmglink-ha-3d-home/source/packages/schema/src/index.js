@@ -420,6 +420,7 @@ export function normalizeFloorplanProject(value) {
         version: Math.max(CURRENT_PROJECT_VERSION, Math.floor(finite(source.version, CURRENT_PROJECT_VERSION, 1, Number.MAX_SAFE_INTEGER))),
         unit: "m",
         northAngle: typeof source.northAngle === "number" && Number.isFinite(source.northAngle) ? ((source.northAngle % 360) + 360) % 360 : 0,
+        celestialPreviewTime: typeof source.celestialPreviewTime === 'number' && Number.isFinite(source.celestialPreviewTime) && Math.abs(source.celestialPreviewTime) <= 8640000000000000 ? source.celestialPreviewTime : null,
         createdAt: text(source.createdAt, new Date().toISOString()),
         updatedAt: text(source.updatedAt, new Date().toISOString()),
         floors,
