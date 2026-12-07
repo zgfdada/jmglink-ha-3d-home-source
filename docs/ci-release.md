@@ -206,3 +206,16 @@ GitHub 源码 CI 最长成功基线保留 2 分 16 秒，正式发布提高至 3
 GitHub 历史最长成功基线为源码 CI 2 分 16 秒、正式发布 3 分 55 秒、端到端 7 分 23 秒。
 
 [源码 CI](https://github.com/zgfdada/jmglink-ha-3d-home-source/actions/runs/43603143223) · [正式发布](https://github.com/zgfdada/jmglink-ha-3d-home-source/actions/runs/43603401980) · [安装版本](https://github.com/zgfdada/jmglink-ha-3d-home-custom/releases/tag/v0.1.5-custom.47)
+
+
+## Beta 14 发布验收与耗时
+
+发布版本：v0.1.5.48.15（Beta 14 预发布），上一版 v0.1.5.48.14。源码提交 `f1228f322bad9a7a410d440ff1b2868461b187f4`；安装仓提交 `b3a6b4cc2dbd02b50f256a97ced0be00be741ee3`。
+
+本地客户端 730 项测试、生产构建及 20 项发布检查通过；服务端 79 项通过、2 项真实 PostgreSQL 测试未配置而跳过，代码已同步到 `e2d036151b26169277165b0f5583e9859296f5d5`，未发布服务端版本。公开安装快照 25 文件逐项 Git blob 校验一致；AMD64、ARM64 正式镜像运行与匿名拉取检查通过，版本与 latest 索引相同：`sha256:c0a5fef8827439dc6ee118f9befe879da50c4ddfd91d13f2354b8cdedf3cb81b`。
+
+北京时间 2026-12-07：源码 CI 17:08:51–17:11:28，2 分 37 秒；正式发布 17:12:08–17:15:39，3 分 31 秒。两个成功 Action 累计 6 分 08 秒，端到端墙钟 6 分 48 秒，无失败或重跑。GitHub 等待基线保守保留 CI 2 分 41 秒、发布 4 分 50 秒、关联墙钟 7 分 23 秒，首次终态查询至少等待 3／5 分钟。
+
+本地推广包同步前端、GPL 对应源码、Skill、安装说明与校验清单；55 个前端文件核验通过，横屏竖屏已渲染确认，原脱敏快照未变。线上推广页及本机 8101 未在本次发布中升级。
+
+[发布版本](https://github.com/zgfdada/jmglink-ha-3d-home-custom/releases/tag/v0.1.5.48.15) · [源码 CI](https://github.com/zgfdada/jmglink-ha-3d-home-source/actions/runs/47786999986) · [发布流水线](https://github.com/zgfdada/jmglink-ha-3d-home-source/actions/runs/47787542098)
