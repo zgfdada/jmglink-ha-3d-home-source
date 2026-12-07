@@ -2,6 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ceilingBlocksDirection,ceilingPolygons} from '../apps/web/src/domain/ceiling-light-occlusion.js';
 const roof=[[[0,0],[4,0],[4,4],[0,4]]];
+test('低角度光线穿过天花板底面或侧面时，即使错过顶面仍被阻挡',()=>{
+ assert.equal(ceilingBlocksDirection([.1,2.642,2],[-1,.16,0],2.64,roof),true,'贴顶柜位于屋顶内，射线从侧面离开');
+ assert.equal(ceilingBlocksDirection([.1,2.66,2],[-1,.16,0],2.64,roof),true,'屋顶体积内部');
+ assert.equal(ceilingBlocksDirection([-.1,2.65,2],[1,.16,0],2.64,roof),true,'光线从屋顶侧面进入');
+ assert.equal(ceilingBlocksDirection([-.1,2.65,2],[-1,.16,0],2.64,roof),false,'室外光路没有碰到屋顶');
+ const strip=[[[0,0],[.1,0],[.1,4],[0,4]]];
+ assert.equal(ceilingBlocksDirection([-.2,2.64,2],[1,.1,0],2.64,strip),true,'进出平面均在屋外但中间穿过薄顶边');
+ assert.equal(ceilingBlocksDirection([-.2,2.64,5],[1,.1,0],2.64,strip),false);
+});
 test('到顶柜、近顶柜被天花板遮挡，窗下斜射与室外仍通光',()=>{
  for(const y of [2.642,2.64,2.639,2.5])assert.equal(ceilingBlocksDirection([2,y,2],[1,.25,0],2.64,roof),true);
  assert.equal(ceilingBlocksDirection([2,0,2],[1,.25,0],2.64,roof),false);

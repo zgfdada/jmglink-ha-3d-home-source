@@ -230,7 +230,7 @@ export function bindPhysicalLightOcclusion(root,uniforms,count,lightingChunk,sur
   const suppressLocalHighlights=material.userData?.suppressFloorLocalHighlights===true;
   materials.set(material,{compile,key});
   material.onBeforeCompile=function(shader,renderer){compile.call(this,shader,renderer);physicalLightShader(shader,uniforms,count,lightingChunk,suppressLocalHighlights);if(fill)applySurfaceColorFill(shader,surfaceColorFill);};
-  material.customProgramCacheKey=function(){return key.call(this)+'-ceiling-walls-v2-'+(uniforms.physicalCeilingEdges?.value.length??0)+'-physical-walls-'+count+'-wall-index-'+(uniforms.physicalWallNodeBounds?.value?.length??0)+(fill?'-surface-color-fill':'')+(suppressLocalHighlights?'-floor-local-highlights-off':'');};
+  material.customProgramCacheKey=function(){return key.call(this)+'-ceiling-solid-v3-'+(uniforms.physicalCeilingEdges?.value.length??0)+'-physical-walls-'+count+'-wall-index-'+(uniforms.physicalWallNodeBounds?.value?.length??0)+(fill?'-surface-color-fill':'')+(suppressLocalHighlights?'-floor-local-highlights-off':'');};
   material.needsUpdate=true;
  };
  const add=(node,parentEligible=false)=>{
