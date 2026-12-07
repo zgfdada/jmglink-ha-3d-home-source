@@ -78,3 +78,5 @@
     border-radius: 1.1rem;
   }
 }
+
+.furniture-library-search{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:.45rem;align-items:center;color:#344054;font-size:.8rem}.furniture-library-search>span{font-weight:600}.furniture-library-search input{grid-row:2;grid-column:1/-1;min-width:0;width:100%;box-sizing:border-box;padding:.65rem .75rem;border:1px solid #d5deeb;border-radius:.65rem;background:#fff;color:#17243c;font:inherit}.furniture-library-search small{color:#758196}.furniture-library-empty{grid-column:1/-1;text-align:center;padding:1rem;color:#758196}

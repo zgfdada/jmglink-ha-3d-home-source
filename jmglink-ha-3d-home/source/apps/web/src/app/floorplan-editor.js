@@ -169,7 +169,7 @@ import {
 } from "../domain/device-platform-presentation.js";
 import "../styles/editor-alignment.css";
 import "../styles/device-model-sync.css";
-import { CustomFurnitureLibrary } from "./custom-furniture-library.jsx";
+import { FurnitureLibrary } from "./custom-furniture-library.jsx";
 /**
  * @license lucide-react v1.25.0 - ISC
  *
@@ -7049,38 +7049,7 @@ function vd({
               L === "furniture" &&
                 t.jsx("div", {
                   className: "resource-panel-content furniture-library-grid",
-                  children: [
-                    ...wr.map((e) => {
-                      const n = gt[e];
-                      return t.jsxs(
-                        "button",
-                        {
-                          className: Qt === e ? "active" : "",
-                          onClick: () => {
-                            (Ri(e), We("furniture"));
-                          },
-                          "aria-pressed": Qt === e,
-                          children: [
-                            t.jsx(Dr, { kind: e }),
-                            t.jsxs("span", {
-                              children: [
-                                t.jsx("strong", { children: n.label }),
-                                t.jsxs("small", {
-                                  children: [n.width, " × ", n.depth, " m"],
-                                }),
-                              ],
-                            }),
-                          ],
-                        },
-                        e,
-                      );
-                    }),
-                    t.jsx(CustomFurnitureLibrary, {
-                      models: customFurnitureModels,
-                      selectedKey: Qt,
-                      onSelect: (key) => (Ri(key), We("furniture")),
-                    }),
-                  ],
+                  children: L === "furniture" ? t.jsx(FurnitureLibrary, { kinds: wr, definitions: gt, Icon: Dr, models: customFurnitureModels, selectedKey: Qt, onSelect: (key) => (Ri(key), We("furniture")) }) : null,
                 }),
               L === "device" &&
                 t.jsxs("div", {
@@ -11760,37 +11729,7 @@ function vd({
                   }),
                   t.jsx("div", {
                     className: "furniture-library-grid",
-                    children: [
-                      ...wr.map((e) => {
-                        const n = gt[e];
-                        return t.jsxs(
-                          "button",
-                          {
-                            className: Qt === e ? "active" : "",
-                            onClick: () => {
-                              (Ri(e), We("furniture"));
-                            },
-                            children: [
-                              t.jsx(Dr, { kind: e }),
-                              t.jsxs("span", {
-                                children: [
-                                  t.jsx("strong", { children: n.label }),
-                                  t.jsxs("small", {
-                                    children: [n.width, " × ", n.depth, " m"],
-                                  }),
-                                ],
-                              }),
-                            ],
-                          },
-                          e,
-                        );
-                      }),
-                      t.jsx(CustomFurnitureLibrary, {
-                        models: customFurnitureModels,
-                        selectedKey: Qt,
-                        onSelect: (key) => (Ri(key), We("furniture")),
-                      }),
-                    ],
+                    children: L === "furniture" ? t.jsx(FurnitureLibrary, { kinds: wr, definitions: gt, Icon: Dr, models: customFurnitureModels, selectedKey: Qt, onSelect: (key) => (Ri(key), We("furniture")) }) : null,
                   }),
                 ],
               }),

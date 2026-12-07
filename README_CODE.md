@@ -1,5 +1,9 @@
 # 开发说明
 
+家具面板统一使用 `FurnitureLibrary`，`domain/furniture-search.js` 将内置定义与本地模型组成同一目录，保留原放置选择键，按名称、别名、标签与说明筛选。内置家具通过 `BuiltinFurniturePalette` 使用卡通默认色，显式颜色与饰面优先；自定义模型继续使用自身材质，不写回项目数据。
+
+透明画布的 HDR 后期输出通过 `domain/transparent-output.js` 校正预乘透明度：先还原 RGB，再执行色调映射及 sRGB 转换，最后恢复 alpha 覆盖。避免微弱玻璃高光被放大成白块；不改变 alpha、原始材质颜色或不透明表面输出。回归入口：`tests/furniture-search.test.mjs` 与 `tests/transparent-output.test.mjs`。
+
 统一饰面目录新增 `surface_texture`，兼容聚合旧 `floor_texture`、`cabinet_texture`，不改写旧 ID、资源包或项目配色。共享 `surface-materials.js` 定义材质及内置偏好键；新资源可在适用的地砖、柜面及逐面编辑器选择。服务端材质筛选先于分页，旧包派生分类使用有界缓存，异常包短期退避。
 
 离散灯具光源起点由 `fixtureEmitterPosition(modelId, variant)` 对齐 `BuiltinFixtureBody` 的真实发光面；不同吸顶灯不能仅凭 ceiling 类型使用同一个偏移。灯体和光源共用安装偏移、旋转及缩放，禁止重新加入统一 -0.09 的悬空偏移。模型回归直接核对实际面片与光源型号，光路仍使用原墙体遮挡。墙面亮斑只有在光锥与墙面相交后才出现，不生成悬浮光锥来伪装连接。

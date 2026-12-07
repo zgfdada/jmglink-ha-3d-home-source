@@ -7,6 +7,7 @@ import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {FIXTURE_BLOOM,selectStableFixtureShadows,selectFixtureLightPool} from '../domain/fixture-lighting.js';
 import {createLightingUniformCache,createLightingWarmup,lightingCompileView} from '../domain/lighting-performance.js';
+import {transparentOutputShader} from '../domain/transparent-output.js';
 
 // The same HDR -> UnrealBloom -> Output chain as house-control. The scene pass
 // also draws our existing cartoon outlines into HDR, rather than rendering twice.
@@ -38,6 +39,7 @@ export default function SceneLightingEffects({outlineRenderer=null,quality='bala
   // Keep the presentation canvas transparent; bloom must not replace its alpha.
   Object.assign(bloom.blendMaterial,{blending:CustomBlending,blendEquation:AddEquation,blendSrc:OneFactor,blendDst:OneFactor,blendEquationAlpha:AddEquation,blendSrcAlpha:ZeroFactor,blendDstAlpha:OneFactor});
   const output=new OutputPass();
+  output.material.fragmentShader=transparentOutputShader(output.material.fragmentShader);
   composer.addPass(render);composer.addPass(bloom);composer.addPass(output);
   return {composer,render,bloom,output};
  },[gl,scene,camera,outlineRenderer,quality]);

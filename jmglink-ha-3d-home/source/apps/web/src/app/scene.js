@@ -3836,6 +3836,7 @@ function Rn({
   });
 }
 const FurnitureColorOverride = L.createContext("");
+const BuiltinFurniturePalette = L.createContext(false);
 function H({
   position: e,
   size: s,
@@ -3851,11 +3852,12 @@ function H({
   );
   L.useEffect(() => () => roundedGeometry?.dispose(), [roundedGeometry]);
   const explicitFurnitureColor = L.useContext(FurnitureColorOverride);
+  const builtinColors = L.useContext(BuiltinFurniturePalette);
   const i = ue(),
     a = i === "cartoon" && n,
     c = i === "cream" && n,
     surfaceProps = cabinetSurface && cabinetSurfaceProps(cabinetSurface, cabinetMap),
-    l = surfaceProps?.color || (explicitFurnitureColor ? r : a
+    l = surfaceProps?.color || (explicitFurnitureColor ? r : builtinColors ? qe(r) : a
       ? qe(r)
       : c
         ? $(qe(r), "#fff3df", 0.2)
@@ -9186,9 +9188,12 @@ function Furniture(props) {
     ? {...props, item: {...item, cabinetFinishes: {body, doors}}}
     : props;
   return t.jsx(FurnitureColorOverride.Provider, {
-    value: (props.item.kind === "cabinet" && props.item.color) || style?.ambientFurnitureColor || "",
-    children: t.jsx(props.item.cabinetFinishes?.body?.textureId || props.item.cabinetFinishes?.doors?.textureId
-      ? LibraryTexturedFurniture : FurnitureBody, materialProps),
+    value: props.item.color || (props.item.customModel?.source ? style?.ambientFurnitureColor : "") || "",
+    children: t.jsx(BuiltinFurniturePalette.Provider, {
+      value: !props.item.customModel?.source,
+      children: t.jsx(props.item.cabinetFinishes?.body?.textureId || props.item.cabinetFinishes?.doors?.textureId
+        ? LibraryTexturedFurniture : FurnitureBody, materialProps),
+    }),
   });
 }
 function FurnitureBody({
@@ -9202,9 +9207,11 @@ function FurnitureBody({
   bodyMap, doorMap,
 }) {
   const n = ue(),
-    i = n === "cartoon" && r,
-    a = n === "cream" && r,
-    c = ge(s, o),
+    builtinColors = L.useContext(BuiltinFurniturePalette),
+    i = builtinColors || n === "cartoon" && r,
+    a = !builtinColors && n === "cream" && r,
+    scenePalette = ge(s, o),
+    c = builtinColors ? {...scenePalette, furnitureMain: Ee.furnitureMain, furnitureDetail: Ee.furnitureDetail} : scenePalette,
     paleCabinet = r && !e.customModel?.source && ["cabinet","wardrobe","tv_stand","bookshelf","sideboard","shoe_cabinet","nightstand"].includes(e.kind),
     explicitColor = L.useContext(FurnitureColorOverride),
     l = explicitColor || (paleCabinet ? $(c.furnitureMain, "#f4eddf", 0.38) : c.furnitureMain),
