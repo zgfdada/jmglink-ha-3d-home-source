@@ -2676,6 +2676,11 @@ function Qn({
   const changeCelestialSettings = patch => setCelestialSettings(previous=>{const next={...previous,...patch};storeCelestialSettings(next);return next;});
   const [northPreview,setNorthPreview] = l.useState(null);
   const [skySaveNotice,setSkySaveNotice]=l.useState('');
+  l.useEffect(()=>{
+    if(skySaveNotice!=='日月与北向已保存')return;
+    const timer=setTimeout(()=>setSkySaveNotice(''),3000);
+    return ()=>clearTimeout(timer);
+  },[skySaveNotice]);
   const skyPending=l.useRef({}),skyRetry=l.useRef(null);
   const skySaver=l.useRef(null);
   if(!skySaver.current)skySaver.current=createSkyProjectSaver(()=>Se.getState().project,p=>Se.getState().saveProject(p,{onlyIfCurrent:true}));
@@ -3161,7 +3166,7 @@ function Qn({
             onEntitySelect: Fs,
             ...(lightSettingsOpen ? studioScene : null),
           }), sceneHost)}),
-          skySaveNotice && e.jsx('div',{role:'status',style:{position:'absolute',bottom:16,left:'50%',transform:'translateX(-50%)',zIndex:12,background:'#fff',color:'#243858',padding:'8px 12px',borderRadius:8},children:[skySaveNotice,skySaveNotice.startsWith('保存失败')&&e.jsx('button',{onClick:()=>skyRetry.current?.(),children:'重试'}),e.jsx('button',{onClick:()=>setSkySaveNotice(''),children:'×','aria-label':'关闭保存提示'})]}),
+          skySaveNotice && e.jsx('div',{role:'status',style:{position:'absolute',bottom:16,left:'50%',transform:'translateX(-50%)',zIndex:12,background:'#fff',color:'#243858',padding:'8px 12px',borderRadius:8},children:[skySaveNotice,skySaveNotice.startsWith('保存失败')&&e.jsx('button',{onClick:()=>skyRetry.current?.(),children:'重试'}),skySaveNotice.startsWith('保存失败')&&e.jsx('button',{onClick:()=>setSkySaveNotice(''),children:'×','aria-label':'关闭保存提示'})]}),
           walkthrough.mode !== 'idle' && e.jsx(FirstPersonOverlay,{mode:walkthrough.mode,input:walkInput,onExit:exitWalk,notice:walkNotice,locked:walkLocked}),
           e.jsx(PublishedSidebar, { projectId: t.id, entities: F, hidden: !sidebarVisible, dock: sidebarDock,
             onDockChange: edge => { setSidebarDock(edge); writeHomePreference("sidebarDock", edge); },
