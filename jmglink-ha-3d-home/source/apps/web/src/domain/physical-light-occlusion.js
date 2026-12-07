@@ -1,3 +1,4 @@
+import {ceilingShaderDeclarations} from './ceiling-light-occlusion.js';
 // Uniform wall visibility is evaluated before the BRDF: both diffuse and specular
 // contributions vanish together. It does not depend on receiveShadow or quality.
 export function physicalLightShader(shader,uniforms,count,lightingChunk,suppressLocalHighlights=false){
@@ -5,8 +6,10 @@ export function physicalLightShader(shader,uniforms,count,lightingChunk,suppress
  shader.uniforms.physicalWallCount={value:count};
  const nodeCount=uniforms.physicalWallNodeBounds?.value?.length??0;
  const declarations=`
+
  uniform int physicalWallCount;
  uniform mat4 physicalViewToFloor;
+ ${ceilingShaderDeclarations(uniforms)}
  uniform vec4 physicalWalls[${Math.max(1,count)}];
  uniform vec2 physicalWallHeights[${Math.max(1,count)}];
  ${nodeCount?`uniform int physicalWallNodeCount;
@@ -56,6 +59,11 @@ export function physicalLightShader(shader,uniforms,count,lightingChunk,suppress
  }
  `;
  let chunk=lightingChunk;
+ if(uniforms.physicalCeilingEdges?.value.length){
+  const call='getDirectionalLightInfo( directionalLight, directLight );';
+  if(!chunk.includes(call))throw new Error('Renderer directional lighting chunk changed');
+  chunk=chunk.replace(call,call+'\n directLight.color*=physicalCeilingVisibility(directLight.direction,geometryPosition);');
+ }
  for(const [method,light] of [['getPointLightInfo','pointLight'],['getSpotLightInfo','spotLight']]){
   const call=`${method}( ${light}, geometryPosition, directLight );`;
   if(!chunk.includes(call))throw new Error('Renderer lighting chunk changed: '+method);
@@ -216,7 +224,7 @@ export function bindPhysicalLightOcclusion(root,uniforms,count,lightingChunk,sur
   const suppressLocalHighlights=material.userData?.suppressFloorLocalHighlights===true;
   materials.set(material,{compile,key});
   material.onBeforeCompile=function(shader,renderer){compile.call(this,shader,renderer);physicalLightShader(shader,uniforms,count,lightingChunk,suppressLocalHighlights);if(fill)applySurfaceColorFill(shader,surfaceColorFill);};
-  material.customProgramCacheKey=function(){return key.call(this)+'-physical-walls-'+count+'-wall-index-'+(uniforms.physicalWallNodeBounds?.value?.length??0)+(fill?'-surface-color-fill':'')+(suppressLocalHighlights?'-floor-local-highlights-off':'');};
+  material.customProgramCacheKey=function(){return key.call(this)+'-ceiling-'+(uniforms.physicalCeilingEdges?.value.length??0)+'-physical-walls-'+count+'-wall-index-'+(uniforms.physicalWallNodeBounds?.value?.length??0)+(fill?'-surface-color-fill':'')+(suppressLocalHighlights?'-floor-local-highlights-off':'');};
   material.needsUpdate=true;
  };
  const add=(node,parentEligible=false)=>{

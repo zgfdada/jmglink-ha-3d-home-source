@@ -1,3 +1,4 @@
+import {ceilingPolygons} from '../domain/ceiling-light-occlusion.js';
 import {useFixtureLightTransition} from './fixture-light-transition.jsx';
 import {bindPhysicalLightOcclusion} from '../domain/physical-light-occlusion.js';
 import {a as React} from '../vendor/react.js';
@@ -49,12 +50,14 @@ function StripAreaLight({color,brightness,on,stripLength,intensityScale,fixtureI
    width={width} height={height} intensity={0}/>
  )}</group>;
 }
-export function FloorLightOcclusion({floor,root,children,colorFill=0}){
+export function FloorLightOcclusion({floor,root,children,colorFill=0,roofOcclusion=false}){
  const value=useMemo(()=>({root,blockers:wallLightBlockers(floor)}),[floor,root]);
  const index=useMemo(()=>buildWallLightIndex(value.blockers),[value]);
  const maxFragmentUniforms=useThree(state=>state.gl.capabilities.maxFragmentUniforms);
  const indexed=canUseWallLightIndex(index,maxFragmentUniforms);
- const physicalUniforms=useMemo(()=>({physicalViewToFloor:{value:new Matrix4()},physicalWalls:{value:index.walls.length?index.walls.map(b=>new Vector4(...b.segment)):[new Vector4()]},physicalWallHeights:{value:index.walls.length?index.walls.map(b=>new Vector2(...b.height)):[new Vector2()]},...(indexed?{physicalWallNodeCount:{value:index.nodes.length},physicalWallNodeBounds:{value:index.nodes.map(n=>new Vector4(...n.bounds))},physicalWallNodeRanges:{value:index.nodes.map(n=>new Vector4(...n.range))}}:{})}),[index,indexed]);
+ const ceiling=useMemo(()=>{const edges=[],ends=[];for(const polygon of ceilingPolygons(floor)){polygon.forEach((p,i)=>{const q=polygon[(i+1)%polygon.length];edges.push(new Vector4(...p,...q));ends.push(i===polygon.length-1?1:0);});}return {physicalCeilingEdges:{value:edges},physicalCeilingEnds:{value:ends},physicalCeilingHeight:{value:floor.height},physicalCeilingEnabled:{value:false}};},[floor.rooms,floor.height]);
+ ceiling.physicalCeilingEnabled.value=roofOcclusion;
+ const physicalUniforms=useMemo(()=>({...ceiling,physicalViewToFloor:{value:new Matrix4()},physicalWalls:{value:index.walls.length?index.walls.map(b=>new Vector4(...b.segment)):[new Vector4()]},physicalWallHeights:{value:index.walls.length?index.walls.map(b=>new Vector2(...b.height)):[new Vector2()]},...(indexed?{physicalWallNodeCount:{value:index.nodes.length},physicalWallNodeBounds:{value:index.nodes.map(n=>new Vector4(...n.bounds))},physicalWallNodeRanges:{value:index.nodes.map(n=>new Vector4(...n.range))}}:{})}),[index,indexed,ceiling]);
  const surfaceColorFill=useRef({value:0}).current;
  const invalidate=useThree(state=>state.invalidate);
  useLayoutEffect(()=>{surfaceColorFill.value=colorFill;invalidate();},[colorFill,surfaceColorFill,invalidate]);
