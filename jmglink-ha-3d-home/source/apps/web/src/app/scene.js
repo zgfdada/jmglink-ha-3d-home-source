@@ -13627,3 +13627,6 @@ export {
 };
 
 export {Ki as CameraLiveView};
+export function BuiltinFurniturePreviewObject({item}) {
+  return t.jsx(Ss.Provider, {value: "original", children: t.jsx(Furniture, {item, theme: "day", presentation: false})});
+}

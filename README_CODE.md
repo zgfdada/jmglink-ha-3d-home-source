@@ -1,5 +1,7 @@
 # 开发说明
 
+内置家具预览由 `builtin-furniture-preview.jsx` 复用 `scene.js` 的 `BuiltinFurniturePreviewObject`，与实际放置共用 Furniture 渲染器，不维护简化模型副本。缩略图采用 IntersectionObserver、共享 webglPreviewPool 和内存图片缓存，截取后释放上下文；放大预览按需绘制并使用 OrbitControls。家具列表的图片用于预览，名称按钮沿用原选择键用于放置。
+
 家具资源面板同时承担滚动容器和网格布局，需设置 `grid-auto-rows:max-content; align-content:start`，避免带 `overflow:hidden` 的模型卡片在限高面板中被压缩至边框高度。验收必须覆盖未筛选的完整列表、底部滚动和搜索结果，不能仅检查短列表。
 
 家具面板统一使用 `FurnitureLibrary`，`domain/furniture-search.js` 将内置定义与本地模型组成同一目录，保留原放置选择键，按名称、别名、标签与说明筛选。内置家具通过 `BuiltinFurniturePalette` 使用卡通默认色，显式颜色与饰面优先；自定义模型继续使用自身材质，不写回项目数据。

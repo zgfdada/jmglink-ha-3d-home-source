@@ -1,13 +1,14 @@
 import { a as React } from "../vendor/react.js";
 import { r as getReactDom } from "../vendor/three.js";
 import ModelPreview from "./device-development-center/model-preview.jsx";
+import BuiltinFurniturePreview from "./builtin-furniture-preview.jsx";
 
 import { furnitureCatalog, searchFurniture } from "../domain/furniture-search.js";
 
 const ReactDom = getReactDom();
 const formatSize = value => Number.isFinite(Number(value)) ? Number(Number(value).toFixed(3)) : "—";
 
-export function FurnitureLibrary({ models, kinds, definitions, Icon, selectedKey, onSelect }) {
+export function FurnitureLibrary({ models, kinds, definitions, selectedKey, onSelect }) {
   const [query, setQuery] = React.useState("");
   const [previewModel, setPreviewModel] = React.useState(null);
   const entries = React.useMemo(() => furnitureCatalog(kinds, definitions, models), [kinds, definitions, models]);
@@ -21,10 +22,10 @@ export function FurnitureLibrary({ models, kinds, definitions, Icon, selectedKey
         <small>{matches.length} 个样式</small>
       </label>
       {!matches.length && <p className="furniture-library-empty">没有匹配的家具，试试其他关键词。</p>}
-      {matches.map(entry => entry.model ? (
+      {matches.map(entry => (
         <article className={`custom-furniture-model-card${selectedKey === entry.key ? " active" : ""}`} key={entry.key}>
-          <button className="custom-furniture-thumbnail" onClick={() => setPreviewModel(entry.model)} title={`放大查看 ${entry.name}`}>
-            <ModelPreview model={entry.model} compact />
+          <button className="custom-furniture-thumbnail" onClick={() => setPreviewModel(entry)} title={`放大查看 ${entry.name}`}>
+            {entry.model ? <ModelPreview model={entry.model} compact /> : <BuiltinFurniturePreview entry={entry} compact />}
             <span>放大查看</span>
           </button>
           <button className="custom-furniture-select" onClick={() => onSelect(entry.key)} aria-pressed={selectedKey === entry.key}>
@@ -32,12 +33,6 @@ export function FurnitureLibrary({ models, kinds, definitions, Icon, selectedKey
             <small>{formatSize(entry.dimensions?.width)} × {formatSize(entry.dimensions?.depth)} m</small>
           </button>
         </article>
-      ) : (
-        <button key={entry.key} className={selectedKey === entry.key ? "active" : ""}
-          onClick={() => onSelect(entry.key)} aria-pressed={selectedKey === entry.key}>
-          <Icon kind={entry.kind} />
-          <span><strong>{entry.name}</strong><small>{entry.dimensions.width} × {entry.dimensions.depth} m</small></span>
-        </button>
       ))}
       {previewModel &&
         typeof document !== "undefined" &&
@@ -59,7 +54,7 @@ export function FurnitureLibrary({ models, kinds, definitions, Icon, selectedKey
                 ×
               </button>
             </header>
-            <ModelPreview model={previewModel} />
+            {previewModel.model ? <ModelPreview model={previewModel.model} /> : <BuiltinFurniturePreview entry={previewModel} />}
           </aside>,
           document.body,
         )}
