@@ -62,7 +62,13 @@ export function physicalLightShader(shader,uniforms,count,lightingChunk,suppress
  if(uniforms.physicalCeilingEdges?.value.length){
   const call='getDirectionalLightInfo( directionalLight, directLight );';
   if(!chunk.includes(call))throw new Error('Renderer directional lighting chunk changed');
-  chunk=chunk.replace(call,call+'\n directLight.color*=physicalCeilingVisibility(directLight.direction,geometryPosition);');
+  // A roof alone shades the upper cabinet while low rays still enter through
+  // walls below its edge. Apply the same opening-aware wall visibility to sun
+  // and moon. Skip the BVH when the roof already removed the direct light.
+  chunk=chunk.replace(call,call+`
+ directLight.color*=physicalCeilingVisibility(directLight.direction,geometryPosition);
+ if(physicalCeilingEnabled && any(notEqual(directLight.color,vec3(0.))))
+  directLight.color*=physicalWallVisibility(geometryPosition+directLight.direction*1000.,geometryPosition);`);
  }
  for(const [method,light] of [['getPointLightInfo','pointLight'],['getSpotLightInfo','spotLight']]){
   const call=`${method}( ${light}, geometryPosition, directLight );`;
@@ -224,7 +230,7 @@ export function bindPhysicalLightOcclusion(root,uniforms,count,lightingChunk,sur
   const suppressLocalHighlights=material.userData?.suppressFloorLocalHighlights===true;
   materials.set(material,{compile,key});
   material.onBeforeCompile=function(shader,renderer){compile.call(this,shader,renderer);physicalLightShader(shader,uniforms,count,lightingChunk,suppressLocalHighlights);if(fill)applySurfaceColorFill(shader,surfaceColorFill);};
-  material.customProgramCacheKey=function(){return key.call(this)+'-ceiling-'+(uniforms.physicalCeilingEdges?.value.length??0)+'-physical-walls-'+count+'-wall-index-'+(uniforms.physicalWallNodeBounds?.value?.length??0)+(fill?'-surface-color-fill':'')+(suppressLocalHighlights?'-floor-local-highlights-off':'');};
+  material.customProgramCacheKey=function(){return key.call(this)+'-ceiling-walls-v2-'+(uniforms.physicalCeilingEdges?.value.length??0)+'-physical-walls-'+count+'-wall-index-'+(uniforms.physicalWallNodeBounds?.value?.length??0)+(fill?'-surface-color-fill':'')+(suppressLocalHighlights?'-floor-local-highlights-off':'');};
   material.needsUpdate=true;
  };
  const add=(node,parentEligible=false)=>{

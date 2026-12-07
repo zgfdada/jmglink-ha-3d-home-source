@@ -9,6 +9,24 @@ test('到顶柜、近顶柜被天花板遮挡，窗下斜射与室外仍通光',
  assert.equal(ceilingBlocksDirection([2,3,2],[0,1,0],2.64,roof),false);
  assert.equal(ceilingBlocksDirection([2,2,2],[0,-1,0],2.64,roof),false);
 });
+
+test('低角度日月光同时检查屋顶和实体墙，柜门下半部不穿墙受光，窗口仍通光',async()=>{
+ const {wallLightBlockers,lightPathBlocked}=await import('../apps/web/src/domain/light-occlusion.js');
+ const {physicalLightShader}=await import('../apps/web/src/domain/physical-light-occlusion.js');
+ const {ShaderChunk}=await import('three');
+ const floor={height:2.64,walls:[{id:'east',start:[4,0],end:[4,4],height:2.64}],openings:[]};
+ const direction=[1,.2,0],point=[2,1.3,2],source=point.map((v,i)=>v+direction[i]*100);
+ assert.equal(ceilingBlocksDirection(point,direction,2.64,roof),false,'低处光路从屋顶边缘下方进入');
+ assert.equal(ceilingBlocksDirection([2,2.5,2],direction,2.64,roof),true);
+ assert.equal(lightPathBlocked(source,point,wallLightBlockers(floor)),true,'实体墙必须补上低处遮挡');
+ floor.openings=[{wallId:'east',offset:2,width:1,bottom:1,height:1}];
+ assert.equal(lightPathBlocked(source,point,wallLightBlockers(floor)),false,'真实窗口不被封死');
+ const shader={uniforms:{},fragmentShader:'#include <lights_fragment_begin>'};
+ physicalLightShader(shader,{physicalCeilingEdges:{value:[1,2,3,4]}},1,ShaderChunk.lights_fragment_begin);
+ const direct=shader.fragmentShader.slice(shader.fragmentShader.indexOf('getDirectionalLightInfo( directionalLight, directLight );'));
+ assert.match(direct,/if\(physicalCeilingEnabled[^\n]*\n[^\n]*physicalWallVisibility\(geometryPosition\+directLight.direction\*1000\.,geometryPosition\)/);
+ assert.ok(direct.indexOf('physicalWallVisibility')<direct.indexOf('RE_Direct('));
+});
 test('凹形房间和分离房间保留屋外空洞',()=>{
  const p=[[[0,0],[3,0],[3,1],[1,1],[1,3],[0,3]],[[4,0],[5,0],[5,1],[4,1]]];
  for(const [x,z,b] of [[.5,2,true],[2,2,false],[4.5,.5,true],[3.5,.5,false]])assert.equal(ceilingBlocksDirection([x,2.64,z],[0,1,0],2.64,p),b);
