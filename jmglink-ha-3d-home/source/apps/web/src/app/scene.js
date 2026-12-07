@@ -10007,7 +10007,6 @@ function FurnitureBody({
                 t.jsxs("mesh", {
                   rotation: [-Math.PI / 2, 0, 0],
                   position: [0, e.height + 0.002, 0],
-                  receiveShadow: true,
                   children: [
                     t.jsx("shapeGeometry", {
                       args: [
@@ -10942,7 +10941,7 @@ function fi({
     verticalElevations = resolveFloorVerticalElevations(e, r, {
       presentation: l,
     });
-  return t.jsx(FloorLightOcclusion,{floor:e,root:O,roofOcclusion:l && (roofOcclusion || walkthrough),colorFill:style?.furnitureColorFill ?? 0,children:t.jsxs("group", {
+  return t.jsx(FloorLightOcclusion,{floor:e,root:O,colorFill:style?.furnitureColorFill ?? 0,children:t.jsxs("group", {
     ref: O,
     userData: {surfaceFloorId:e.id},
     position: [0, 0, 0],
