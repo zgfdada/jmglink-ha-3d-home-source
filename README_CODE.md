@@ -945,3 +945,8 @@ GitHub 源码仓的 `feature/online` 与独立服务端 `zgfdada/3dhome-resource
 
 
 灯体保持原有显示，不通过隐藏灯具解决地砖高光。`polishedFloorSurface` 标记亮面地砖的 `suppressFloorLocalHighlights`，由 `physical-light-occlusion.js` 在点光、聚光及面光源 BRDF 调用前后保存并恢复镜面与清漆直接高光累加器；漫反射、日月方向光、环境反射以及墙体遮挡保持。此标记不施加给家具或灯体，不修改项目颜色、纹理和粗糙度。`domain/neutral-scene-lighting.js` 提供编辑页及原色主页共享的基础照明；主页昼夜缩放和屋顶遮光继续生效。
+
+
+## Beta 14 配色兼容
+
+`readUpgradePalette` 不再触发过渡期配色弹窗；自动保留明确的四色覆盖，已有 `surfacePaletteUpgradeV1=original` 选择继续优先。移除 8101 端口测试条件，读取过程不改写浏览器偏好。回归见 `tests/palette-reopen.test.mjs`。

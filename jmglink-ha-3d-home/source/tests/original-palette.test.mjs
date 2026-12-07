@@ -21,8 +21,8 @@ test('保留颜色不再保留卡通、奶油或玻璃的渲染模式，也不�
   assert.equal(result.pending,false);
  }
 });
-test('首次升级和使用原色选择保留原有提示与颜色选择语义',()=>{
- assert.equal(readPalette({base:'cartoon'}).pending,true);
+test('首次升级自动保留颜色且尊重原色选择',()=>{
+ assert.equal(readPalette({base:'cartoon'}).pending,false);
  assert.equal(readPalette({base:'cartoon'}).visualStyle,'original');
  assert.deepEqual(readPalette({base:'cream',saved:{floor:'#f1e2d3'},choice:'original'}).colors,{});
  assert.equal(readPalette({port:'18756'}).pending,false);

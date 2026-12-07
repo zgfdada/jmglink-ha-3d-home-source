@@ -10,10 +10,9 @@ export function readUpgradePalette() {
   const previous = styles.includes(base) || styles.includes(saved.base) || Object.keys(colors).length > 0;
   const choice = readHomePreference("surfacePaletteUpgradeV1", null);
   const keep = previous && choice !== "original";
-  const localUpgradeTest = window.location.port === "8101";
   // Keep the user's explicit colors, never the old material/lighting preset.
   // Leave stored preferences intact so this read cannot destroy prior choices.
-  return {previous, pending:(previous || localUpgradeTest) && !["keep","original"].includes(choice), visualStyle:"original", colors:keep ? colors : {}};
+  return {previous, pending:false, visualStyle:"original", colors:keep ? colors : {}};
 }
 
 export function PaletteUpgrade({onChoice, previous}) {
