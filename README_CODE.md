@@ -1,5 +1,7 @@
 # 开发说明
 
+家具资源面板同时承担滚动容器和网格布局，需设置 `grid-auto-rows:max-content; align-content:start`，避免带 `overflow:hidden` 的模型卡片在限高面板中被压缩至边框高度。验收必须覆盖未筛选的完整列表、底部滚动和搜索结果，不能仅检查短列表。
+
 家具面板统一使用 `FurnitureLibrary`，`domain/furniture-search.js` 将内置定义与本地模型组成同一目录，保留原放置选择键，按名称、别名、标签与说明筛选。内置家具通过 `BuiltinFurniturePalette` 使用卡通默认色，显式颜色与饰面优先；自定义模型继续使用自身材质，不写回项目数据。
 
 透明画布的 HDR 后期输出通过 `domain/transparent-output.js` 校正预乘透明度：先还原 RGB，再执行色调映射及 sRGB 转换，最后恢复 alpha 覆盖。避免微弱玻璃高光被放大成白块；不改变 alpha、原始材质颜色或不透明表面输出。回归入口：`tests/furniture-search.test.mjs` 与 `tests/transparent-output.test.mjs`。
