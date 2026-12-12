@@ -10,6 +10,8 @@
 
 Beta 15（0.1.5.48.16）镜像已撤回。已安装的用户请保留原数据目录，直接升级到 Beta 16，重新加载网页即可。无需重新导入户型或绑定设备。
 
+[紧急撤回](https://github.com/zgfdada/jmglink-ha-3d-home-source/actions/runs/48962621158) 用时 8 秒，[源码 CI](https://github.com/zgfdada/jmglink-ha-3d-home-source/actions/runs/48962911182) 用时 1 分 56 秒，[双架构发布](https://github.com/zgfdada/jmglink-ha-3d-home-source/actions/runs/48962995108) 用时 3 分 41 秒。三项首次成功，累计用时 5 分 45 秒，端到端 7 分 47 秒。其中 CI 与发布累计 5 分 37 秒，端到端 4 分 38 秒。[查看 Beta 16 发布页](https://github.com/zgfdada/jmglink-ha-3d-home-custom/releases/tag/v0.1.5.48.17)
+
 ## 0.1.5.48.16 · Beta 15 预发布（镜像已撤回） · 2026-12-12
 
 ### 新增
