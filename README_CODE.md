@@ -1,8 +1,8 @@
 # 开发说明
 
-## Beta 16 双视图与发布
+## Beta 17 饰面连涂与发布
 
-安装版 `0.1.5.48.17` 对应工作区 `0.1.5-custom.48-beta.16`。Vite 同时构建 `index.html` 与 `plan2d.html`。推广包沿用脱敏快照，两个入口保留相同的网络隔离策略，只有主页加载模拟设备脚本。打包时用安装版号生成 Release 链接，用工作区版本核对前端清单，分别记录入口文件、模拟脚本和对应源码的摘要。
+安装版 `0.1.5.48.18` 对应工作区 `0.1.5-custom.48-beta.17`。Vite 同时构建 `index.html` 与 `plan2d.html`。推广包沿用脱敏快照，两个入口保留相同的网络隔离策略，只有主页加载模拟设备脚本。打包时用安装版号生成 Release 链接，用工作区版本核对前端清单，分别记录入口文件、模拟脚本和对应源码的摘要。
 
 首页启动时由 `apps/web/src/app/app.js` 并行读取户型和默认显示模式。`home-view.js` 仅在首页挂载时按默认值选择 3D 场景或 `plan-mode.jsx` 中的平面图。单击只更新当前视图，双击同一按钮或按 Shift + 回车才保存。旧浏览器的 `ha3d.home.displayMode` 不再参与选择。
 
@@ -47,6 +47,10 @@ MCP 的 `plan-panels.js` 校验作用域和目标，`panel-operations.js` 负责
 透明画布的 HDR 后期输出通过 `domain/transparent-output.js` 校正预乘透明度：先还原 RGB，再执行色调映射及 sRGB 转换，最后恢复 alpha 覆盖。避免微弱玻璃高光被放大成白块；不改变 alpha、原始材质颜色或不透明表面输出。回归入口：`tests/furniture-search.test.mjs` 与 `tests/transparent-output.test.mjs`。
 
 统一饰面目录新增 `surface_texture`，兼容聚合旧 `floor_texture`、`cabinet_texture`，不改写旧 ID、资源包或项目配色。共享 `surface-materials.js` 定义材质及内置偏好键；新资源可在适用的地砖、柜面及逐面编辑器选择。服务端材质筛选先于分页，旧包派生分类使用有界缓存，异常包短期退避。
+
+模型解码 Worker 在缩图前由 `domain/model-surface-textures.js` 记录 GLB 内嵌基色图的原始字节数和 SHA-256。编辑时只查询当前面的候选纹理，按文件大小筛选，再比对摘要。缺少 Web Crypto 时要求同尺寸且逐像素相同。仅唯一命中才回显，选中不写回项目。显式纹理或 `texture: "none"` 优先于模型原图。无法匹配的原图需要先选择库纹理，避免误涂单色。
+
+`components/surface-finishes-panel.jsx` 的画笔记录材质、纹理和可选调色。颜色框中的图片取样值不写成纹理染色。逐面、连续整件和单次涂满均按完整饰面判重。回归见 `tests/model-surface-textures.test.mjs` 和 `tests/surface-brush.test.mjs`。
 
 离散灯具光源起点由 `fixtureEmitterPosition(modelId, variant)` 对齐 `BuiltinFixtureBody` 的真实发光面；不同吸顶灯不能仅凭 ceiling 类型使用同一个偏移。灯体和光源共用安装偏移、旋转及缩放，禁止重新加入统一 -0.09 的悬空偏移。模型回归直接核对实际面片与光源型号，光路仍使用原墙体遮挡。墙面亮斑只有在光锥与墙面相交后才出现，不生成悬浮光锥来伪装连接。
 

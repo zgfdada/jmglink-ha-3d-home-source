@@ -2,6 +2,7 @@ import {Texture} from 'three';
 import {serializeModelScene} from './model-worker-packet.js';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {inspectModelBudget} from './model-budget.js';
+import {markModelBaseMaps} from './model-surface-textures.js';
 
 self.onmessage=async event=>{
   try{
@@ -34,6 +35,7 @@ self.onmessage=async event=>{
     });
     const gltf = await loader.parseAsync(data, '');
     if (failures.length) throw failures[0];
+    await markModelBaseMaps(gltf);
     if (textureEdge && typeof ImageBitmap !== 'undefined') {
       const sources = new Set();
       gltf.scene.traverse(part => {

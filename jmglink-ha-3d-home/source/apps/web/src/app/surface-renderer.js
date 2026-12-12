@@ -130,6 +130,7 @@ export function scanSurfaceScene(runtime,project,editor,preferences = {}) {
       const key=prefix+"/"+encode(partId)+"/"+id;
       const faceLabel=owner.kind==="room" ? "地板表面" : faceNames[side];
       return {...owner,key,partId,partLabel,faceId:id,faceLabel:faceLabel+(Array.isArray(original)?" · "+(material.name || ("材质 "+(materialIndex+1))):""),
+        modelMap:editor && material.map?.userData?.ha3dBaseImage ? material.map : undefined,
         color:editor?sourceColor(material):null,material:owner.material ?? (material.metalness>.65?"metal":material.transparent && material.opacity<.45 && owner.kind!=="wall"?"glass":"paint"),hasTexture:!!material.map};
     });
     const overrides=descriptors.map(face=>face && finishes[face.key]);
@@ -194,7 +195,7 @@ export function scanSurfaceScene(runtime,project,editor,preferences = {}) {
   }
   runtime.hits=hits;runtime.faces=faces;
   if(editor) {
-    const signature=JSON.stringify(faces.map(f=>[f.key,f.objectLabel,f.partLabel,f.color,f.hasTexture]));
+    const signature=JSON.stringify(faces.map(f=>[f.key,f.objectLabel,f.partLabel,f.color,f.material,f.hasTexture,f.modelMap?.uuid]));
     if(runtime.signature!==signature) {runtime.signature=signature;editor.onFaces?.(faces);}
   } else runtime.signature=null;
 }

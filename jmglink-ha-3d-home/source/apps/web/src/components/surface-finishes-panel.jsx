@@ -2,6 +2,8 @@ import {surfaceBuiltinTextureKey, normalizeSurfaceMaterial} from "../../../../pa
 import {a as React} from "../vendor/react.js";
 import {SURFACE_MATERIALS, surfacePatternTile} from "../domain/surface-patterns.js";
 import {textureImageUrl} from "../domain/editor-textures.js";
+import {matchModelTexture} from "../domain/model-surface-textures.js";
+import {multiplyTextureColor, surfaceTexturePreference} from "../../../../packages/schema/src/texture-preferences.js";
 import "../styles/surface-finishes.css";
 
 const localColors = new Map();
@@ -14,12 +16,42 @@ function faceColor(face, values) {
   return localColors.get(texture) ?? face.color ?? "#ffffff";
 }
 
-function withColor(finish, color) {
-  const texture = finish.texture;
-  const base = texture?.includes("/") ? surfacePatternTile(...texture.split("/"))?.base : localColors.get(texture);
-  if (base !== color) return {...finish, color};
-  const {color: previousColor, ...originalPalette} = finish;
-  return originalPalette;
+function useModelTexture(map, textures) {
+  const [result,setResult] = React.useState(null);
+  React.useEffect(() => {
+    if (!map) return;
+    const controller = new AbortController();
+    const finish = item => {
+      if (!controller.signal.aborted) setResult({map,textures,item});
+    };
+    matchModelTexture(map,textures,controller.signal).then(finish,()=>finish(null));
+    return () => controller.abort();
+  }, [map,textures]);
+  if (!map) return null;
+  return result?.map === map && result.textures === textures ? result.item : undefined;
+}
+
+// An explicit "none" is a saved solid finish. Keep the underlying fabric discoverable.
+function describeFinish(face, saved, original, library) {
+  const texture = saved.texture ?? original?.id;
+  const item = library.textures.find(item => item.id === texture);
+  const [familyId,styleId] = texture?.includes("/") ? texture.split("/") : [];
+  const material = normalizeSurfaceMaterial(item?.material ?? familyId ?? saved.material ?? original?.material ?? face.material);
+  const family = SURFACE_MATERIALS.find(f => f.id === material) ?? SURFACE_MATERIALS[0];
+  const style = family.styles.find(style => style.id === styleId);
+  const preference = surfaceTexturePreference({texture},library.preferences);
+  const unknown = !texture && face.hasTexture;
+  const name = unknown ? (original === undefined ? "正在识别原始纹理…" : "原始纹理未匹配到饰面库")
+    : texture && texture !== "none" ? preference?.name ?? item?.name ?? style?.label ?? "纹理不可用" : "纯色";
+  const finish = {material:family.id, texture:texture ?? "none"};
+  if (saved.color) finish.color = saved.color;
+  else if (!unknown && finish.texture === "none") finish.color = face.color ?? "#ffffff";
+  const available = !unknown && (finish.texture === "none" || !!item || !!style);
+  return {finish, family, name, available};
+}
+
+function sameFinish(a, b) {
+  return a?.material === b?.material && a?.texture === b?.texture && a?.color === b?.color;
 }
 
 function changedProject(project, keys, transform) {
@@ -28,7 +60,7 @@ function changedProject(project, keys, transform) {
   for (const key of keys) {
     const previous = original[key];
     const value = transform(previous ?? {}, key);
-    if (["material","texture","color"].every(prop => previous?.[prop] === value?.[prop])) continue;
+    if (sameFinish(previous, value)) continue;
     if (next === original) next = {...original};
     if (value) next[key] = value;
     else delete next[key];
@@ -71,12 +103,12 @@ export function useSurfaceEditor({active, floorId, project, commit, blocked}) {
     return () => window.removeEventListener("keydown", stop, true);
   }, [active, brush]);
 
-  function paint(targets, color) {
-    if (blocked || !color) return;
-    const keys = targets.filter(face => faceColor(face, project.surfaceFinishes) !== color).map(face => face.key);
+  function paint(targets, finish) {
+    if (blocked || !finish) return;
+    const keys = targets.filter(face => !sameFinish(project.surfaceFinishes?.[face.key], finish)).map(face => face.key);
     if (!keys.length) return;
     commit(current => {
-      const next = changedProject(current, keys, old => withColor(old, color));
+      const next = changedProject(current, keys, () => ({...finish}));
       if (next !== current) paintSteps.current.add(next);
       return next;
     });
@@ -86,7 +118,7 @@ export function useSurfaceEditor({active, floorId, project, commit, blocked}) {
     setTarget(face.key);
     if (brush) {
       const targets = brush.mode === "part" ? parts.get(partKey(face)) : [face];
-      if (targets) paint(targets, brush.color);
+      if (targets) paint(targets, brush.finish);
     }
   }
   function edit(transform) {
@@ -96,8 +128,8 @@ export function useSurfaceEditor({active, floorId, project, commit, blocked}) {
   }
   const bridge = active ? {onFaces: setInventory, onPick: pick} : undefined;
   return {bridge, selected, parts, pick, edit, brush, setBrush, selectPart: face => setTarget(face.key),
-    canUndoPaint: paintSteps.current.has(project), fill() {
-      if (selected) paint(parts.get(partKey(selected)), brush?.color ?? faceColor(selected,project.surfaceFinishes));
+    canUndoPaint: paintSteps.current.has(project), fill(finish) {
+      if (selected) paint(parts.get(partKey(selected)), brush?.finish ?? finish);
     }};
 }
 
@@ -125,19 +157,88 @@ export function SurfaceIcon({size=18}) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m3 7 9-5 9 5-9 5-9-5Zm0 0v10l9 5 9-5V7M12 12v10"/></svg>;
 }
 
+function BrushPreview({finish, library}) {
+  const {family,name} = describeFinish({},finish,null,library);
+  const ref = React.useRef(null);
+  const {texture,color} = finish;
+  const preference = surfaceTexturePreference(finish,library.preferences);
+  const tint = multiplyTextureColor(color ?? "#ffffff",preference?.tint);
+  const [unavailable, setUnavailable] = React.useState(false);
+  React.useEffect(() => {
+    const canvas = ref.current, ctx = canvas.getContext("2d");
+    const {width:w, height:h} = canvas;
+    ctx.clearRect(0,0,w,h);
+    setUnavailable(false);
+    if (texture === "none") {
+      ctx.fillStyle = tint;
+      ctx.fillRect(0,0,w,h);
+      return;
+    }
+    function draw(image, grayscale) {
+      ctx.drawImage(image,0,0,w,h);
+      if (!grayscale && tint === "#ffffff") return;
+      const pixels = ctx.getImageData(0,0,w,h), data = pixels.data;
+      const linear = v => v <= 10 ? v/3294.6 : ((v/255+.055)/1.055)**2.4;
+      const srgb = v => 255*(v <= .0031308 ? 12.92*v : 1.055*v**(1/2.4)-.055);
+      const rgb = [1,3,5].map(i=>linear(parseInt(tint.slice(i,i+2),16)));
+      for (let i=0;i<data.length;i+=4) {
+        const l = grayscale && (.2126*linear(data[i])+.7152*linear(data[i+1])+.0722*linear(data[i+2]));
+        for(let c=0;c<3;c++) data[i+c]=srgb(rgb[c]*(grayscale ? l : linear(data[i+c])));
+      }
+      ctx.putImageData(pixels,0,0);
+    }
+    if (texture.includes("/")) {
+      const tile = surfacePatternTile(...texture.split("/"));
+      if (tile) draw(color && tile.tintCanvas || tile.canvas,!!color && !tile.tintCanvas);
+      else setUnavailable(true);
+      return;
+    }
+    const image = new Image();
+    image.onload = () => draw(image,!!color);
+    image.onerror = () => setUnavailable(true);
+    image.src = textureImageUrl(texture);
+    return () => {image.onload=image.onerror=null;};
+  }, [texture,tint,color]);
+  return <div className="surface-brush" role="status">
+    <canvas ref={ref} width={152} height={104} aria-label={name+"预览"}/>
+    <div><small>已取饰面 · {family.label}</small>
+      <strong>{name}</strong>
+      <small>{unavailable ? "预览加载失败" : color || preference?.tint ? tint.toUpperCase() : "纹理原色"}</small>
+    </div>
+  </div>;
+}
+
 export default function SurfaceFinishesPanel({editor, values, library, blocked, onUndo}) {
   const {selected, parts, brush} = editor;
+  const saved = values?.[selected?.key] ?? {};
+  const map = (!saved.texture || saved.texture === "none") ? selected?.modelMap : null;
+  const original = useModelTexture(map, library.textures);
+  const grid = React.useRef(null);
+  React.useEffect(() => {
+    const node = grid.current?.querySelector('[aria-pressed="true"]');
+    if (!node) return;
+    const area = grid.current.getBoundingClientRect(), box = node.getBoundingClientRect();
+    if (box.top < area.top) grid.current.scrollTop += box.top-area.top;
+    else if (box.bottom > area.bottom) grid.current.scrollTop += box.bottom-area.bottom;
+  }, [selected?.key, original, saved.texture, library.textures]);
   const [,refreshColors] = React.useReducer(count => count + 1, 0);
   if (!selected) return <p className="surface-empty" role="status">当前楼层暂无可编辑的表面。</p>;
-  const finish = values?.[selected.key] ?? {};
-  const family = SURFACE_MATERIALS.find(family => family.id === normalizeSurfaceMaterial(finish.material ?? selected.material)) ?? SURFACE_MATERIALS[0];
+  const {finish, family, name, available} = describeFinish(selected,saved,original,library);
   const local = library.textures.filter(item => normalizeSurfaceMaterial(item.material) === family.id && !library.preferences?.[item.id]?.hidden);
   const color = faceColor(selected, values);
   const currentPart = partKey(selected);
   const partFaces = parts.get(currentPart);
   const title = face => [face.objectLabel, face.partLabel].filter((v,i,all) => v && all.indexOf(v) === i).join(" · ");
+  const canPaint = !!brush || available;
   function toggleBrush(mode) {
-    editor.setBrush(brush?.mode === mode ? null : {mode, color:brush?.color ?? color});
+    if (canPaint) editor.setBrush(brush?.mode === mode ? null : {finish:brush?.finish ?? finish, mode});
+  }
+  function changeColor(next) {
+    editor.edit(old => {
+      const {color: previousColor, ...base} = old;
+      if (next) return {...base,color:next};
+      return Object.keys(base).length ? base : null;
+    });
   }
   function chooseTexture(texture) {
     editor.edit(() => ({material:family.id, texture}));
@@ -160,7 +261,7 @@ export default function SurfaceFinishesPanel({editor, values, library, blocked, 
         {SURFACE_MATERIALS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
       </select></label>
       <span>纹理样式</span>
-      <div className="surface-patterns">
+      <div className="surface-patterns" ref={grid}>
         {family.styles.map(style => {
           const preference = library.preferences?.[surfaceBuiltinTextureKey(family.id, style.id)];
           if (preference?.hidden) return null;
@@ -175,26 +276,28 @@ export default function SurfaceFinishesPanel({editor, values, library, blocked, 
         </button>)}
       </div>
       <div className="surface-row">
-        <small>{family.styles.find(style => family.id+"/"+style.id === finish.texture)?.label ??
-          local.find(item => item.id === finish.texture)?.name ?? (finish.texture === "none" ? "无纹理" : finish.texture ? "已选纹理" : selected.hasTexture ? "原始纹理" : "无纹理")}</small>
-        <button type="button" onClick={() => editor.edit(old => ({...old,texture:"none",color}))}>清除纹理</button>
+        <small>{name}{original && saved.texture === "none" ? " · 原纹理为"+(library.preferences?.[original.id]?.name ?? original.name) : ""}</small>
+        {original && saved.texture === "none"
+          ? <button type="button" onClick={() => editor.edit(() => null)}>恢复原纹理</button>
+          : <button type="button" disabled={saved.texture==="none"} onClick={() => editor.edit(old => ({...old,texture:"none",color}))}>清除纹理</button>}
       </div>
-      <label className="surface-row">{brush ? "画笔颜色" : "饰面颜色"}<input type="color" value={brush?.color ?? color}
-        onChange={event => {
-          const next = event.target.value;
-          if (brush) editor.setBrush({...brush, color:next});
-          else editor.edit(old => withColor(old,next));
-        }}/></label>
+      {brush ? <BrushPreview finish={brush.finish} library={library}/> :
+        <div className="surface-row">
+          <label className="surface-row">饰面颜色<input type="color" value={color}
+            onChange={event => changeColor(event.target.value)}/></label>
+          {saved.color && saved.texture!=="none" && <button type="button" onClick={() => changeColor(null)}>恢复原色</button>}
+        </div>}
       <div className="surface-actions">
-        <button type="button" aria-pressed={brush?.mode === "face"} onClick={() => toggleBrush("face")}>
-          {brush?.mode === "face" ? "完成逐面连涂" : "取色并连涂"}</button>
-        <button type="button" aria-pressed={brush?.mode === "part"} onClick={() => toggleBrush("part")}>
+        <button type="button" disabled={!canPaint} aria-pressed={brush?.mode === "face"} onClick={() => toggleBrush("face")}>
+          {brush?.mode === "face" ? "完成逐面连涂" : "取饰面并连涂"}</button>
+        <button type="button" disabled={!canPaint} aria-pressed={brush?.mode === "part"} onClick={() => toggleBrush("part")}>
           {brush?.mode === "part" ? "结束连续涂满" : "连续涂满部件"}</button>
-        <button type="button" onClick={editor.fill}>涂满所选部件</button>
-        {editor.canUndoPaint && <button type="button" onClick={onUndo}>撤销上次填色</button>}
+        <button type="button" disabled={!canPaint} onClick={() => editor.fill(finish)}>涂满所选部件</button>
+        {editor.canUndoPaint && <button type="button" onClick={onUndo}>撤销上次涂刷</button>}
         <button type="button" disabled={!values?.[selected.key]} onClick={() => editor.edit(() => null)}>恢复此面</button>
       </div>
-      {brush && <p role="status">画笔 {brush.color.toUpperCase()} · {brush.mode === "part" ? "点任一面即可涂满该部件，再点下一件继续。" : "点击场景表面或下方的面名填色。"}Esc 退出。</p>}
+      {brush && <small>{brush.mode === "part" ? "点任一面即可涂满该部件。" : "点击场景表面或下方的面名涂刷。"}按 Esc 退出。</small>}
+      {!canPaint && original !== undefined && <small>请先从饰面库选择纹理，再取饰面。</small>}
     </fieldset>
     <details><summary>按部件选面</summary>
       <label>目标部件<select value={currentPart} onChange={event => {

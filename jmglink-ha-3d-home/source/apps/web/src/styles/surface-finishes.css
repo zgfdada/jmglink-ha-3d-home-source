@@ -18,6 +18,11 @@
 .surface-sides button { padding: 4px; overflow-wrap: anywhere; }
 .surface-sides i { display: inline-block; width: 9px; height: 9px; border: 1px solid #888; border-radius: 50%; margin-right: 3px; }
 .surface-empty { padding: 10px; }
+.surface-brush { display:flex; align-items:center; gap:12px; padding:9px; border-radius:9px; border:1px solid var(--accent,#387455); background:var(--panel); }
+.surface-brush canvas { flex:none; width:76px; height:52px; border-radius:5px; border:1px solid var(--line-strong); }
+.surface-brush > div { display:grid; min-width:0; gap:2px; overflow-wrap:anywhere; }
+.surface-brush small:first-child { color:var(--accent,#387455); font-weight:600; }
+.surface-finishes button:disabled { opacity:.55; cursor:default; }
 
 /* Match the shared library swatch: preserve the source pixels for colour sampling. */
 .surface-texture-preview { display: block; position: relative; isolation: isolate; overflow: hidden; height: 32px; border-radius: 4px; margin-bottom: 3px; }
