@@ -29,6 +29,8 @@
 
 - 全屋、楼层和房间默认只显示已亮灯光、已开启设备和运行中空调，快捷操作默认留空。已有自定义信息项和按钮保留，仍可添加窗帘信息和预设按钮。
 
+本次[源码 CI](https://github.com/zgfdada/jmglink-ha-3d-home-source/actions/runs/48956688497) 用时 2 分 39 秒，[发布流水线](https://github.com/zgfdada/jmglink-ha-3d-home-source/actions/runs/48957028857) 用时 3 分 36 秒。按首个作业开始到最后一个作业完成计算，累计运行 6 分 15 秒，端到端 7 分 23 秒。两次均首次成功。[查看 Beta 15 发布页](https://github.com/zgfdada/jmglink-ha-3d-home-custom/releases/tag/v0.1.5.48.16)
+
 ## 0.1.5.48.15 · Beta 14 预发布 · 2026-12-07
 
 ### 新增

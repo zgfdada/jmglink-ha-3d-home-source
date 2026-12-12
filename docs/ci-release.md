@@ -219,3 +219,20 @@ GitHub 历史最长成功基线为源码 CI 2 分 16 秒、正式发布 3 分 55
 本地推广包同步前端、GPL 对应源码、Skill、安装说明与校验清单；55 个前端文件核验通过，横屏竖屏已渲染确认，原脱敏快照未变。线上推广页及本机 8101 未在本次发布中升级。
 
 [发布版本](https://github.com/zgfdada/jmglink-ha-3d-home-custom/releases/tag/v0.1.5.48.15) · [源码 CI](https://github.com/zgfdada/jmglink-ha-3d-home-source/actions/runs/47786999986) · [发布流水线](https://github.com/zgfdada/jmglink-ha-3d-home-source/actions/runs/47787542098)
+
+## Beta 15 发布验收与耗时
+
+[v0.1.5.48.16](https://github.com/zgfdada/jmglink-ha-3d-home-custom/releases/tag/v0.1.5.48.16) 为 Beta 15 预发布，上一版为 v0.1.5.48.15。源码提交 `293381297e973d3ebd3b56cba888e70c2f00b68f`，安装仓提交 `18e9234064cdb2fd8ae741f2bdc6b4c91bd03c98`。安装仓 25 份文件逐项核对 Git blob，结果一致。版本和 latest 镜像均可匿名读取，均包含 linux/amd64 和 linux/arm64，索引摘要相同，为 `sha256:5848a12139dc3be5cad1602b20cc789393a12a7470d0a3fc79385f260bbf49a7`。
+
+本地 808 项客户端测试、24 项发布检查及生产构建通过。混淆后 151 个 JavaScript 文件的摘要与清单一致。资源中心协议副本与远端主分支 `2a3c84f7e6ddea1908fe7faae338f1e3eb65c7d1` 一致，无需新增服务端提交，未发布服务端版本。工作区中的个人情景脚本和旧饰面库演示构建产物未进入标签。
+
+北京时间 2026-12-12，按 GitHub Jobs 的最早 `started_at` 和最晚 `completed_at` 计算，架构并行任务只计一次。
+
+| 阶段 | 开始 | 完成 | 耗时 |
+| --- | --- | --- | --- |
+| [源码 CI](https://github.com/zgfdada/jmglink-ha-3d-home-source/actions/runs/48956688497) | 17:15:45 | 17:18:24 | 2 分 39 秒 |
+| [发布流水线](https://github.com/zgfdada/jmglink-ha-3d-home-source/actions/runs/48957028857) | 17:19:32 | 17:23:08 | 3 分 36 秒 |
+
+两项首次成功，累计 6 分 15 秒，端到端墙钟 7 分 23 秒。无失败、重跑或取消。计入工作流调度和收尾的 GitHub Run 时间为 17:15:41–17:18:24、17:19:29–17:23:09，分别为 2 分 43 秒、3 分 40 秒，累计 6 分 23 秒，端到端 7 分 28 秒。下次查询保守采用历史最长 CI 2 分 43 秒、发布 4 分 50 秒、关联墙钟 7 分 28 秒。首次终态检查分别至少等待 3 分钟和 5 分钟。
+
+本机 Docker 推广包已更新双入口、安装命令、5 个 Skill、GPL 对应源码和校验清单。原脱敏快照摘要未变，64 个前端资源及 5 个入口与模拟脚本核验一致。归档共 132 个文件，SHA256 为 `68a2283ecce15b5cd7102a479e49e9808a06e1a5f3b68a4646963a150bf60fd0`。内置浏览器验证了双屏加载、视图切换、灯光控制和主题保存。未部署线上推广页，未替换本机 8101 服务。
