@@ -1,0 +1,232 @@
+/* The icon and outline identify the category in both palettes. */
+.dm-light {
+  --dev-face: var(--offpin);
+  --dev-edge: var(--offborder);
+  --dev-ink: var(--darkpin);
+}
+.dm-light.marker-on {
+  --dev-face: var(--amber);
+  --dev-edge: #b79853;
+  --dev-ink: #654e20;
+}
+.dm-climate {
+  --dev-face: #e2f1f8;
+  --dev-edge: #5487a2;
+  --dev-ink: #23627c;
+}
+.dm-cover {
+  --dev-face: var(--coverbg);
+  --dev-edge: var(--coveredge);
+  --dev-ink: var(--coverink);
+}
+:is(.dm-speaker, .dm-projector, .dm-projector_screen) {
+  --dev-face: #f0eafa;
+  --dev-edge: #a18ab7;
+  --dev-ink: #76528e;
+}
+:is(.dm-washer, .dm-dishwasher, .dm-water_dispenser) {
+  --dev-face: #e8eff3;
+  --dev-edge: #879ca8;
+  --dev-ink: #4b6a78;
+}
+.dm-camera {
+  --dev-face: #e6ebf0;
+  --dev-edge: #8599aa;
+  --dev-ink: #4e6479;
+}
+.dm-switch {
+  --dev-face: #f8eadd;
+  --dev-edge: #b19374;
+  --dev-ink: #855b39;
+}
+.dm-other,
+.dm-fan,
+.dm-media_player,
+.dm-lock,
+.dm-vacuum,
+.dm-alarm_control_panel,
+.dm-device_tracker {
+  --dev-face: var(--soft);
+  --dev-edge: var(--offborder);
+  --dev-ink: var(--ink);
+}
+.night .dm-climate {
+  --dev-face: #294956;
+  --dev-edge: #8ac0d3;
+  --dev-ink: #c2edff;
+}
+.night :is(.dm-speaker, .dm-projector, .dm-projector_screen) {
+  --dev-face: #423852;
+  --dev-edge: #a999bf;
+  --dev-ink: #e0cafa;
+}
+.night :is(.dm-washer, .dm-dishwasher, .dm-water_dispenser) {
+  --dev-face: #334954;
+  --dev-edge: #92a9b5;
+  --dev-ink: #daedf3;
+}
+.night .dm-camera {
+  --dev-face: #324655;
+  --dev-edge: #91a7bb;
+  --dev-ink: #d4e5ee;
+}
+.night .dm-switch {
+  --dev-face: #524338;
+  --dev-edge: #ac9581;
+  --dev-ink: #efd3b2;
+}
+.map-device {
+  cursor: pointer;
+  outline: none;
+  pointer-events: none;
+}
+/* 只让图标可见的填充、描边和数量角标接收指针，圆角外仍属于地图。 */
+.map-device .marker-face,
+.map-device .marker-count circle {
+  pointer-events: visiblePainted;
+}
+.marker-face {
+  stroke: var(--dev-edge);
+  stroke-width: 0.135;
+  fill: var(--dev-face);
+}
+.marker-symbol {
+  color: var(--dev-ink);
+  pointer-events: none;
+}
+body[data-phone] .map-device .marker-symbol {
+  stroke-width: 2.1;
+}
+.dm-climate.marker-on .marker-face {
+  stroke: var(--dev-ink);
+  stroke-width: 0.23;
+}
+.dm-switch.marker-on .marker-face,
+.dm-cover.marker-on .marker-face {
+  stroke: var(--dev-ink);
+}
+.map-device:hover .marker-face,
+#map .map-device:focus-visible .marker-face {
+  stroke: var(--accent);
+}
+.marker-count {
+  pointer-events: none;
+}
+.marker-count circle {
+  fill: var(--ink);
+  stroke: var(--card);
+  stroke-width: 0.09;
+}
+.marker-count text {
+  font:
+    650 0.83px system-ui,
+    sans-serif;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: var(--card);
+}
+.device-guides {
+  fill: var(--sub);
+  stroke: var(--sub);
+  opacity: 0.66;
+}
+.device-guides line {
+  stroke-width: 0.85;
+}
+.device-guides circle {
+  stroke: none;
+}
+.device-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 18px;
+  padding: 10px 21px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--card);
+}
+.key-scope {
+  display: grid;
+  max-width: 100%;
+  gap: 2px;
+  line-height: 1.35;
+}
+.key-scope strong {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 680;
+  overflow-wrap: anywhere;
+}
+.key-scope small {
+  font-size: 10px;
+  color: var(--sub);
+}
+.key-types {
+  flex: 1 1 280px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.key-types:empty {
+  display: none;
+}
+.device-key .key-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.device-key .key-unknown {
+  color: var(--sub);
+}
+.key-kind small {
+  font-size: 10px;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+.key-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--dev-edge);
+  border-radius: 4px;
+  background: var(--dev-face);
+  color: var(--dev-ink);
+}
+.key-chip svg {
+  width: 12px;
+  height: 12px;
+}
+.dm-light .key-chip {
+  border-radius: 50%;
+}
+@container (max-width:645px) {
+  .cardbar {
+    grid-template-columns: 1fr;
+    grid-template-areas: "project" "index";
+  }
+  .device-key {
+    padding: 8px 12px;
+    gap: 6px 12px;
+  }
+  .key-types {
+    gap: 5px 11px;
+  }
+}
+@container (max-width:430px) {
+  .key-scope {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .key-types {
+    min-width: 0;
+    gap: 6px 10px;
+    flex-basis: 100%;
+  }
+}

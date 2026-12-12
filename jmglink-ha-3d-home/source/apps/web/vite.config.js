@@ -24,10 +24,16 @@ export default defineConfig({
     target: "es2022",
     sourcemap: !release,
     minify: release ? "esbuild" : false,
-    ...(release ? { rollupOptions: { output: {
-      entryFileNames: `assets/[name]-[hash]-v${version}.js`,
-      chunkFileNames: `assets/[name]-[hash]-v${version}.js`,
-    } } } : {}),
+    rollupOptions: {
+      input: {
+        index: fileURLToPath(new URL("./index.html", import.meta.url)),
+        plan2d: fileURLToPath(new URL("./plan2d.html", import.meta.url)),
+      },
+      ...(release ? { output: {
+        entryFileNames: `assets/[name]-[hash]-v${version}.js`,
+        chunkFileNames: `assets/[name]-[hash]-v${version}.js`,
+      } } : {}),
+    },
     outDir: "dist",
     emptyOutDir: true,
   },

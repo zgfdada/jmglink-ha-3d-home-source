@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>全屋平面图 · 3DHome</title>
+    <script type="module" src="./src/app/plan2d/main.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topinner">
+        <div class="brand">
+          <img class="brandmark" src="./src/app/support-project-icon.png" alt="" width="39" height="39" />
+          <strong>3DHome</strong>
+          <span class="branddivider"></span><span class="workspace">家庭控制台</span>
+        </div>
+        <div class="topactions">
+          <span class="connection" id="connectionStatus" role="status">正在连接</span
+          ><button
+            id="options"
+            class="iconbtn"
+            aria-label="显示设置"
+            title="显示设置"
+            aria-expanded="false"
+          >
+            <span data-icon="sliders"></span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <nav class="breadcrumb" aria-label="位置"></nav>
+          <h1>全屋平面图</h1>
+        </div>
+        <div class="overview">
+          <span class="modeicon" data-icon="plan"></span>
+          <div><strong>2D 平面</strong><small>项目视图</small></div>
+        </div>
+      </div>
+      <div class="layout">
+        <section class="canvas-card">
+          <header class="cardbar">
+            <div class="floor-title">
+              <span data-icon="plan" class="pickericon"></span
+              ><select id="demoPick" aria-label="选择户型"></select>
+            </div>
+            <div class="scope-index" role="group" aria-label="视图层级">
+              <button type="button" data-level="home" aria-pressed="false">全屋</button>
+              <button
+                type="button"
+                data-level="floor"
+                aria-pressed="false"
+                aria-haspopup="listbox"
+                aria-controls="scopeChoices"
+                aria-expanded="false"
+              >
+                <span>楼层</span><strong></strong><i aria-hidden="true"></i>
+              </button>
+              <button
+                type="button"
+                data-level="room"
+                aria-pressed="false"
+                aria-haspopup="listbox"
+                aria-controls="scopeChoices"
+                aria-expanded="false"
+              >
+                <span>房间</span><strong></strong><i aria-hidden="true"></i>
+              </button>
+            </div>
+          </header>
+          <section class="device-key" aria-label="当前区域设备">
+            <div class="key-scope"><strong></strong><small></small></div>
+            <div class="key-types"></div>
+          </section>
+          <div id="homeDashboard" hidden></div>
+          <div id="board" class="board">
+            <svg
+              id="map"
+              role="group"
+              aria-label="互动户型平面图"
+              preserveAspectRatio="xMidYMid meet"
+            >
+              <g id="art">
+                <g id="geometry"></g>
+                <g id="routes"></g>
+                <g id="labels"></g>
+                <g id="points"></g>
+              </g>
+              <g id="entrance" pointer-events="none"></g>
+            </svg>
+            <span id="mapNotice" class="mapnotice" hidden></span>
+            <div class="nav-tools">
+              <button id="zplus" type="button" class="iconbtn" title="放大" aria-label="放大">
+                <span data-icon="plus"></span></button
+              ><button id="zminus" type="button" class="iconbtn" title="缩小" aria-label="缩小">
+                <span data-icon="minus"></span></button
+              ><button
+                id="zreset"
+                type="button"
+                class="iconbtn"
+                title="显示全图"
+                aria-label="显示全图"
+              >
+                <span data-icon="fit"></span>
+              </button>
+            </div>
+            <div class="scale" aria-hidden="true"><span id="scale-line"></span>2 m</div>
+          </div>
+          <footer class="mapfoot">
+            <span class="tap" data-icon="pointer"></span><span id="mapHint"></span
+            ><span id="roomTotal"></span>
+          </footer>
+          <div id="plan-device-popup" hidden></div>
+        </section>
+        <div class="plan-device-rail">
+          <aside id="plan-light-dock" hidden></aside>
+          <aside id="inspector"></aside>
+        </div>
+      </div>
+    </main>
+    <dialog id="settings" aria-labelledby="settingsTitle">
+      <form method="dialog">
+        <div class="dialoghead">
+          <h2 id="settingsTitle">显示设置</h2>
+          <button class="iconbtn" aria-label="关闭显示设置" type="submit">
+            <span data-icon="close"></span>
+          </button>
+        </div>
+      </form>
+      <div class="settingrow"><span>项目视图</span><strong>2D 平面图</strong></div>
+      <label class="settingrow">显示家具轮廓<input id="showFurn" type="checkbox" checked /></label
+      ><label class="settingrow"
+        >显示房间名称<input id="showLabels" type="checkbox" checked
+      /></label>
+      <div class="settingrow">
+        <label for="theme">明暗模式</label
+        ><select id="theme">
+          <option value="auto">跟随横竖屏</option>
+          <option value="day">白天</option>
+          <option value="night">夜间</option>
+        </select>
+      </div>
+      <section class="palette" aria-labelledby="paletteTitle">
+        <div class="palette-heading">
+          <h3 id="paletteTitle">主题色</h3>
+          <button type="button" id="resetPalette">恢复默认</button>
+        </div>
+        <div class="palette-options" role="radiogroup" aria-labelledby="paletteTitle">
+          <label><input type="radio" name="palette" value="green" checked /><i></i>经典绿</label>
+          <label><input type="radio" name="palette" value="blue" /><i></i>海蓝</label>
+          <label><input type="radio" name="palette" value="violet" /><i></i>柔紫</label>
+          <label><input type="radio" name="palette" value="orange" /><i></i>橘红</label>
+          <label><input type="radio" name="palette" value="custom" /><i></i>自定义</label>
+        </div>
+        <div id="customPalette" hidden>
+          <label for="palettePick">选择颜色</label>
+          <input type="color" id="palettePick" value="#197b80" />
+          <input type="text" id="paletteHex" aria-label="十六进制颜色" placeholder="#197B80"
+            spellcheck="false" autocomplete="off" maxlength="7" />
+        </div>
+        <p id="paletteHint" role="status">保存后，所有浏览器共用此主题色。</p>
+        <button type="button" id="savePalette" disabled>保存为默认</button>
+      </section>
+    </dialog>
+    <div id="scopeChoices" class="scope-choices" role="listbox" hidden></div>
+  </body>
+</html>

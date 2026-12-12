@@ -5,6 +5,9 @@ import { normalizeVanityMirrorCabinet } from "./vanity-mirror-cabinet.js";
 import { normalizeCurtainMotion, normalizeCurtainTrack } from "./curtain-track.js";
 import { normalizeFloorFinish } from "./room-flooring.js";
 import { normalizeCabinetColor, normalizeCabinetFinishes } from "./cabinet-finishes.js";
+import { normalizePlanPanels } from "./plan-panels.js";
+
+export { normalizePlanPanels, panelIcons, panelMetrics, panelOps, panelGroupOps, panelLabelPattern, panelDevicePattern } from "./plan-panels.js";
 
 export const CURRENT_PROJECT_VERSION = 7;
 const isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -414,6 +417,7 @@ export function normalizeFloorplanProject(value) {
     const materialValues = Array.isArray(source.materials) ? source.materials : sampleProject.materials;
     const assetValues = Array.isArray(source.assets) ? source.assets : [];
     const dashboardWidgets = normalizeDashboardWidgets(source.dashboardWidgets);
+    const planPanels = normalizePlanPanels(source.planPanels, floors);
     return {
         id: text(source.id, sampleProject.id),
         name: text(source.name, sampleProject.name),
@@ -428,6 +432,7 @@ export function normalizeFloorplanProject(value) {
         assets: assetValues.filter(isRecord).map((asset, index) => ({ id: text(asset.id, `asset-${index + 1}`), type: asset.type === "model" || asset.type === "texture" ? asset.type : "image", name: text(asset.name, `资源 ${index + 1}`), url: text(asset.url, ""), metadata: isRecord(asset.metadata) ? asset.metadata : undefined })),
         ...(isRecord(source.surfaceFinishes) ? {surfaceFinishes: normalizeSurfaceFinishes(source.surfaceFinishes)} : {}),
         dashboardWidgets,
+        ...(planPanels.length ? { planPanels } : {}),
     };
 }
 export function validateFloorplanProject(value) {

@@ -1,3 +1,4 @@
+import {fetchDisplayMode, newerDisplayMode} from "../domain/display-mode.js";
 import {saveProjectRequest} from "../domain/project-save-request.js";
 import {receiveCurtainCommand, clearCurtainCommands} from "../domain/curtain-command-feed.js";
 import {resumeModelLibrarySync} from './resource-center/model-sync-background.js';
@@ -1219,18 +1220,24 @@ const $ = pe((t, e) => ({
   devices: [],
   gatewayConnected: !1,
   status: "loading",
+  displayPreference: null,
+  updateDisplayPreference(next) {
+    t(s => ({ displayPreference: newerDisplayMode(s.displayPreference, next) }));
+  },
   async load() {
     try {
-      const [s, i, a, c, devices] = await Promise.all([
+      const [s, i, a, c, devices, displayPreference] = await Promise.all([
           Le(),
           oe(),
           W(),
           Be(),
           fetchHaDevices(),
+          fetchDisplayMode(),
         ]),
         d = M(c);
       (t({
         project: s,
+        displayPreference: newerDisplayMode(e().displayPreference, displayPreference),
         entities: d ? {} : Object.fromEntries(i.map((l) => [l.entityId, l])),
         areas: d ? [] : a,
         devices: d ? [] : devices,
@@ -1270,6 +1277,8 @@ const $ = pe((t, e) => ({
       q = Qe(
         (l) => {
           var v;
+          if (l.type === "home.display_mode_updated") e().updateDisplayPreference(l.payload);
+          if (l.type === "server.ready") void fetchDisplayMode().then(e().updateDisplayPreference);
           if (l.type === "ha.cover_command") receiveCurtainCommand(l.payload);
           if (l.type === "ha.entity_updated") {
             if (M(e().connection)) return;
@@ -1339,6 +1348,15 @@ const $ = pe((t, e) => ({
   },
   selectEntity(s) {
     t({ selectedEntityId: s });
+  },
+  async viewProject(id) {
+    const previous = e().project;
+    if (previous?.id === id) return;
+    const response = await fetch("./api/projects/" + encodeURIComponent(id));
+    if (!response.ok) throw new Error("读取所选户型失败");
+    const { project } = await response.json();
+    if (project?.id !== id || previous !== e().project) throw new Error("户型已有变化，请重新选择");
+    t({project, selectedEntityId: undefined});
   },
   async act(s) {
     const i = await Ve(s);

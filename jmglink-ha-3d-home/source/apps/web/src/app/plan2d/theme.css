@@ -1,0 +1,258 @@
+/* The original green theme is defined in skin.css, including the no-preference fallback. */
+body[data-palette="green"] .dm-cover { --dev-face: #e0f0ee; --dev-ink: #256654; }
+body.night[data-palette="green"] .dm-cover { --dev-face: #294c45; --dev-ink: #c1e9d8; }
+
+body[data-palette="orange"] {
+  --paper: #faf6f0;
+  --card: #fffefd;
+  --ink: #38241b;
+  --sub: #745f53;
+  --rule: #eaded2;
+  --soft: #f8efe6;
+  --stage: #f3ede5;
+  --dots: #d7c8b9;
+  --accent: #ac421f;
+  --brand-ink: #532712;
+  --panel: #ae4220;
+  --panel-end: #b94b25;
+  --panel-muted: #fff4e8;
+  --map-select: #ffdfc4;
+  --map-sel-edge: #c15731;
+  --map-label: #4a3125;
+  --map-labelbg: #fffaf1;
+  --darkpin: #666463;
+  --offpin: #fcfbf9;
+  --offborder: #96918b;
+  --iconbg: #fce8d9;
+  --coverbg: #ffe8d9;
+  --coverink: #944226;
+  --coveredge: #c07754;
+  --plan-wall: #69564a;
+  --plan-line: #aa9481;
+  --plan-furniture: #f3e8da;
+  --plan-upholstery: #eaddce;
+  --plan-cabinet: #eadfce;
+  --plan-wood: #e5cbaa;
+  --plan-common: #fff8e9;
+  --plan-bedroom: #faf0e4;
+  --plan-wet: #e9efec;
+  --plan-balcony: #f4f1de;
+  --plan-hall: #f4e9d8;
+  --fabric: #ae4c2b;
+  --stripe: #d47c52;
+}
+body.night[data-palette="orange"] {
+  --paper: #1c1816;
+  --card: #29211e;
+  --ink: #fff3e7;
+  --sub: #cfbbae;
+  --rule: #4d3e36;
+  --soft: #392e28;
+  --stage: #231e1b;
+  --dots: #4c3f37;
+  --accent: #ffa477;
+  --brand-ink: #ffe2cc;
+  --panel: #80371e;
+  --panel-end: #a84826;
+  --map-select: #774529;
+  --map-sel-edge: #ffa477;
+  --map-label: #fff0dd;
+  --map-labelbg: #44352d;
+  --darkpin: #e0dcd7;
+  --offpin: #4a4542;
+  --offborder: #afa59e;
+  --iconbg: #513225;
+  --coverbg: #633624;
+  --coverink: #ffdebe;
+  --coveredge: #e29a76;
+  --plan-wall: #b7a294;
+  --plan-line: #8e7c6e;
+  --plan-furniture: #5f5045;
+  --plan-upholstery: #67564b;
+  --plan-cabinet: #53473d;
+  --plan-wood: #6a533e;
+  --plan-common: #473931;
+  --plan-bedroom: #44362f;
+  --plan-wet: #35403f;
+  --plan-balcony: #424335;
+  --plan-hall: #40332b;
+  --fabric: #823e28;
+  --stripe: #bd6b47;
+}
+
+/* Tuned blue and violet presets and the color picker share a contrast-safe accent pair. */
+body[data-palette="tint"] {
+  --accent: var(--tint-dark);
+  --paper: color-mix(in srgb, var(--tint-dark) 4%, white);
+  --card: #fff;
+  --ink: color-mix(in srgb, var(--tint-dark) 33%, #161922);
+  --sub: color-mix(in srgb, var(--tint-dark) 18%, #616570);
+  --rule: color-mix(in srgb, var(--tint-dark) 17%, white);
+  --soft: color-mix(in srgb, var(--tint-dark) 7%, white);
+  --stage: color-mix(in srgb, var(--tint-dark) 8%, #fafbfc);
+  --dots: color-mix(in srgb, var(--tint-dark) 32%, #eceef2);
+  --panel: color-mix(in srgb, var(--tint-dark) 78%, #11141a);
+  --panel-end: var(--tint-dark);
+  --panel-muted: #fafaff;
+  --map-select: color-mix(in srgb, var(--accent) 23%, white);
+  --map-sel-edge: var(--accent);
+  --map-label: var(--ink);
+  --map-labelbg: var(--paper);
+  --iconbg: color-mix(in srgb, var(--accent) 10%, white);
+  --coverbg: var(--iconbg);
+  --coverink: var(--accent);
+  --coveredge: color-mix(in srgb, var(--accent) 65%, var(--card));
+  --fabric: var(--panel);
+  --stripe: color-mix(in srgb, var(--panel) 64%, var(--tint-light));
+  --plan-wall: color-mix(in srgb, var(--accent) 34%, #5d6570);
+  --plan-line: color-mix(in srgb, var(--accent) 18%, #a4a8ae);
+  --plan-furniture: color-mix(in srgb, var(--accent) 9%, #f9f8f6);
+  --plan-upholstery: color-mix(in srgb, var(--accent) 14%, #f8f8fc);
+  --plan-cabinet: color-mix(in srgb, var(--accent) 12%, #f9f8f5);
+  --plan-common: #fdfbf4;
+  --plan-bedroom: #f8f7f3;
+  --plan-wet: #e6eff3;
+  --plan-hall: #f4f2ec;
+  --darkpin: #646771;
+  --offpin: #fcfcfc;
+  --offborder: #91959e;
+}
+body.night[data-palette="tint"] {
+  --accent: var(--tint-light);
+  --paper: color-mix(in srgb, var(--tint-dark) 12%, #13151b);
+  --card: color-mix(in srgb, var(--tint-dark) 14%, #1c1e26);
+  --ink: #f2f4fa;
+  --sub: #bfc6d1;
+  --rule: color-mix(in srgb, var(--tint-light) 19%, var(--card));
+  --soft: color-mix(in srgb, var(--tint-light) 10%, var(--card));
+  --stage: color-mix(in srgb, var(--tint-dark) 16%, #1b1e26);
+  --dots: var(--rule);
+  --map-select: color-mix(in srgb, var(--tint-light) 26%, var(--card));
+  --iconbg: color-mix(in srgb, var(--tint-light) 16%, var(--card));
+  --plan-wall: color-mix(in srgb, var(--accent) 27%, #989aa5);
+  --plan-line: color-mix(in srgb, var(--accent) 19%, #797e89);
+  --plan-furniture: color-mix(in srgb, var(--accent) 12%, #404550);
+  --plan-upholstery: color-mix(in srgb, var(--accent) 16%, #474c58);
+  --plan-cabinet: color-mix(in srgb, var(--accent) 10%, #3c414c);
+  --plan-common: color-mix(in srgb, var(--accent) 12%, #2b3038);
+  --plan-bedroom: color-mix(in srgb, var(--accent) 9%, #2b3038);
+  --plan-wet: #33464c;
+  --plan-hall: #343840;
+  --darkpin: #dce0ea;
+  --offpin: #424855;
+  --offborder: #a4a9b5;
+}
+
+#settings {
+  width: min(394px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  overscroll-behavior: contain;
+}
+.palette {
+  border-top: 1px solid var(--rule);
+  padding-top: 10px;
+}
+.palette-heading, #customPalette:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.palette-heading { justify-content: space-between; }
+.palette-heading h3 { font-size: 14px; }
+#resetPalette {
+  color: var(--accent);
+  font-size: 12px;
+  padding: 6px 0 6px 8px;
+}
+.palette-options {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin: 8px -3px 12px;
+}
+.palette-options label {
+  display: grid;
+  position: relative;
+  justify-items: center;
+  align-items: center;
+  padding: 8px 0 6px;
+  gap: 7px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.palette-options input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.palette-options label:hover { background: var(--soft); }
+.palette-options label:has(:checked) {
+  color: var(--accent);
+  background: var(--iconbg);
+  font-weight: 650;
+}
+.palette-options label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.palette-options i {
+  width: 29px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--sample);
+  box-shadow: inset 0 0 0 1px #0001, 0 0 0 1px #ffffff42;
+  pointer-events: none;
+}
+.palette-options [value="custom"] + i {
+  background: conic-gradient(#db6670, #eab656, #37a378, #4282d6, #a065c9, #db6670);
+}
+.palette-options [value="custom"]:checked + i { background: var(--tint-dark); }
+.palette-options input:checked + i::before {
+  content: "";
+  width: 6px;
+  height: 12px;
+  border: solid white;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+#customPalette label { margin-right: auto; }
+#customPalette input {
+  height: 34px;
+  border: 1px solid var(--rule);
+  background: var(--card);
+  border-radius: 7px;
+}
+#palettePick { cursor: pointer; width: 43px; padding: 2px; }
+#paletteHex { width: 90px; font: 14px monospace; text-align: center; }
+#paletteHex[aria-invalid="true"] { border-color: #bf513d; }
+#paletteHint {
+  margin: 12px 0;
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.5;
+}
+#savePalette {
+  display: block;
+  background: var(--accent);
+  color: var(--card);
+  width: 100%;
+  border-radius: 9px;
+  padding: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+#savePalette:disabled {
+  opacity: 1;
+  background: var(--soft);
+  color: var(--sub);
+  cursor: default;
+}

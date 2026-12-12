@@ -23,6 +23,14 @@ test("平台文档与脚本在服务内可读，ZIP 包含当前澄清和播报�
   for (const name of skillNames) {
     const files = unzipLocal(await createSkillArchive(name));
     assert.match(files.get(name + "/SKILL.md"), /^---/);
+    if(name === 'ha3d-plan-panels'){
+      const doc = files.get(name + "/SKILL.md");
+      assert.match(doc, /home3d\.plan_panels\.get/);
+      assert.match(doc, /home3d\.draft\.plan_panels/);
+      assert.match(doc, /changes\.validate/);
+      assert.match(doc, /changes\.apply/);
+      continue;
+    }
     if(name === 'ha3d-mcp-workflow'){
       assert.deepEqual([...files.keys()],[name+'/SKILL.md',name+'/references/mcp-tools.md']);
       assert.match(files.get(name+'/SKILL.md'), /MCP 优先/);

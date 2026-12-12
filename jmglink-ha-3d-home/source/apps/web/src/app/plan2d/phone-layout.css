@@ -1,0 +1,267 @@
+/* 页面工具来自外层页面。为两个 38px 按钮和间隙留出位置。 */
+html:has(body[data-phone]) {
+  scrollbar-width: thin;
+  scroll-padding-top: 60px;
+}
+body[data-phone] {
+  --bar-height: 52px;
+  --gutter: 10px;
+  --edge-left: max(var(--gutter), env(safe-area-inset-left));
+  --edge-right: max(var(--gutter), env(safe-area-inset-right));
+  --edge-bottom: max(var(--gutter), env(safe-area-inset-bottom));
+  min-height: 100dvh;
+}
+body[data-phone] .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+}
+body[data-phone] .topinner {
+  height: calc(var(--bar-height) - 1px);
+  gap: 8px;
+  padding: 0 calc(var(--edge-right) + 90px) 0 var(--edge-left);
+}
+body[data-phone] .brand { gap: 7px; }
+body[data-phone] .brandmark { width: 32px; height: 32px; border-radius: 8px; }
+body[data-phone] .brand strong { font-size: 18px; }
+body[data-phone] :is(.branddivider, .workspace, .pickericon, .floor-title:has(select:disabled)),
+body[data-phone] .topinner:has(select:enabled) .brand strong { display: none; }
+body[data-phone] .floor-title select {
+  width: 100%;
+  max-width: 118px;
+  height: 38px;
+  padding: 0;
+  text-overflow: ellipsis;
+}
+body[data-phone] .topactions { flex: none; margin-left: auto; gap: 10px; }
+body[data-phone] #options { width: 38px; height: 38px; border-radius: 11px; }
+body[data-phone] main {
+  padding: var(--gutter) var(--edge-right) var(--edge-bottom) var(--edge-left);
+}
+/* 当前位置由层级选择器显示，保留页面标题供读屏使用。 */
+body[data-phone] .intro :is(.breadcrumb, .overview) { display: none; }
+body[data-phone] .intro {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  margin: 0;
+}
+body[data-phone] .canvas-card { container-type: normal; border-radius: 14px; }
+body[data-phone] :is(.layout, #inspector) { gap: var(--gutter); }
+body[data-phone] .scope-index { display: grid; grid-template-columns: .7fr 1.15fr 1.15fr; }
+body[data-phone] .scope-index button {
+  min-height: 34px;
+  padding: 4px 6px;
+  gap: 4px;
+  font-size: 13px;
+}
+body[data-phone] .scope-choices button { min-height: 40px; }
+body[data-phone] .nav-tools {
+  display: flex;
+  top: auto;
+  right: 7px;
+  bottom: 6px;
+  border-radius: 10px;
+}
+body[data-phone] .nav-tools .iconbtn { width: 38px; height: 36px; }
+body[data-phone] .nav-tools .iconbtn + .iconbtn { border-top: 0; border-left: 1px solid var(--rule); }
+body[data-phone] .sb-card { border-radius: 14px; }
+body[data-phone] .sb-heading { padding: 10px 14px; }
+body[data-phone] .sb-place { display: flex; gap: 8px; align-items: baseline; }
+body[data-phone] .sb-place > span { flex: none; }
+body[data-phone] .sb-heading h2 { font-size: 20px; margin: 0; }
+body[data-phone] .sb-edit { min-height: 38px; }
+body[data-phone] .sb-stat { padding-block: 8px; }
+body[data-phone] .sb-amount { font-size: 20px; }
+body[data-phone] .pd-head { padding: 9px 12px; }
+body[data-phone] .pd-title h2 { font-size: 16px; }
+body[data-phone] .pd-x { width: 36px; height: 36px; }
+body[data-phone] .pd-titles small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+body[data-phone] .pd-title h2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+body[data-phone] #settings { padding: 14px 16px; overflow: auto; }
+body[data-phone] .dialoghead { margin-bottom: 6px; }
+body[data-phone] .settingrow select { min-height: 34px; }
+
+/* 竖屏保留灯光和其他设备的完整统计，缩放工具不压住地图点位。 */
+body[data-phone="stack"] .cardbar {
+  display: block;
+  padding: 8px 9px 0;
+  min-height: 0;
+  border: 0;
+}
+body[data-phone="stack"] .scope-index { width: 100%; }
+body[data-phone="stack"] .device-key { padding: 9px 11px 10px; gap: 6px; }
+body[data-phone="stack"] .key-types { flex-basis: 100%; gap: 6px 11px; }
+body[data-phone="stack"] .key-kind { gap: 4px; }
+body[data-phone="stack"] .key-kind small { font-size: 11px; font-weight: 600; }
+body[data-phone="stack"]:not([data-scope="home"]) .key-scope:has(+ .key-types:not(:empty)) { display: none; }
+body[data-phone="stack"] .key-scope { display: flex; gap: 8px; align-items: baseline; }
+body[data-phone="stack"] .board {
+  height: clamp(350px, calc(107vw + 44px), 620px);
+  padding-bottom: 44px;
+}
+body[data-phone="stack"] .scale { bottom: 18px; left: 12px; }
+body[data-phone="stack"] .mapnotice { bottom: 48px; }
+body[data-phone="stack"] .mapfoot {
+  padding: 8px 11px;
+  font-size: 11px;
+  line-height: 1.5;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+body[data-phone="stack"] .mapfoot #mapHint { max-width: 100%; }
+body[data-phone="stack"] .mapfoot #roomTotal { white-space: normal; color: var(--accent); }
+body[data-phone="stack"] :is(#plan-light-dock, #plan-device-popup) {
+  bottom: var(--edge-bottom) !important;
+}
+@media (max-width: 374px) {
+  body[data-phone] .connection[data-connected="true"] { font-size: 0; gap: 0; }
+  body[data-phone] .topinner:has(.connection:not([data-connected="true"])) .brand strong { display: none; }
+  body[data-phone] .scope-index button { gap: 3px; padding-inline: 3px; }
+}
+
+/* 短横屏把层级切换并入顶栏。两侧各自滚动，中间的户型始终留在视口内。 */
+body[data-phone="wide"] {
+  --gutter: 8px;
+  --rail: clamp(206px, 31vw, 300px);
+  --usable: calc(100dvh - var(--bar-height) - var(--gutter) - var(--edge-bottom));
+  overflow: hidden;
+}
+body[data-phone="wide"] .topinner { gap: clamp(8px, 2vw, 24px); }
+body[data-phone="wide"] .topactions { margin: 0; }
+body[data-phone="wide"] .scope-index {
+  flex: 1;
+  max-width: 370px;
+  margin-inline: auto;
+}
+body[data-phone="wide"] .floor-title { max-width: 15vw; }
+body[data-phone="wide"] :is(.cardbar, .mapfoot) { display: none; }
+body[data-phone="wide"] .layout {
+  height: var(--usable);
+  grid-template-columns: minmax(0, 1fr) var(--rail);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+}
+body[data-phone="wide"] .canvas-card {
+  display: grid;
+  grid-template-columns: clamp(116px, 16vw, 146px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+body[data-phone="wide"] .device-key {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  min-height: 0;
+  padding: 7px 0 0;
+  gap: 5px;
+  border: 0;
+  border-right: 1px solid var(--rule);
+}
+body[data-phone="wide"] .key-scope { padding: 0 9px 5px; border-bottom: 1px solid var(--rule); }
+body[data-phone="wide"] .key-scope strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body[data-phone="wide"] .key-scope small { font-size: 11px; }
+body[data-phone="wide"] .key-types {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-auto-rows: minmax(18px, 24px);
+  align-content: start;
+  gap: 0;
+  padding: 0 8px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+body[data-phone="wide"] .key-kind { gap: 4px; }
+body[data-phone="wide"] .key-kind small { margin-left: auto; font-size: 11px; font-weight: 650; }
+body[data-phone="wide"] .nav-tools {
+  position: static;
+  flex: none;
+  margin-top: auto;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  box-shadow: none;
+}
+body[data-phone="wide"] .nav-tools .iconbtn { flex: 1; height: 39px; }
+body[data-phone="wide"][data-scope="home"] .nav-tools { display: none; }
+body[data-phone="wide"] .board { height: 100%; min-width: 0; }
+body[data-phone="wide"] .scale { bottom: 5px; left: 8px; }
+body[data-phone="wide"] .mapnotice { bottom: 9px; }
+body[data-phone="wide"] :is(#homeDashboard, .plan-device-rail) {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+body[data-phone="wide"] .plan-device-rail { display: block; }
+body[data-phone="wide"] .sb-heading { padding: 7px 10px; gap: 5px; }
+body[data-phone="wide"] .sb-heading h2 { font-size: 17px; }
+body[data-phone="wide"] .sb-body { padding: 8px 11px; }
+body[data-phone="wide"] .sb-body h3 { font-size: 14px; }
+body[data-phone="wide"] .sb-stat { gap: 6px; padding-block: 6px; grid-template-columns: 26px minmax(0, 1fr) max-content; }
+body[data-phone="wide"] .sb-symbol svg { width: 26px; height: 26px; padding: 5px; }
+body[data-phone="wide"] .sb-amount { font-size: 17px; }
+body[data-phone="wide"] .sb-actions { margin-top: 7px; gap: 6px; }
+body[data-phone="wide"] .sb-quick { padding: 8px; min-height: 62px; }
+body[data-phone="wide"] .sb-empty { margin: 6px 0 0; }
+body[data-phone="wide"] :is(.sp-homefloors, .sp-homeall) { padding: 12px; }
+body[data-phone="wide"] .sp-floors { grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); }
+body[data-phone="wide"] :is(#plan-light-dock, #plan-device-popup) {
+  position: fixed;
+  inset: calc(var(--bar-height) + var(--gutter)) var(--edge-right) auto auto !important;
+  width: var(--rail);
+  z-index: 12;
+}
+body[data-phone="wide"]:has(#plan-light-dock:not([hidden]), #plan-device-popup:not([hidden])) main {
+  padding-bottom: var(--edge-bottom);
+}
+body[data-phone="wide"]:has(#plan-light-dock:not([hidden]), #plan-device-popup:not([hidden])) #inspector {
+  display: none;
+}
+body[data-phone="wide"] .pd-shell {
+  max-height: var(--usable);
+  box-shadow: none;
+  border-radius: 14px;
+}
+body[data-phone="wide"] .pd-shell .light-color-presets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+body[data-phone="wide"] .pd-body { padding: 9px; }
+@container (max-width: 245px) {
+  body[data-phone] .ha3d-panel .hp-control { padding: 6px; }
+  body[data-phone] .ha3d-panel .hp-grid { gap: 6px; }
+  body[data-phone] .ha3d-panel .hp-label { font-size: 12px; }
+  body[data-phone] .ha3d-panel .hp-metric { font-size: 21px; flex-wrap: wrap; }
+  body[data-phone] .ha3d-panel .hp-control button { padding-inline: 3px; font-size: 12px; }
+}
+body[data-phone="wide"] #settings { width: min(660px, calc(100vw - 32px)); }
+body[data-phone="wide"] #settings[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  grid-template-rows: auto repeat(4, minmax(42px, auto));
+  column-gap: 16px;
+}
+body[data-phone="wide"] #settings form { grid-column: 1 / -1; }
+body[data-phone="wide"] #settings .palette { grid-column: 2; grid-row: 2 / span 4; }
+@media (max-width: 700px) {
+  body[data-phone="wide"] .brand strong { display: none; }
+  body[data-phone="wide"] .connection[data-connected="true"] { font-size: 0; gap: 0; }
+  body[data-phone="wide"] .scope-index button span { display: none; }
+  body[data-phone="wide"] .sb-place { display: block; }
+  body[data-phone="wide"] .sb-place > span { font-size: 11px; }
+  body[data-phone="wide"] .sb-edit { padding-inline: 7px; }
+}

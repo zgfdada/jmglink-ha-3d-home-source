@@ -1,0 +1,339 @@
+[hidden] {
+  display: none !important;
+}
+.pickericon {
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+}
+.floor-title {
+  gap: 7px;
+  min-width: 0;
+}
+.floor-title select {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  max-width: 145px;
+}
+.pickdivider {
+  margin: 0 2px;
+  width: 1px;
+  height: 15px;
+  background: var(--rule);
+}
+.breadcrumb a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.breadcrumb a:hover {
+  text-decoration: underline;
+}
+.map-label .caption rect {
+  fill: var(--map-labelbg);
+  opacity: 0.94;
+}
+.map-label .caption text {
+  fill: var(--map-label);
+  dominant-baseline: central;
+  text-anchor: middle;
+  font-weight: 650;
+}
+.map-bulb .pin-disc {
+  stroke-width: 0.14;
+}
+.map-bulb:hover .pin-disc,
+#map .map-bulb:focus-visible .pin-disc {
+  stroke-width: 0.26;
+}
+.map-bulb.mixed .pin-disc {
+  stroke: var(--darkpin);
+  stroke-dasharray: 1.55 0.55;
+}
+.pile-count {
+  font-family: system-ui;
+  fill: var(--ink);
+  font-weight: 750;
+  font-size: 1.3px;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+.is-on .pile-count {
+  fill: #4a3917;
+}
+.strip {
+  fill: none;
+  stroke: var(--offborder);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 0.08;
+  cursor: pointer;
+}
+.strip.on {
+  stroke: #d69e2e;
+}
+.entry-tag rect,
+.entry-tag path {
+  fill: var(--panel);
+}
+.entry-tag text {
+  fill: #fff;
+  text-anchor: middle;
+  font-size: 10px;
+  font-weight: 650;
+}
+.no-furniture [data-furniture-layer] {
+  display: none;
+}
+.mapnotice {
+  position: absolute;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  color: var(--sub);
+  padding: 5px 10px;
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+body[data-scope="room"] #geometry [data-room] {
+  cursor: default;
+}
+.stack-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 13px 5px;
+  color: var(--ink);
+  border-top: 1px solid var(--rule);
+}
+.stack-row span {
+  color: var(--accent);
+}
+.stack-row:focus-visible {
+  outline-offset: -2px;
+}
+.stack-dialog .iconbtn svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 700px) {
+  .floor-title {
+    gap: 4px;
+  }
+  .floor-title select {
+    max-width: 115px;
+    font-size: 12px;
+  }
+  .floor-title .pickericon {
+    width: 15px;
+    height: 15px;
+  }
+  .mapfoot {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .mapfoot #mapHint {
+    max-width: 65%;
+    line-height: 1.4;
+  }
+  .legend span {
+    font-size: 10px;
+  }
+  .mapfoot #roomTotal {
+    white-space: nowrap;
+  }
+  .intro .overview {
+    margin-left: 10px;
+  }
+  .board .pin-content .glyph {
+    opacity: 1;
+  }
+  .mapnotice {
+    bottom: 42px;
+  }
+}
+
+.canvas-card {
+  container-type: inline-size;
+}
+.cardbar {
+  height: auto;
+  min-height: 57px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  padding-block: 8px;
+  align-items: center;
+}
+.floor-title select {
+  max-width: 125px;
+}
+.scope-index {
+  display: inline-flex;
+  align-items: stretch;
+  justify-self: start;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px;
+  gap: 2px;
+  background: var(--soft);
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+}
+.scope-index button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  min-width: 0;
+  padding: 4px 11px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--sub);
+  line-height: 1.3;
+  font-family: inherit;
+  font-weight: 650;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.scope-index button strong {
+  min-width: 0;
+  max-width: 7em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.92;
+}
+.scope-index button i {
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  padding: 2px;
+  margin: -2px 1px 0 2px;
+  transform: rotate(45deg);
+  flex: none;
+}
+.scope-index button:hover:enabled {
+  color: var(--ink);
+  background: var(--card);
+}
+.scope-index button[aria-pressed="true"],
+.scope-index button[aria-pressed="true"]:hover {
+  background: var(--accent);
+  color: var(--card);
+}
+.scope-index button:focus-visible {
+  outline-offset: 1px;
+}
+.scope-index button[aria-expanded="true"] i {
+  transform: rotate(225deg);
+  margin: 2px 1px 0 2px;
+}
+.scope-index button:disabled {
+  opacity: 0.55;
+}
+.scope-choices {
+  position: fixed;
+  z-index: 20;
+  width: max-content;
+  min-width: 145px;
+  max-width: min(300px, calc(100vw - 16px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  box-shadow: 0 10px 24px #39211326;
+}
+.scope-choices button {
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 11px;
+  min-height: 34px;
+  text-align: left;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.scope-choices button:hover,
+.scope-choices button:focus-visible {
+  background: var(--soft);
+  outline: none;
+}
+.scope-choices button[aria-selected="true"] {
+  font-weight: 650;
+  color: var(--accent);
+}
+.scope-choices button[aria-selected="true"]::after {
+  content: "✓";
+}
+.legend {
+  gap: 10px;
+  justify-self: end;
+  white-space: nowrap;
+}
+.legend .legend-snow {
+  width: 13px;
+  height: 13px;
+  color: var(--dampink);
+}
+@container (max-width:645px) {
+  .cardbar {
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "project legend" "index index";
+    gap: 7px 4px;
+    padding: 8px 12px;
+  }
+  .cardbar .floor-title {
+    grid-area: project;
+  }
+  .cardbar .legend {
+    grid-area: legend;
+  }
+  .scope-index {
+    grid-area: index;
+    justify-self: stretch;
+  }
+  .scope-index button {
+    min-height: 32px;
+  }
+  .scope-index button:first-child {
+    flex: 0.75;
+  }
+  .scope-index button:not(:first-child) {
+    flex: 1;
+  }
+  .scope-index button strong {
+    max-width: 6em;
+  }
+  .mapfoot {
+    flex-wrap: wrap;
+  }
+}
+@container (max-width:330px) {
+  .scope-index button {
+    padding-inline: 6px;
+    gap: 3px;
+  }
+  .scope-index button strong {
+    max-width: 4em;
+  }
+}

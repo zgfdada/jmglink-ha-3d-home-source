@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { normalizeModelTemplate } from "../device-platform/devicePlatformSchema.js";
 import { randomUUID } from "node:crypto";
 import { McpDevicePlatform } from "./device-platform.js";
+import { projectPanelRows, recheckPanels } from "./plan-panels.js";
 import { validateFloorplanProject } from "@ha3d/schema";
 import { normalizeSidebar } from "../../../../packages/schema/src/sidebar.js";
 import { allow, fail, clean, hash } from "./store.js";
@@ -148,6 +149,7 @@ export class McpEngine {
     this.haAdapter = new HaAdapter(store, ha, fetcher);
     this.nr = new NodeRedAdapter(store, fetcher);
     this.devicePlatform = new McpDevicePlatform(this);
+    this.panelRows = projectPanelRows;
   }
   project(client, id, scope = "home3d.project.read") {
     allow(client, scope, "projects", id);
@@ -196,6 +198,7 @@ export class McpEngine {
       },
       supported: [
         "project geometry draft/validate/apply/restore",
+        "2D scoped information and shortcuts: home3d.plan_panels.get, home3d.draft.plan_panels (configuration only)",
         client.scopes.includes("home3d.code.write")
           ? "trusted sidebar HTML/CSS/JS editing"
           : "passive sidebar draft/publish/restore",
@@ -474,7 +477,7 @@ export class McpEngine {
     if (original.kind === "device-platform") return this.devicePlatform.rollback(client, original);
     if (
       original.status !== "applied" ||
-      !["project", "project-full", "sidebar"].includes(original.kind)
+      !["project", "project-full", "plan-panels", "sidebar"].includes(original.kind)
     )
       throw fail(
         "UNSUPPORTED_CAPABILITY",
@@ -483,7 +486,7 @@ export class McpEngine {
       );
     this.project(client, original.payload.projectId, "home3d.restore");
     let base;
-    if (original.kind === "project" || original.kind === "project-full") {
+    if (original.kind !== "sidebar") {
       base = this.projects.getProject(original.payload.projectId).version;
       if (base !== original.result.version)
         throw fail("REVISION_CONFLICT", "项目已产生后续修改，拒绝覆盖", 409);
@@ -600,12 +603,14 @@ export class McpEngine {
         note: "删除前快照保存在本地计划中；可在管理页读取后人工导入恢复，不会自动创建同ID对象。",
       };
     }
-    if (p.kind === "project" || p.kind === "project-full") {
+    if (["project", "project-full", "plan-panels"].includes(p.kind)) {
       const current = this.project(client, x.projectId, p.scope);
       if (current.version !== p.base)
         throw fail("REVISION_CONFLICT", "项目版本已变化", 409);
       const proposed =
-        p.kind === "project-full"
+        p.kind === "plan-panels"
+          ? recheckPanels(this, client, p)
+          : p.kind === "project-full"
           ? x.proposed
           : projectPatch(current, x.operations, client);
       p.before = structuredClone(current);
@@ -751,7 +756,7 @@ export class McpEngine {
     if (p.kind === "restore") {
       const original = this.store.plan(x.originalId, client);
       this.project(client, x.projectId, "home3d.restore");
-      if (original.kind === "project" || original.kind === "project-full") {
+      if (["project", "project-full", "plan-panels"].includes(original.kind)) {
         const saved = await this.projects.saveProject(
           { ...structuredClone(original.before), version: p.base },
           { expectedVersion: p.base },

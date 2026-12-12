@@ -1,0 +1,76 @@
+.hide-text .map-label {
+  display: none;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.roomsheet {
+  border-radius: 16px 16px 0 0;
+  padding: 0;
+  width: min(100%, 520px);
+  max-width: 100%;
+  margin: auto auto 0;
+  max-height: 82dvh;
+}
+.roomsheet #inspector {
+  border: 0;
+  border-radius: 0;
+}
+.roomsheet .switch-room {
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+.sheetclose {
+  position: absolute;
+  top: 14px;
+  right: 13px;
+  border: 1px solid #ffffff4d;
+  background: #ffffff1a;
+  color: white;
+  z-index: 1;
+}
+.sheetclose svg {
+  width: 15px;
+  height: 15px;
+}
+.sheetclose:hover {
+  background: #ffffff33;
+}
+.night {
+  --plan-glass: #97bbb3;
+  --plan-plant: #6b8365;
+}
+#map [tabindex]:focus,
+#map [tabindex]:focus-visible {
+  outline: none;
+}
+#map .map-label:focus-visible rect {
+  stroke: var(--map-sel-edge);
+  stroke-width: 0.05;
+}
+#map .map-bulb:focus-visible .pin-disc {
+  stroke: var(--accent);
+  stroke-width: 0.09;
+}
+@media (max-width: 700px) {
+  .map-label text {
+    font-size: 0.38px;
+  }
+  .map-label.compact text {
+    font-size: 0.285px;
+  }
+  .nav-tools {
+    display: flex;
+    top: auto;
+    bottom: 5px;
+    right: 5px;
+  }
+  .nav-tools .iconbtn + .iconbtn {
+    border-top: 0;
+    border-left: 1px solid var(--rule);
+  }
+}

@@ -1,3 +1,4 @@
+import { isSceneClick } from "../domain/scene-light-click.js";
 import {ceilingFixtureOffset} from '../domain/fixture-mount.js';
 import {neutralSceneLighting} from '../domain/neutral-scene-lighting.js';
 import {SurfaceFinishBridge, surfaceOwner} from './surface-renderer.js';
@@ -8430,10 +8431,12 @@ const ii = L.memo(function ({
           if (ae.delta <= 4) editorSelection.onPick("device", s.id, ae.shiftKey || ae.ctrlKey || ae.metaKey);
           return;
         }
-        (ae.stopPropagation(),
+        ae.stopPropagation();
+        if (o && !isSceneClick(ae)) return;
+        (
           Xt(),
           f(s.entityId),
-          c == null || c(s.entityId, {entityId:s.entityId,id:s.id}),
+          c == null || c(s.entityId, {entityId:s.entityId,id:s.id,floorId:s.floorId}),
           l == null || l(s.id, s.entityId));
       },
       onPointerOver: () => {
@@ -8599,7 +8602,7 @@ const ii = L.memo(function ({
       E = () => {
         (Xt(),
           f(r.entityId),
-          c == null || c(r.entityId, {entityId:r.entityId,id:s.id}),
+          c == null || c(r.entityId, {entityId:r.entityId,id:s.id,floorId:r.floorId,fixtureOf:r.id}),
           l == null || l(r.id, r.entityId));
       };
     return t.jsxs("group", {
@@ -8608,7 +8611,8 @@ const ii = L.memo(function ({
       rotation: s.rotation ?? [0, 0, 0],
       scale: C,
       onClick: (g) => {
-        (g.stopPropagation(), E());
+        g.stopPropagation();
+        if (!n || isSceneClick(g)) E();
       },
       onPointerOver: () => {
         document.body.style.cursor = "pointer";

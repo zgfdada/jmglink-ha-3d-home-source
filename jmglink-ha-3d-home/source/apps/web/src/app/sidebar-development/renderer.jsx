@@ -10,6 +10,7 @@ import { resolveDaylight } from "../../../../../packages/schema/src/daylight.js"
 import { a as React } from "../../vendor/react.js";
 import { defaultSidebar } from "../../../../../packages/schema/src/sidebar.js";
 import "./sidebar.css";
+import { bindSkillTooltip } from "../skill-tooltip.js";
 
 export async function sidebarApi(projectId, action, body, floorId) {
   const response = await fetch(
@@ -366,6 +367,14 @@ export function PublishedSidebar({
   const [config, setConfig] = React.useState(initialConfig);
   const [collapsed, setCollapsed] = React.useState(() => {try {return localStorage.getItem("ha3d.sidebar.collapsed") === "1";} catch {return false;}});
   React.useEffect(() => {onCollapsedChange?.(collapsed);}, [collapsed, onCollapsedChange]);
+  React.useEffect(() => {
+    if (collapsed || hidden || horizontal) return;
+    return bindSkillTooltip(
+      dockRef.current,
+      "scene-skill-tip",
+      "把下载的 Skill 包交给支持 MCP 的 AI。连接 3DHome 后，可以让它帮你摆放模型、绑定设备、设置动画和联动。",
+    );
+  }, [collapsed, hidden, horizontal]);
   const toggleCollapsed = (next = !collapsed) => {setCollapsed(next);try {localStorage.setItem("ha3d.sidebar.collapsed", next ? "1" : "0");} catch {}};
   const [error, setError] = React.useState("");
   React.useEffect(() => {
@@ -419,7 +428,7 @@ export function PublishedSidebar({
         <div className="sb-dock-surface" aria-hidden="true" title="拖动侧栏到屏幕边缘" />
         <SidebarPanel key={activeFloorId} floorId={activeFloorId} config={config} projectId={projectId} workspace="published" entities={entities} title={title} theme={theme} dock={dock} collapsed={collapsed} onToggleCollapse={() => toggleCollapsed()} onPageChange={() => {if(collapsed)toggleCollapsed(false);}} />
       </div>
-      {!collapsed && <a className="sb-skill-download" href="agent-skills/ha3d-mcp-workflow.zip" download>下载 Home3D MCP 使用 Skill v1.1</a>}
+      {!collapsed && <a className="sb-skill-download" href="agent-skills/ha3d-mcp-workflow.zip" download aria-describedby="scene-skill-tip">下载 Home3D MCP 使用 Skill v1.1</a>}
     </aside>
 
     </>

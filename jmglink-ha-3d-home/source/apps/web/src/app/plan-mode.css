@@ -1,0 +1,140 @@
+.home-plan-frame {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #f6f7f3;
+  pointer-events: auto;
+}
+.home-tools-menu .display-mode-card {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  gap: 7px;
+  padding: 8px 9px;
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  border: 1px solid var(--control-border);
+  font: 600 12px system-ui;
+}
+.display-mode-card > span {
+  padding-inline: 3px;
+  opacity: 0.8;
+}
+.home-tools-menu .display-mode-card .display-mode-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  opacity: 1;
+  gap: 6px;
+}
+.display-mode-heading small {
+  font: 600 11px/1.5 system-ui;
+  color: inherit;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 11%, transparent);
+}
+.display-mode-hint {
+  font: 400 11px/1.45 system-ui;
+  color: inherit;
+  text-align: center;
+  opacity: .84;
+}
+.display-mode-card > div {
+  display: flex;
+  gap: 4px;
+}
+.home-tools-menu .display-mode-card button {
+  touch-action: manipulation;
+  user-select: none;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 33px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: 650 13px system-ui;
+}
+.home-tools-menu .display-mode-card button:hover {
+  background: #879aab40;
+}
+.home-tools-menu .display-mode-card button[aria-pressed="true"] {
+  background: var(--control-text, #e3edf8);
+  color: var(--control-bg, #1d3046);
+  box-shadow: 0 1px 5px #0001;
+}
+.home-tools-menu .display-mode-card button:focus-visible {
+  outline: 2px solid #6bade7;
+  outline-offset: 1px;
+}
+.display-mode-card svg {
+  height: 17px;
+  width: 17px;
+}
+.home-workspace.plan-active .home-action-bar {
+  --control-bg: var(--plan-tools-bg, #fff);
+  --control-border: var(--plan-tools-border, #dce1d8);
+  --control-text: var(--plan-tools-ink, #256653);
+  justify-content: flex-end;
+}
+.plan-active .home-tools-menu .display-mode-card button:hover {
+  background: color-mix(in srgb, var(--control-text) 10%, transparent);
+}
+.plan-active .home-tools-menu .display-mode-card button[aria-pressed="true"] {
+  background: var(--control-text);
+  color: var(--control-bg);
+}
+.plan-active .home-tools-menu .display-mode-card button:focus-visible {
+  outline-color: var(--control-text);
+}
+.home-workspace .home-tools-menu {
+  max-width: calc(100vw - 100px);
+}
+.home-workspace.plan-active .home-action-bar .home-tools-toggle {
+  background: var(--plan-tools-fill, #2c5748) !important;
+  color: white !important;
+}
+
+/* 只在 2D 子页已预留位置后把外层按钮放入顶栏。 */
+.plan-active:has(.home-plan-frame[data-plan-phone]) .home-action-bar {
+  inset: 7px max(10px, env(safe-area-inset-right)) auto auto;
+  align-items: flex-start;
+  gap: 7px;
+}
+.plan-active:has(.home-plan-frame[data-plan-settings]) .home-action-bar { visibility: hidden; }
+.plan-active:has(.home-plan-frame[data-plan-phone]) .home-action-bar :is(.home-tools-toggle, .voice-fab) {
+  flex-basis: 38px;
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  min-height: 38px;
+  border-radius: 11px;
+  box-shadow: none;
+}
+.plan-active:has(.home-plan-frame[data-plan-phone]) .home-tools-menu {
+  inset: calc(100% + 10px) 0 auto auto;
+  max-height: calc(100dvh - 65px - env(safe-area-inset-bottom));
+  max-width: calc(100vw - 68px);
+  overscroll-behavior: contain;
+}
+.plan-active:has(.home-plan-frame[data-plan-phone]) .home-action-bar .voice-assistant-wrap {
+  flex-basis: 38px;
+  width: 38px;
+  flex-direction: column-reverse;
+}
+.plan-active:has(.home-plan-frame[data-plan-phone]) .voice-feed {
+  margin: 9px 0 0;
+  max-height: calc(100dvh - 66px);
+}
+.plan-active:has(.home-plan-frame[data-plan-phone]) .voice-feed.tools-open { background: #22323ded; }
+.plan-active:has(.home-plan-frame[data-plan-phone]) .voice-history { max-height: min(28dvh, 185px); }
+.plan-active:has(.home-plan-frame[data-plan-phone]) .voice-assistant-wrap > [role="status"] { margin-top: 6px; }

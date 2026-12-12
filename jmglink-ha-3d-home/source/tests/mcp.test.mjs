@@ -306,6 +306,163 @@ test("侧边栏被动模式拒绝脚本，可信模式可草稿且审批后才�
   assert.equal(r.status, "applied");
   assert.ok(r.result.revision > 0);
 });
+const panelGet = "home3d.plan_panels.get";
+const panelDraft = "home3d.draft.plan_panels";
+async function panelFixture(t) {
+  const f = await setup(t);
+  const rooms = [
+    { id: "study", name: "书房", polygon: [[0, 0], [3, 0], [3, 4], [0, 4]] },
+    { id: "living", name: "客厅", polygon: [[3, 0], [6, 0], [6, 4], [3, 4]] },
+  ];
+  const devices = [
+    { id: "desk", entityId: "light.allowed", kind: "light", position: [1, 2, 1] },
+    { id: "main", entityId: "light.denied", kind: "light", roomId: "living", position: [4, 2, 1] },
+  ];
+  const project = await f.projects.saveProject({
+    ...f.current,
+    floors: [
+      { id: "one", name: "一层", rooms, devices },
+      { id: "two", name: "二层", rooms, devices: [] },
+    ],
+  }, { expectedVersion: f.current.version });
+  const home = { projectId: project.id, scope: "home" };
+  const floor = { ...home, scope: "floor", floorId: "one" };
+  const study = { ...floor, scope: "room", roomId: "study" };
+  const living = { ...study, roomId: "living" };
+
+  async function connect(token) {
+    const sdk = new Client({ name: "panel-test", version: "1" });
+    await sdk.connect(new StreamableHTTPClientTransport(new URL(f.base + "/mcp"), {
+      requestInit: { headers: { Authorization: "Bearer " + token } },
+    }));
+    t.after(() => sdk.close());
+    return async (name, args, expectedError) => {
+      const result = await sdk.callTool({ name, arguments: args });
+      const text = result.content[0].text;
+      assert.equal(!!result.isError, !!expectedError, name + " " + text);
+      const data = JSON.parse(text);
+      if (expectedError) assert.equal(data.code, expectedError);
+      return data;
+    };
+  }
+  const call = await connect(f.token);
+  return { f, project: structuredClone(project), home, floor, study, living, call, connect };
+}
+
+test("平面图 MCP 按区域和授权列出可用绑定，拒绝越界、只读写入及错误指令", async (t) => {
+  const { f, project, home, floor, study, living, call, connect } = await panelFixture(t);
+  const view = await call(panelGet, study);
+  assert.equal(view.name, "书房");
+  assert.equal(view.version, project.version);
+  assert.deepEqual(view.current, view.defaults);
+  assert.deepEqual(view.customized, []);
+  const allowed = "device:light.allowed";
+  const denied = "device:light.denied";
+  assert.ok(view.metrics.some(m => m.id === allowed));
+  assert.ok(view.targets.find(target => target.id === allowed).ops.some(op => op.id === "dim"));
+  assert.equal(view.targets.find(target => target.id === "group:light").count, 1);
+  assert.ok(!JSON.stringify(view).includes("hidden"));
+  assert.deepEqual((await call(panelGet, living)).targets, []);
+  // Only part of the floor's light group is authorized, so it cannot be bound as a group.
+  const floorView = await call(panelGet, floor);
+  assert.deepEqual(floorView.targets.map(target => target.id), [allowed]);
+  assert.ok(!floorView.metrics.some(m => m.id === denied));
+  await call(panelGet, { ...study, roomId: "missing" }, "VALIDATION_FAILED");
+  await call(panelGet, { ...home, floorId: "one" }, "VALIDATION_FAILED");
+  await call(panelGet, { ...floor, projectId: "other" }, "RESOURCE_DENIED");
+  const addAction = (target, op) => ({
+    op: "add", section: "actions", item: { label: "阅读", icon: "reading", steps: [{ target, op }] },
+  });
+  const info = source => ({ op: "add", section: "info", item: { label: "状态", source } });
+  for (const [area, operation] of [
+    [study, addAction(allowed, "cool")],
+    [living, addAction(allowed, "on")],
+    [living, info(allowed)],
+    [floor, addAction(denied, "on")],
+    [floor, addAction("group:light", "off")],
+    [floor, info(denied)],
+  ]) {
+    await call(panelDraft, { ...area, baseVersion: view.version, operations: [operation] }, "RESOURCE_DENIED");
+  }
+  const readOnly = await connect(f.bootstrap.clientToken);
+  assert.deepEqual((await readOnly(panelGet, study)).targets, []);
+  await readOnly(panelDraft, { ...study, baseVersion: view.version, operations: [info("air")] }, "FORBIDDEN_SCOPE");
+  assert.equal(f.service.store.state.plans.length, 0);
+  const { id: planId } = await call(panelDraft, {
+    ...study, baseVersion: view.version, operations: [addAction(allowed, "on")],
+  });
+  await f.service.store.approve(planId);
+  f.ha.getEntities = () => [{ entityId: "light.allowed", state: "unavailable" }];
+  assert.deepEqual((await call(panelGet, study)).targets, []);
+  await call("changes.validate", { planId }, "RESOURCE_DENIED");
+  await call("changes.apply", { planId, idempotencyKey: "panel-offline" }, "RESOURCE_DENIED");
+  assert.deepEqual(f.projects.getProject(), project);
+});
+
+test("平面图 MCP 草稿、审批、幂等、版本冲突及回滚只影响目标区域，不执行设备动作", async (t) => {
+  const { f, project, home, floor, study, living, call } = await panelFixture(t);
+  const send = t.mock.method(f.ha, "sendCommand", async () => {});
+  const request = t.mock.method(f.service.engine.haAdapter, "request", async () => {});
+  const otherAreas = [living, floor, { ...study, floorId: "two" }, home];
+  async function snapshotOthers() {
+    const views = [];
+    for (const area of otherAreas) {
+      const { current, customized } = await call(panelGet, area);
+      views.push({ current, customized });
+    }
+    return views;
+  }
+  const others = await snapshotOthers();
+  const view = await call(panelGet, study);
+  const info = { label: "台灯状态", source: "device:light.allowed" };
+  const scene = { label: "夜读", icon: "reading", steps: [{ target: info.source, op: "on" }] };
+  const input = {
+    ...study, baseVersion: view.version,
+    operations: [
+      { op: "clear", section: "info" },
+      { op: "add", section: "info", item: info },
+      { op: "clear", section: "actions" },
+      { op: "add", section: "actions", item: scene },
+      { op: "step.update", index: 0, stepIndex: 0, patch: { op: "dim" } },
+    ],
+  };
+  const expected = { info: [info], actions: [{ ...scene, steps: [{ target: info.source, op: "dim" }] }] };
+  const plan = await call(panelDraft, input);
+  const stale = await call(panelDraft, input);
+  const planId = plan.id;
+  assert.equal(plan.status, "draft");
+  assert.deepEqual(plan.preview.before, view.current);
+  assert.deepEqual(plan.preview.after, expected);
+  assert.ok((await call("changes.validate", { planId })).valid);
+  const apply = { planId, idempotencyKey: "panel-save-1" };
+  await call("changes.apply", apply, "APPROVAL_REQUIRED");
+  assert.deepEqual(f.projects.getProject(), project);
+  await f.service.store.approve(planId);
+  const saved = await call("changes.apply", apply);
+  assert.equal(saved.status, "applied");
+  assert.equal(saved.result.version, project.version + 1);
+  assert.deepEqual((await call("changes.apply", apply)).result, saved.result);
+  const updated = await call(panelGet, study);
+  assert.equal(updated.version, saved.result.version);
+  assert.deepEqual(updated.current, expected);
+  assert.deepEqual(updated.customized, ["info", "actions"]);
+  assert.deepEqual(await snapshotOthers(), others);
+  await call(panelDraft, input, "REVISION_CONFLICT");
+  assert.equal((await call("changes.validate", { planId: stale.id })).valid, false);
+  await f.service.store.approve(stale.id);
+  await call("changes.apply", { planId: stale.id, idempotencyKey: "panel-stale-2" }, "REVISION_CONFLICT");
+  assert.equal(f.projects.getProject().version, updated.version);
+  const rollback = await call("changes.rollback.plan", { planId });
+  await f.service.store.approve(rollback.id);
+  await call("changes.apply", { planId: rollback.id, idempotencyKey: "panel-undo-3" });
+  const restored = await call(panelGet, study);
+  assert.deepEqual(restored.current, view.current);
+  assert.deepEqual(restored.customized, []);
+  assert.deepEqual(await snapshotOthers(), others);
+  assert.equal(request.mock.callCount(), 0);
+  assert.equal(send.mock.callCount(), 0);
+});
+
 test("模型进入实际模型库，HA与Node-RED外部连接只由管理员启用", async (t) => {
   const f = await setup(t);
   const p = await f.service.engine.planModel(f.client, {

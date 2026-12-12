@@ -1,4 +1,7 @@
+import { createSceneLightClicks, isSceneLight, watchSceneTap } from "../domain/scene-light-click.js";
 import {createSkyProjectSaver} from '../domain/sky-project-save.js';
+import {saveDisplayMode} from "../domain/display-mode.js";
+import {DisplayModeCard, PlanHome} from './plan-mode.jsx';
 import {PaletteUpgrade, readUpgradePalette} from "../components/palette-upgrade.jsx";
 import {applyLocalAction} from '../../../../packages/schema/src/local-device-action.js';
 import {createCurtainCommand} from '../../../../packages/schema/src/curtain-command.js';
@@ -2514,6 +2517,7 @@ function Wn({
   scenes: c,
   sceneActionError: f,
   selected: h,
+  beamSelection, simulate,
   onClearSelected: v,
   onRunScene: k,
 }) {
@@ -2573,7 +2577,7 @@ function Wn({
                         }),
                       ],
                     }),
-                    e.jsx(ot, { compact: !0, entity: h }),
+                    e.jsx(ot, { compact: !0, entity: h, beamSelection, simulate }),
                   ],
                 }),
               !h &&
@@ -2626,6 +2630,10 @@ function Qn({
 }) {
   var $t;
   const [developmentMenuOpen, setDevelopmentMenuOpen] = l.useState(false);
+  const displayPreference = Se(state => state.displayPreference);
+  // Only a new home view adopts the shared default. A remote update must not interrupt this session.
+  const [displayMode,setDisplayMode] = l.useState(() => displayPreference?.defaultDisplayMode ?? "3d");
+  const isPlan = displayMode === "2d";
   const [cameraMonitorId,setCameraMonitorId] = l.useState(null);
   const [sidebarWidth, setSidebarWidth] = l.useState(380);
   const [sidebarDock, setSidebarDock] = l.useState(() => {
@@ -2885,7 +2893,7 @@ function Qn({
     ze = (Q > 960 || We) && A,
     le = ze && !!(B || L),
     vs = ze && A && !!(B || L),
-    Ve = A && E && !le,
+    Ve = !isPlan && A && E && !le,
     De = de.findIndex((n) => n.key === g),
     Ae = de[De >= 0 ? De : 1],
     jt = de[(De >= 0 ? De + 1 : 1) % de.length],
@@ -3068,16 +3076,8 @@ function Qn({
           G(!ze));
       },
       [k, ze],
-    ),
-    Fs = l.useCallback(
-      (n,selection) => {
-        setBeamSelection(selection??null);
-        if(F[n]?.domain === "camera"){setCameraMonitorId(n);k(void 0);G(false);return;}
-        (ie(void 0), k(n), G(Q <= 960));
-      },
-      [k, Q, F],
     );
-  const {rootRef:rotationRootRef,autoRotate:idleAutoRotate}=useIdleRotation(!orbit.enabled || sceneSuspended || walkthrough.mode!=='idle' || lightSettingsOpen || systemConfigTab || discussionOpen || developmentMenuOpen || ee || E || !!v || !!L || !!q || !!cameraMonitorId, orbit.idleSeconds);
+  const {rootRef:rotationRootRef,autoRotate:idleAutoRotate}=useIdleRotation(isPlan || !orbit.enabled || sceneSuspended || walkthrough.mode!=='idle' || lightSettingsOpen || systemConfigTab || discussionOpen || developmentMenuOpen || ee || E || !!v || !!L || !!q || !!cameraMonitorId, orbit.idleSeconds);
   const sidebarRef = useFloatingPanelDismiss(Ve, () => {G(false);k(undefined);ie(undefined);});
   const simulateAction=l.useCallback(action=>{
     const id=action.entityId;
@@ -3089,7 +3089,57 @@ function Qn({
       return {...previous, [id]: command ? {...next,previewCurtainCommand:{...command,receivedAt:performance.now()}} : next};
     });
   },[isolatedEntities]);
-  const sidebarVisible = !sidebarHidden && walkthrough.mode === "idle";
+  const [lightNotice, setLightNotice] = l.useState("");
+  const lightClicks = l.useMemo(() => createSceneLightClicks(Se.getState, setLightNotice), []);
+  const allowTap = l.useRef(false);
+  l.useLayoutEffect(() => watchSceneTap(sceneHost, allowTap), [sceneHost]);
+  const sceneInteractive = !isPlan && !lightSettingsOpen && !sceneSuspended && walkthrough.mode === "idle";
+  l.useLayoutEffect(() => lightClicks.reset, [lightClicks, t, $, showAllFloors, sceneInteractive, sceneResumeKey]);
+  l.useEffect(() => {
+    if (!lightNotice) return;
+    const timer = setTimeout(() => setLightNotice(""), 3000);
+    return () => clearTimeout(timer);
+  }, [lightNotice]);
+  const Fs = l.useCallback((id, selection) => {
+    setBeamSelection(selection ?? null);
+    if (F[id]?.domain === "camera") { setCameraMonitorId(id); k(void 0); G(false); return; }
+    ie(void 0);
+    k(id);
+    G(Q <= 960);
+    if (!sceneInteractive || !allowTap.current || selection?.entityId !== id) return;
+    allowTap.current = false;
+    setLightNotice("");
+    if (import.meta.env.VITE_AMBIENT_PREVIEW_SAFE === "1") {
+      if (isSceneLight(t, selection, isolatedEntities, Se.getState().devices))
+        simulateAction({type: "toggle", entityId: id});
+      return;
+    }
+    lightClicks.click(t, selection);
+  }, [k, Q, F, sceneInteractive, t, lightClicks, isolatedEntities, simulateAction]);
+  const sidebarVisible = !isPlan && !sidebarHidden && walkthrough.mode === "idle";
+  function changeDisplayMode(next, persist) {
+    if (!persist) I(false);
+    setDevelopmentMenuOpen(false);
+    if (displayMode===next) return;
+    exitWalk();
+    k(undefined);
+    ie(undefined);
+    G(false);
+    setCameraMonitorId(null);
+    setLightSettingsOpen(false);
+    setDisplayMode(next);
+  }
+  function persistDisplayMode(mode) {
+    const state = Se.getState();
+    return saveDisplayMode(mode, state.displayPreference, state.updateDisplayPreference);
+  }
+  function syncPlanArea({scope,floorId,roomId}) {
+    setShowAllFloors(scope==="home");
+    if (floorId && floorId!==$) x(floorId);
+    if (scope==="room") {
+      if(q?.floorId!==floorId || q.roomId!==roomId) ke({floorId,roomId});
+    } else ke(undefined);
+  }
   const [autoFrame, setAutoFrame] = l.useState(null);
   l.useLayoutEffect(() => {
     const viewport = rotationRootRef.current?.querySelector('.sb-scene-viewport');
@@ -3103,7 +3153,7 @@ function Qn({
     const observer = new ResizeObserver(measure);
     for (const element of [viewport, ...panels]) observer.observe(element);
     return () => observer.disconnect();
-  }, [rotationRootRef, sidebarVisible, sidebarDock, sidebarCollapsed, sidebarWidth, showAllFloors, $, t.floors.length]);
+  }, [rotationRootRef, isPlan, sidebarVisible, sidebarDock, sidebarCollapsed, sidebarWidth, showAllFloors, $, t.floors.length]);
   const dockInsets = { ...$s };
   if (!sidebarVisible || sidebarDock !== "left") {
     dockInsets.left = 24;
@@ -3113,7 +3163,7 @@ function Qn({
   }
   return e.jsxs("section", {
     ref: rotationRootRef,
-    className: `home-workspace ${t.floors.length > 1 && !sidebarHidden ? "has-floor-selector" : ""} theme-${C} scene-mode-${T} visual-style-${palette.visualStyle} render-quality-${g} ${bt ? "weather-forecast-visible" : ""}`,
+    className: `home-workspace ${isPlan ? "plan-active" : ""} ${t.floors.length > 1 && !sidebarHidden ? "has-floor-selector" : ""} theme-${C} scene-mode-${T} visual-style-${palette.visualStyle} render-quality-${g} ${bt ? "weather-forecast-visible" : ""}`,
     children: [
       palette.pending && e.jsx(PaletteUpgrade,{onChoice:setPalette,previous:palette.previous}),
       cameraMonitorId && F[cameraMonitorId] && e.jsx(CameraViewer,{key:cameraMonitorId,entity:F[cameraMonitorId],project:t,entities:F,onClose:()=>setCameraMonitorId(null),renderLive:(active,key)=>e.jsx(CameraLiveView,{entity:active,compact:true,autoPlay:true},key)}),
@@ -3121,6 +3171,10 @@ function Qn({
         className: "home-scene",
         style: {background: homeSceneBackground(lightLevel)},
         children: [
+          isPlan ? e.jsx(PlanHome, {
+            store:Se, project:t, onArea:syncPlanArea, Control:ot, panelEntities:F,
+            initialArea:{scope:showAllFloors?"home":yt?"room":"floor",floorId:$,roomId:yt?.id}
+          }) : e.jsxs(l.Fragment, {children:[
           backgroundImage && e.jsx("img", { className: "home-background-image", src: backgroundImage, alt: "" }),
           palette.colors.background && e.jsx("div",{className:"home-style-background",style:{backgroundColor:palette.colors.background}}),
           haConnectionNotice(i) && e.jsx("div", {className:"ha-connection-notice", role:"status", "aria-live":"polite", style:{position:"absolute",right:24,top:24,zIndex:60,maxWidth:280,padding:"12px 18px",borderRadius:14,background:"rgba(40,51,69,.92)",color:"#fff",border:"1px solid rgba(255,207,124,.65)",pointerEvents:"none",boxShadow:"0 6px 24px #0003"},children:haConnectionNotice(i)}),
@@ -3166,6 +3220,7 @@ function Qn({
             onEntitySelect: Fs,
             ...(lightSettingsOpen ? studioScene : null),
           }), sceneHost)}),
+          lightNotice && e.jsx("div", {role:"status", className:"ha-connection-notice", style:{position:"absolute",bottom:24,left:"50%",transform:"translateX(-50%)",zIndex:60,padding:"10px 14px",borderRadius:12,background:"#293346ed",color:"#fff",pointerEvents:"none"},children:lightNotice}),
           skySaveNotice && e.jsx('div',{role:'status',style:{position:'absolute',bottom:16,left:'50%',transform:'translateX(-50%)',zIndex:12,background:'#fff',color:'#243858',padding:'8px 12px',borderRadius:8},children:[skySaveNotice,skySaveNotice.startsWith('保存失败')&&e.jsx('button',{onClick:()=>skyRetry.current?.(),children:'重试'}),skySaveNotice.startsWith('保存失败')&&e.jsx('button',{onClick:()=>setSkySaveNotice(''),children:'×','aria-label':'关闭保存提示'})]}),
           walkthrough.mode !== 'idle' && e.jsx(FirstPersonOverlay,{mode:walkthrough.mode,input:walkInput,onExit:exitWalk,notice:walkNotice,locked:walkLocked}),
           e.jsx(PublishedSidebar, { projectId: t.id, entities: F, hidden: !sidebarVisible, dock: sidebarDock,
@@ -3211,7 +3266,8 @@ function Qn({
             }),
           A && !sidebarVisible && walkthrough.mode === "idle" && e.jsx(HomePresence,{users:Ns,fallback:e.jsx(qt,{size:14})}),
           mt && e.jsx(On, { controls: ye, entityCount: _e, onChange: ds }),
-          e.jsxs("div", {className: "home-action-bar", children: [e.jsx(SidebarVisibilityToggle, {hidden: sidebarHidden, onToggleVisibility: toggleSidebarVisibility}), (ee || lightSettingsOpen) && e.jsx("div", {className:"home-tools-backdrop", onPointerDown:event=>event.stopPropagation(), onClick:()=>{I(false);setLightSettingsOpen(false);setSystemConfigTab(null);}}), e.jsxs("div", {
+          ]}),
+          e.jsxs("div", {className: "home-action-bar", children: [!isPlan && e.jsx(SidebarVisibilityToggle, {hidden: sidebarHidden, onToggleVisibility: toggleSidebarVisibility}), (ee || lightSettingsOpen) && e.jsx("div", {className:"home-tools-backdrop", onPointerDown:event=>event.stopPropagation(), onClick:()=>{I(false);setLightSettingsOpen(false);setSystemConfigTab(null);}}), e.jsxs("div", {
             className: `home-tools ${ee ? "tools-open" : ""}`,
             "aria-label": "页面工具",
             children: [
@@ -3228,10 +3284,10 @@ function Qn({
                 className: "home-tools-menu",
                 role: "menu",
                 children: [
-                  e.jsx("button", {className: "home-tools-item", role: "menuitem", onClick: () => {I(false);setLightSettingsOpen(true);}, children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"sun"}),e.jsx("span",{children:"环境光"})]})}),
+                  !isPlan && e.jsx("button", {className: "home-tools-item", role: "menuitem", onClick: () => {I(false);setLightSettingsOpen(true);}, children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"sun"}),e.jsx("span",{children:"环境光"})]})}),
                   e.jsx("button",{className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);setSystemConfigTab("资源中心");},children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"settings"}),e.jsx("span",{children:"系统配置"})]})}),
-                  e.jsx("button", {className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);setLightSettingsOpen(false);if(walkthrough.mode!=='idle'){exitWalk();return;}k(void 0);ie(void 0);setWalkNotice('');setShowAllFloors(false);setWalkthrough({mode:'placing',spawn:null});},children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"walk"}),e.jsx("span",{children:walkthrough.mode==='idle'?'室内漫游':'退出室内漫游'})]})}),
-                  e.jsxs("button", {
+                  !isPlan && e.jsx("button", {className:"home-tools-item",role:"menuitem",onClick:()=>{I(false);setLightSettingsOpen(false);if(walkthrough.mode!=='idle'){exitWalk();return;}k(void 0);ie(void 0);setWalkNotice('');setShowAllFloors(false);setWalkthrough({mode:'placing',spawn:null});},children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"walk"}),e.jsx("span",{children:walkthrough.mode==='idle'?'室内漫游':'退出室内漫游'})]})}),
+                  !isPlan && e.jsxs("button", {
                     className: `home-tools-item quality-dock-action quality-${g}`,
                     onClick: gs,
                     title: `画质：${Ae.label} · 点击切换到${jt.label}`,
@@ -3240,6 +3296,12 @@ function Qn({
                     children: [
                        e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"quality"}),e.jsx("span",{children:Ae.label})]}), e.jsx("b", { children: Ae.short }),
                     ],
+                  }),
+                  e.jsx(DisplayModeCard,{
+                    mode: displayMode,
+                    defaultMode: displayPreference?.defaultDisplayMode,
+                    onChange: changeDisplayMode,
+                    onSave: persistDisplayMode,
                   }),
                   e.jsx("button", {className:"home-tools-item home-development-entry",role:"menuitem","aria-expanded":developmentMenuOpen,onClick:()=>setDevelopmentMenuOpen(v=>!v),children:e.jsxs("span",{className:"sys-menu-label",children:[e.jsx(MenuIcon,{name:"development"}),e.jsx("span",{children:developmentMenuOpen?"开发与编辑 ▴":"开发与编辑 ▾"})]})}),
                   developmentMenuOpen && e.jsxs("div", {className:"home-development-submenu",children:[
@@ -3268,7 +3330,7 @@ function Qn({
               }),
             ],
           }), discussionOpen && e.jsx(DiscussionDialog,{onClose:()=>setDiscussionOpen(false)}), systemConfigTab && e.jsx(SystemConfig,{initialTab:systemConfigTab,onClose:()=>setSystemConfigTab(null)}), lightSettingsOpen && e.jsx(AmbientStudio,{
-            sceneHost, setStudioScene, project:xe, floorId:Oe?.id, entities:isolatedEntities, simulateAction, solarEntities:liveSky.entities, solarClock:liveClock, initialPreviewTime:previewTime, initialNorthAngle:northAngle, onPreviewTime:setPreviewTime, onResetTime:()=>{setSolarClock(Date.now());setPreviewTime(null)}, showAllFloors,
+            sceneHost, setStudioScene, project:xe, floorId:Oe?.id, entities:isolatedEntities, simulateAction, solarEntities:liveSky.entities, solarClock:liveClock, initialPreviewTime:previewTime, initialNorthAngle:northAngle, onPreviewTime:setPreviewTime, onResetTime:resetHomeTime, showAllFloors,
             sceneProps:{quality:g,visualStyle:palette.visualStyle,styleOverrides:palette.colors,weather:U,presentationMode:T},
             values:{ambientLight,orbit,celestialSettings,shadowIntensity,northAngle:t.northAngle??0,furnitureColor,furnitureColorFill,backgroundImage},
             close:()=>setLightSettingsOpen(false),
@@ -3288,7 +3350,7 @@ function Qn({
               setFurnitureColor(draft.furnitureColor);setFurnitureColorFill(draft.furnitureColorFill);
             }
           }), voiceAssistant]}),
-          vs &&
+          !isPlan && vs &&
             e.jsx(Wn, {
               cameraRoom: L,
               entities: F,
@@ -3298,6 +3360,7 @@ function Qn({
               lastSceneId: y,
               sceneActionError: $e,
               selected: B,
+              beamSelection, simulate: import.meta.env.VITE_AMBIENT_PREVIEW_SAFE === "1" ? simulateAction : undefined,
               onClearSelected: () => {
                 (k(void 0), ie(void 0));
               },

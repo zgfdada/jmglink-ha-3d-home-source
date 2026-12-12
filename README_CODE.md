@@ -1,5 +1,41 @@
 # 开发说明
 
+## Beta 15 双视图与发布
+
+安装版 `0.1.5.48.16` 对应工作区 `0.1.5-custom.48-beta.15`。Vite 同时构建 `index.html` 与 `plan2d.html`。推广包沿用脱敏快照，两个入口保留相同的网络隔离策略，只有主页加载模拟设备脚本。打包时用安装版号生成 Release 链接，用工作区版本核对前端清单，分别记录入口文件、模拟脚本和对应源码的摘要。
+
+首页启动时由 `apps/web/src/app/app.js` 并行读取户型和默认显示模式。`home-view.js` 仅在首页挂载时按默认值选择 3D 场景或 `plan-mode.jsx` 中的平面图。单击只更新当前视图，双击同一按钮或按 Shift + 回车才保存。旧浏览器的 `ha3d.home.displayMode` 不再参与选择。
+
+`apps/server/src/routes/displayMode.js` 提供 `GET /api/home/display-mode` 和 `PUT /api/home/display-mode`。未配置时返回版本 0，默认显示模式为 `3d`，2D 主题色为 `green`。每次 PUT 用读取到的 `ETag` 作为 `If-Match`，只提交 `defaultDisplayMode`（`2d` 或 `3d`）和 `planTheme` 中的一项，服务端保留另一项。`planTheme` 接受 `green`、`blue`、`violet`、`orange` 或六位十六进制颜色。版本过期时返回 409 和最新值。
+
+服务端串行写入挂载数据目录下的 `home-display-mode.json`，通过 `home.display_mode_updated` 广播更新。所有浏览器共用这份配置，重建容器时挂载同一数据目录即可保留。配置独立于户型。相关测试见 `tests/home-display-mode.test.mjs`。
+
+3D 主页的 `home-view.js` 保留设备选择与面板逻辑。`domain/scene-light-click.js` 核对点中的灯具、所属实体和在线状态，按实体串行切换。拖动、编辑户型和选中非灯设备时不自动切换。回归测试见 `tests/scene-light-click.test.mjs`。
+
+独立入口 `apps/web/plan2d.html` 通过同源消息接收项目与设备状态，设备指令由主页校验后发送。`plan2d/panel-skill.js` 将当前区域标识写入下载的 `SKILL.md`。
+
+`plan2d/page-common.js` 在视口宽度不超过 700px，或横屏宽度不超过 1000px 且高度不超过 540px 时启用手机布局。其中宽度至少 520px 且高度不超过 540px 的横屏采用三栏布局，其他手机尺寸采用单列布局。`phone-layout.js` 复用原有选择器与缩放按钮，外层通过 iframe 的 `data-plan-phone` 标记移动工具菜单和语音按钮。
+
+`device-map.js` 和 `device-map.css` 只让设备图标的可见底形和数量角标接收点击。`plan-ui.js` 用按下、抬起时的实际接触点检查是否命中同一控件，避免触屏浏览器把地面点击吸附到附近设备。`marker-layout.js` 中的 `clearance` 只用于排版。回归测试见 `tests/plan-phone-layout.test.mjs`、`tests/plan-device-input.test.mjs` 和 `tests/plan-light-layout.test.mjs`。
+
+`apps/web/src/app/skill-tooltip.js` 为 2D 和 3D 的下载入口分别绑定悬停与键盘焦点提示。提示挂在各自文档的根容器中，避免被侧栏裁切。2D 使用事件委托，实时状态刷新后仍可使用。3D 侧栏折叠或卸载时移除监听。测试见 `tests/skill-tooltip.test.mjs`。
+
+2D 右上角「显示设置」中的「主题色」由 `apps/web/src/app/plan2d/theme.js` 和同目录的 `theme.css` 管理。预设有经典绿（默认）、海蓝、柔紫、橘红，也支持自定义颜色。选中颜色后立即预览，点击「保存为默认」才提交 `planTheme`。关闭弹窗会放弃未保存的试色。「恢复默认」选中经典绿，仍需点击「保存为默认」确认。明暗模式（跟随横竖屏、白天、夜间）独立设置。左上角原版橘红色图标、灯光开关状态色和 3D 配色保持不变。测试见 `tests/plan-theme.test.mjs`。
+
+2D 与 3D 共用保存后的墙体、房间轮廓和设备坐标。`plan2d/derive.js` 和 `inventory.js` 从户型生成平面图数据。`marker-layout.js` 在手机布局中用设备的 X/Z 坐标定位，调整房间标签和图标大小。设备过密时以其中一台设备的实际位置显示分组，缩放时重新计算。桌面布局保留灯位优先和空调居中的规则。见 `tests/plan-light-layout.test.mjs`。
+
+`plan2d/device-map.js` 的顶部分类在全屋按登记设备计数，在楼层和房间按点位计数。灯光只按实体上报的 `on`、`off` 分为黄色、灰色两组。离线、断连或状态未知时单列。`plan-ui.js` 收到实体或连接状态变化时刷新分类。
+
+`plan2d/plan-ui.js` 把图标、灯带和设备列表点击作为 `inspect` 消息交给父页。`plan-device-surface.jsx` 核对户型版本、当前区域、在线状态和设备归属，重叠位置先选择单个设备。灯具的切换请求按实体串行执行。其他设备仅在操作面板控件时发指令。父页通过 React Portal 把 3D 控制组件挂到平面图的 `#plan-light-dock` 或 `#plan-device-popup`，沿用实时状态和自定义面板绑定。`plan2d/device-surface.css` 读取当前平面图的主题变量。信息栏刷新独立于设备面板。
+
+地图先排除拖动、设备和房间标签点击。点击楼层图或房间图中的地面多边形时，子页发送 `dismiss-device`，父页核对消息来源、户型和版本后清空当前设备选择，不发送设备指令。触屏连点和鼠标双击仍由原导航逻辑处理。测试见 `tests/plan-device-input.test.mjs` 和 `tests/plan-device-surface.test.mjs`。
+
+2D 平面图侧栏的项目配置由 `packages/schema/src/plan-panels.js` 规范化。前端与 MCP 共用 `plan-panel-choices.js` 的默认值。全屋、楼层和房间默认依次显示 `lit`、`active`、`air`，快捷操作默认留空。每栏优先使用已有配置，显式空数组也会保留。可选预设仍由 MCP 按当前区域和权限提供。
+
+MCP 的 `plan-panels.js` 校验作用域和目标，`panel-operations.js` 负责顺序编辑。计划通过现有项目版本检查写入并广播。参见 [MCP 接入说明](docs/MCP本地部署与使用.md) 和 `source/tests/plan-panel-*.test.mjs`、`source/tests/mcp.test.mjs`。
+
+单扇窗帘信息项沿用 `device:cover.*` 数据源。`plan2d/plan-ui.js` 通过实体表提供初始和增量状态，连接变化时刷新信息栏。`panel-bindings.js` 的 `curtainReading` 只接受 0 到 100 的有效 `current_position`，避免把控制器的开关默认值当成实测开度。`scope-sidebar.js` 和配套 CSS 使用同一个开度绘制居中的橙色线段，两侧帘布各占剩余宽度的一半。区域统计项 `open` 仍表示打开的窗帘数量。回归测试见 `tests/plan-curtain-info.test.mjs`。
+
 内置家具预览由 `builtin-furniture-preview.jsx` 复用 `scene.js` 的 `BuiltinFurniturePreviewObject`，与实际放置共用 Furniture 渲染器，不维护简化模型副本。缩略图采用 IntersectionObserver、共享 webglPreviewPool 和内存图片缓存，截取后释放上下文；放大预览按需绘制并使用 OrbitControls。家具列表的图片用于预览，名称按钮沿用原选择键用于放置。
 
 家具资源面板同时承担滚动容器和网格布局，需设置 `grid-auto-rows:max-content; align-content:start`，避免带 `overflow:hidden` 的模型卡片在限高面板中被压缩至边框高度。验收必须覆盖未筛选的完整列表、底部滚动和搜索结果，不能仅检查短列表。

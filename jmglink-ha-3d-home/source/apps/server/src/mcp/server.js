@@ -16,6 +16,7 @@ import {
 } from "./store.js";
 import { McpEngine } from "./engine.js";
 import { registerDeviceTools } from "./device-tools.js";
+import { registerPlanPanelTools, recheckPanels } from "./plan-panels.js";
 const id = z.string().min(1).max(128),
   entity = z.string().regex(/^[a-z0-9_]+\.[a-z0-9_]+$/);
 const action = z
@@ -37,12 +38,13 @@ const operation = object({
   collection: z.enum(["rooms", "walls", "furniture", "devices"]),
   value: z.record(z.unknown()),
 });
-export function createProtocol(engine, client) {
+export function createProtocol(engine, client, enabledTools) {
   const server = new McpServer(
     { name: "ha3d-unified-local", version: "0.1.0" },
     { maxToolInputElements: 20000 },
   );
   function tool(name, description, schema, run, readOnly = false) {
+    if (enabledTools && !enabledTools.has(name)) return;
     server.registerTool(
       name,
       {
@@ -93,6 +95,7 @@ export function createProtocol(engine, client) {
     true,
   );
   registerDeviceTools(tool, engine, client);
+  registerPlanPanelTools(tool, engine, client);
   tool(
     "home3d.projects.list",
     "列出授权项目，不包含秘密",
@@ -324,8 +327,10 @@ export function createProtocol(engine, client) {
       const result = engine.inspect(client, planId),
         p = engine.store.plan(planId, client);
       let current = p.base;
-      if (["project", "project-full", "restore"].includes(p.kind))
+      if (["project", "project-full", "plan-panels", "restore"].includes(p.kind))
         current = engine.project(client, p.payload.projectId).version;
+      if (p.kind === "plan-panels" && current === p.base)
+        recheckPanels(engine, client, p);
       if (p.kind === "sidebar")
         current = engine.sidebars.get(p.payload.key).revision;
       if (["nodered", "nodered-delete"].includes(p.kind))

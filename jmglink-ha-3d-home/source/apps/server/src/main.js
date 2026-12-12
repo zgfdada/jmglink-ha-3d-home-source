@@ -1,3 +1,4 @@
+import { registerDisplayMode } from "./routes/displayMode.js";
 import {startMcp} from './mcp/server.js';
 import {ResourceCenter,registerResourceCenterRoutes} from './resource-center/ResourceCenter.js';
 import {createAccessPolicy,registerAccessPolicy} from "./config/access-policy.js";
@@ -77,6 +78,7 @@ app.log.info(
   "Runtime configuration loaded",
 );
 const projectStore = await ProjectStore.create(config.dataDir);
+registerDisplayMode(app, { dataDir: config.dataDir, projectStore, gateway });
 registerTextureLibraryRoutes(app, projectStore.textureLibrary);
 const sidebarStore = await SidebarStore.create(config.dataDir);
 let sidebarChanged = () => {};
