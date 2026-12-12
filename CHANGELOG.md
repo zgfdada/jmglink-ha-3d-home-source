@@ -19,6 +19,8 @@
 
 从 Beta 16（0.1.5.48.17）升级后请刷新网页。已保存的纯色设置会保留。
 
+[源码 CI](https://github.com/zgfdada/jmglink-ha-3d-home-source/actions/runs/48987151603) 用时 1 分 51 秒，[双架构发布](https://github.com/zgfdada/jmglink-ha-3d-home-source/actions/runs/48987506538) 用时 3 分 44 秒。两项均首次通过，累计用时 5 分 35 秒，端到端用时 7 分 16 秒。[查看 Beta 17 发布页](https://github.com/zgfdada/jmglink-ha-3d-home-custom/releases/tag/v0.1.5.48.18)
+
 ## 0.1.5.48.17 · Beta 16 预发布 · 2026-12-12
 
 ### 修复
