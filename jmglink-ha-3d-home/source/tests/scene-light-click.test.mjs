@@ -153,3 +153,46 @@ test("旋转后回到原点及双指缩放不误切灯，下一次正常点击�
   send("pointercancel", 11);
   assert.equal(valid.current, true);
 });
+
+test("主指针按下后，浏览器生成的 click 即使 isPrimary 为 false 也能选中设备", () => {
+  const host = new EventTarget(), valid = { current: false };
+  const dispose = watchSceneTap(host, valid);
+  function fire(type, pointerType, isPrimary, { button = 0, x = 20, id = 1 } = {}) {
+    const event = Object.assign(new Event(type), {
+      pointerType, pointerId: id, button, isPrimary, clientX: x, clientY: 20,
+    });
+    host.dispatchEvent(event);
+    return event;
+  }
+  for (const kind of ["mouse", "touch", "pen"]) {
+    fire("pointerdown", kind, true);
+    fire("pointerup", kind, true);
+    const nativeEvent = fire("click", kind, false);
+    assert.equal(isSceneClick({ nativeEvent, delta: 0, button: 0, isPrimary: false }), true, kind);
+    assert.equal(valid.current, true);
+    assert.equal(isSceneClick({ nativeEvent, delta: 5, button: 0 }), false);
+    assert.equal(isSceneClick({ nativeEvent, delta: 0, button: 2 }), false);
+  }
+  dispose();
+});
+
+test("滑动返回原点、多指缩放、取消手势均不会通过面板或切灯检查", () => {
+  const host = new EventTarget(), valid = { current: false };
+  const dispose = watchSceneTap(host, valid);
+  const fire = (type, x = 20, id = 1) => {
+    const event = Object.assign(new Event(type), {
+      pointerType: "touch", pointerId: id, button: 0, isPrimary: id === 1, clientX: x, clientY: 20,
+    });
+    host.dispatchEvent(event);
+    return event;
+  };
+  for (const reject of [() => fire("pointermove", 40), () => fire("pointerdown", 40, 2), () => fire("pointercancel")]) {
+    fire("pointerdown");
+    reject();
+    fire("pointerup");
+    const nativeEvent = fire("click");
+    assert.equal(valid.current, false);
+    assert.equal(isSceneClick({ nativeEvent, delta: 0, button: 0, isPrimary: true }), false);
+  }
+  dispose();
+});

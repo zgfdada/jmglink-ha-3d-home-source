@@ -22,8 +22,13 @@ export function isSceneLight(project, selection, entities, devices) {
   }, devices, Object.values(entities));
 }
 
+// 判断主指针要看按下时的事件。浏览器生成的 click 可能把 isPrimary 重置为 false。
+// 让模型选取和切灯共用同一次手势的结果，独立预览没有手势监听时沿用原判断。
+const sceneTaps = new WeakMap();
+
 export function isSceneClick(event) {
-  return event.delta <= 4 && (event.button ?? 0) === 0 && event.isPrimary !== false;
+  const validTap = sceneTaps.get(event.nativeEvent) ?? (event.isPrimary !== false);
+  return validTap && event.delta <= 4 && (event.button ?? 0) === 0;
 }
 
 // The canvas reports only the distance between the start and end. Remember
@@ -41,7 +46,8 @@ export function watchSceneTap(host, allowed) {
     if (event.type === "pointerup") start = undefined;
   };
   const cancel = () => { allowed.current = false; start = undefined; };
-  const listeners = { pointerdown: down, pointermove: move, pointerup: move, pointercancel: cancel };
+  const click = event => sceneTaps.set(event, allowed.current);
+  const listeners = { pointerdown: down, pointermove: move, pointerup: move, pointercancel: cancel, click };
   for (const [type, handler] of Object.entries(listeners)) host.addEventListener(type, handler, { capture: true });
   return () => {
     for (const [type, handler] of Object.entries(listeners)) host.removeEventListener(type, handler, { capture: true });

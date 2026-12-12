@@ -1,8 +1,8 @@
 # 开发说明
 
-## Beta 15 双视图与发布
+## Beta 16 双视图与发布
 
-安装版 `0.1.5.48.16` 对应工作区 `0.1.5-custom.48-beta.15`。Vite 同时构建 `index.html` 与 `plan2d.html`。推广包沿用脱敏快照，两个入口保留相同的网络隔离策略，只有主页加载模拟设备脚本。打包时用安装版号生成 Release 链接，用工作区版本核对前端清单，分别记录入口文件、模拟脚本和对应源码的摘要。
+安装版 `0.1.5.48.17` 对应工作区 `0.1.5-custom.48-beta.16`。Vite 同时构建 `index.html` 与 `plan2d.html`。推广包沿用脱敏快照，两个入口保留相同的网络隔离策略，只有主页加载模拟设备脚本。打包时用安装版号生成 Release 链接，用工作区版本核对前端清单，分别记录入口文件、模拟脚本和对应源码的摘要。
 
 首页启动时由 `apps/web/src/app/app.js` 并行读取户型和默认显示模式。`home-view.js` 仅在首页挂载时按默认值选择 3D 场景或 `plan-mode.jsx` 中的平面图。单击只更新当前视图，双击同一按钮或按 Shift + 回车才保存。旧浏览器的 `ha3d.home.displayMode` 不再参与选择。
 
@@ -11,6 +11,8 @@
 服务端串行写入挂载数据目录下的 `home-display-mode.json`，通过 `home.display_mode_updated` 广播更新。所有浏览器共用这份配置，重建容器时挂载同一数据目录即可保留。配置独立于户型。相关测试见 `tests/home-display-mode.test.mjs`。
 
 3D 主页的 `home-view.js` 保留设备选择与面板逻辑。`domain/scene-light-click.js` 核对点中的灯具、所属实体和在线状态，按实体串行切换。拖动、编辑户型和选中非灯设备时不自动切换。回归测试见 `tests/scene-light-click.test.mjs`。
+
+浏览器合成的 `click` 可能把 `isPrimary` 重置为 `false`。主页在 `pointerdown` 判断主指针，跟踪移动、多指和取消事件。捕获 `click` 时按原生事件保存手势结果，模型通过 `event.nativeEvent` 读取同一结果，再检查按键和位移。独立预览没有这层手势监听时保留原来的判断。
 
 独立入口 `apps/web/plan2d.html` 通过同源消息接收项目与设备状态，设备指令由主页校验后发送。`plan2d/panel-skill.js` 将当前区域标识写入下载的 `SKILL.md`。
 
