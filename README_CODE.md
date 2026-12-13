@@ -1,8 +1,8 @@
 # 开发说明
 
-## Beta 17 饰面连涂与发布
+## Beta 18 麦克风检测与发布
 
-安装版 `0.1.5.48.18` 对应工作区 `0.1.5-custom.48-beta.17`。Vite 同时构建 `index.html` 与 `plan2d.html`。推广包沿用脱敏快照，两个入口保留相同的网络隔离策略，只有主页加载模拟设备脚本。打包时用安装版号生成 Release 链接，用工作区版本核对前端清单，分别记录入口文件、模拟脚本和对应源码的摘要。
+安装版 `0.1.5.48.19` 对应工作区 `0.1.5-custom.48-beta.18`。Vite 同时构建 `index.html` 与 `plan2d.html`。推广包沿用脱敏快照，两个入口保留相同的网络隔离策略，只有主页加载模拟设备脚本。打包时用安装版号生成 Release 链接，用工作区版本核对前端清单，分别记录入口文件、模拟脚本和对应源码的摘要。
 
 首页启动时由 `apps/web/src/app/app.js` 并行读取户型和默认显示模式。`home-view.js` 仅在首页挂载时按默认值选择 3D 场景或 `plan-mode.jsx` 中的平面图。单击只更新当前视图，双击同一按钮或按 Shift + 回车才保存。旧浏览器的 `ha3d.home.displayMode` 不再参与选择。
 
@@ -341,6 +341,8 @@ N8 的 `/api/device-platform/projects/:id/diagnostics` 只读返回能力状态�
 楼层层高、墙高及家具高度在 3D 场景中均按实际米数绘制，不再分别应用展示模式的竖向压缩。调整层高由 `domain/floor-height.js` 同步原本通高的墙体并保留矮墙；3D 渲染将历史数据中超过层高的墙限制到层高，避免旧项目的楼层墙顶与新层高不一致。
 
 全屋页 `home-view.js` 左上角标题旁保留模型自动旋转按钮及天气预报开关，底栏连接入口只在 HA 未连接时渲染。`app.js` 在全屋模式始终挂载语音助手入口，不再依赖旧的本地语音开关；麦克风仍需用户主动按下，并非后台持续监听。
+
+桌面 Chrome 的语音入口由 `domain/microphone.js` 在每次按住时重新解析默认输入，使用同一条音轨驱动音量条和 `SpeechRecognition.start(track)`。手动选择只保存在当前页面的 ref 中。`domain/push-to-talk.js` 区分授权未完成、已启动和已结束，松开后等待最终识别结果，取消、超时或页面隐藏时释放采集。语音配置中的检测不走识别和助手调用。回归测试见 `tests/microphone.test.mjs`、`tests/voice-input.test.mjs` 和 `tests/push-to-talk.test.mjs`。
 
 设备模板编辑器可从 `/api/device-platform/devices` 选择一个仅用于设计参照的目标设备，展示实体状态与属性；该选择不写入模板或设备绑定。能力编辑器根据选中的参考实体生成 `allowedDomains`、`matchKeywords`、能力类型、数据类型和访问方式。`domain/model-template-import.js` 负责解析单独导出的模型模板 JSON 和包含内嵌模型素材的完整设备平台导出包。导入 GLB/自包含 GLTF 时，前端以 `GLTFLoader` 解析文件，`domain/model-file-parameters.js` 从场景实际几何包围盒读取宽、深、高及首个标准材质参数，覆盖编辑表单的旧尺寸和材质；无法从模型推断的摆放、缩放、锚点恢复默认值，模板 JSON 则优先保留模板显式参数。
 

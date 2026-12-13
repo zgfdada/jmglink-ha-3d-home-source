@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createPushToTalk } from "../apps/web/src/domain/push-to-talk.js";
 
+import {capture, supportsInputTrack} from "../apps/web/src/domain/microphone.js";
+
 function setup() {
   const submitted = [],
     recognitions = [],
@@ -195,7 +197,20 @@ test("实际组件：长按只发一次，旧渲染闭包中的表单连发也�
       effects.push(effect);
     },
   };
+  const opened = [];
   const window = {
+    navigator:{
+      userAgent:"Chrome/158.0.0.0",
+      mediaDevices:{
+        async enumerateDevices(){return [{kind:"audioinput",deviceId:"default"}];},
+        async getUserMedia({audio}){
+          assert.equal(audio.deviceId.exact, "default");
+          const track={readyState:"live",label:"模拟默认输入",stop(){this.readyState="ended";}};
+          opened.push(track);
+          return {getTracks:()=>[track],getAudioTracks:()=>[track]};
+        },
+      },
+    },
     setTimeout(fn, delay) {
       timers.set(fn, delay);
       return fn;
@@ -207,8 +222,10 @@ test("实际组件：长按只发一次，旧渲染闭包中的表单连发也�
       constructor() {
         recognitions.push(this);
       }
-      start() {
+      start(track) {
+        this.track=track;
         this.onstart?.();
+        this.onaudiostart?.();
       }
       stop() {}
       abort() {}
@@ -223,7 +240,7 @@ test("实际组件：长按只发一次，旧渲染闭包中的表单连发也�
     "r",
     "window",
     "document",
-    "createPushToTalk",
+    "createPushToTalk", "capture", "supportsInputTrack", "watchLevel",
     "Ue",
     "qe",
     "Re",
@@ -239,7 +256,7 @@ test("实际组件：长按只发一次，旧渲染闭包中的表单连发也�
     runtime,
     window,
     document,
-    createPushToTalk,
+    createPushToTalk, capture, supportsInputTrack, () => () => {},
     (text) => {
       requests.push(text);
       return new Promise((r) => {
@@ -284,7 +301,10 @@ test("实际组件：长按只发一次，旧渲染闭包中的表单连发也�
     pointerId: 1,
   });
   [...timers].find(([, delay]) => delay === 320)[0]();
+  await new Promise(r=>setImmediate(r));
+  assert.equal(opened.length,1);
   const r = recognitions[0];
+  assert.equal(r.track,opened[0]);
   // Focus/permission UI changes on a still-visible page must not abort speech.
   listeners.get("visibilitychange")();
   assert.equal(typeof r.onresult, "function");
@@ -336,6 +356,7 @@ test("实际组件：长按只发一次，旧渲染闭包中的表单连发也�
     pointerId: 3,
   });
   [...timers].find(([, delay]) => delay === 320)[0]();
+  await new Promise(r=>setImmediate(r));
   const pending = recognitions.at(-1),
     lateEnd = pending.onend;
   update(pending, result("不应发送"));
@@ -343,6 +364,8 @@ test("实际组件：长按只发一次，旧渲染闭包中的表单连发也�
   listeners.get("visibilitychange")();
   lateEnd();
   assert.equal(requests.length, 2);
+  assert.equal(opened.length,2);
+  assert.ok(opened.every(t=>t.readyState==='ended'));
   removeVisibilityListener();
 });
 

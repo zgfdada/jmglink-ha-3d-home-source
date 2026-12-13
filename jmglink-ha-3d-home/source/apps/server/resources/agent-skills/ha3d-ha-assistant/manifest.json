@@ -4,6 +4,7 @@
     "SKILL.md",
     "references/VoiceAssistant.js",
     "references/configuration.md",
+    "references/microphone.js",
     "references/push-to-talk.js",
     "references/voice-assistant-api.js",
     "references/voice-assistant-settings.jsx",

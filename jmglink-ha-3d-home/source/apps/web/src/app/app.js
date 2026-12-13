@@ -15,6 +15,7 @@ import { j as r, c as ue } from "../vendor/three.js";
 import ApplicationBoundary from '../components/application-boundary.jsx';
 import { a as n, c as pe, R as fe } from "../vendor/react.js";
 import "../vendor/hls.js";
+import { capture, supportsInputTrack, watchLevel } from "../domain/microphone.js";
 import { createPushToTalk } from "../domain/push-to-talk.js";
 import { playVoiceReply, stopVoiceReply } from "../domain/voice-playback.js";
 import { sendVoiceMessage } from "../domain/voice-interaction.js";
@@ -586,6 +587,9 @@ function et() {
     [isReply, setIsReply] = n.useState(false),
     [voiceMenu, setVoiceMenu] = n.useState(false),
     [voiceProvider, setVoiceProvider] = n.useState("ha"),
+    inputDevice = n.useRef("auto"),
+    inputMeter = n.useRef(null),
+    [inputName, setInputName] = n.useState(""),
     configSelection = n.useRef(null),
     spokenQuestion = n.useRef(null),
     B = n.useRef(null),
@@ -729,8 +733,20 @@ function et() {
           window.SpeechRecognition || window.webkitSpeechRecognition;
         return Recognition ? new Recognition() : null;
       },
+      openMicrophone: supportsInputTrack(window)
+        ? (signal) => capture(window.navigator.mediaDevices, inputDevice.current, signal)
+        : undefined,
+      onAudio: (stream) => {
+        setInputName(stream.getAudioTracks()[0].label || "默认麦克风");
+        return watchLevel(stream, (db) => {
+          if (inputMeter.current) inputMeter.current.value = Math.max(0, 60 + db);
+        });
+      },
       onSubmit: (text) => voiceSubmit.current(text),
-      onListening: e,
+      onListening: (active) => {
+        e(active);
+        if (!active) setInputName("");
+      },
       onStatus: (text) => { setIsReply(false); f(text); },
     });
   n.useEffect(() => {
@@ -765,6 +781,13 @@ function et() {
           },
           children: h,
         }),
+      inputName && r.jsxs("div", {
+        className: "va-recording-source",
+        children: [
+          r.jsx("span", {children: inputName}),
+          r.jsx("meter", {ref: inputMeter, min: 0, max: 60, "aria-label": "麦克风实时音量"}),
+        ],
+      }),
       r.jsxs("section", {
         className: `voice-feed ${a ? "tools-open" : ""}`,
         "aria-label": "语音助手对话",
@@ -857,6 +880,7 @@ function et() {
         ],
       }),
       r.jsx(VoiceAssistantSettings, {
+        inputDevice,
         menuOpen: voiceMenu,
         closeMenu: () => setVoiceMenu(false),
         onConfigChange: (config) => {

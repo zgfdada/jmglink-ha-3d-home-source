@@ -3,7 +3,115 @@ import "../styles/voice-assistant-settings.css";
 
 import { callVoiceAssistant as call } from "../domain/voice-assistant-api.js";
 
+import { capture, inputs, pick, stop, supportsInputTrack, watchLevel } from "../domain/microphone.js";
+
+function MicrophoneCheck({ inputDevice }) {
+  const [options, setOptions] = React.useState([]);
+  const [selected, setSelected] = React.useState(inputDevice.current);
+  const [message, setMessage] = React.useState("");
+  const [testing, setTesting] = React.useState(false);
+  const active = React.useRef(null);
+  const meter = React.useRef(null);
+
+  function finish(note) {
+    const run = active.current;
+    if (!run) return;
+    active.current = null;
+    run.abort.abort();
+    clearTimeout(run.timer);
+    run.closeMeter?.();
+    stop(run.stream);
+    if (meter.current) meter.current.value = 0;
+    setTesting(false);
+    setMessage(note || (run.peak == null
+      ? "检测结束，未获取到音量"
+      : run.peak < -60 ? "信号很弱，请检查当前输入设备"
+      : "检测结束，最高音量 " + Math.round(run.peak) + " dBFS"));
+  }
+  React.useEffect(() => {
+    let mounted = true;
+    const media = navigator.mediaDevices;
+    function refresh() {
+      media.enumerateDevices().then((items) => {
+        if (mounted) setOptions(inputs(items));
+      }).catch(() => {});
+    }
+    function onVisibility() {
+      if (document.hidden) finish("已停止检测");
+    }
+    refresh();
+    media.addEventListener("devicechange", refresh);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      mounted = false;
+      media.removeEventListener("devicechange", refresh);
+      document.removeEventListener("visibilitychange", onVisibility);
+      finish();
+    };
+  }, []);
+
+  async function check() {
+    if (active.current) return finish();
+    const run = { abort: new AbortController() };
+    active.current = run;
+    setTesting(true);
+    setMessage("正在打开麦克风，请允许使用…");
+    run.timer = setTimeout(() => finish("麦克风未就绪，请授权后再试"), 20000);
+    try {
+      const media = navigator.mediaDevices;
+      const stream = await capture(media, selected, run.abort.signal);
+      if (active.current !== run) return stop(stream);
+      run.stream = stream;
+      clearTimeout(run.timer);
+      run.timer = setTimeout(() => finish(), 10000);
+      const track = stream.getAudioTracks()[0];
+      track.onended = () => {
+        if (active.current === run) finish("麦克风已断开，请重新选择");
+      };
+      setMessage("实际输入 · " + (track.label || "默认麦克风"));
+      run.closeMeter = watchLevel(stream, (db) => {
+        run.peak = Math.max(run.peak ?? -90, db);
+        if (meter.current) meter.current.value = Math.max(0, 60 + db);
+      });
+      const devices = await media.enumerateDevices();
+      if (active.current === run) setOptions(inputs(devices));
+    } catch (error) {
+      if (active.current === run) finish(error.name === "NotAllowedError"
+        ? "麦克风访问被拒绝，请检查浏览器权限"
+        : "无法访问此设备，请检查麦克风或切回自动");
+    }
+  }
+
+  return (
+    <section className="va-input-check" aria-label="麦克风检测">
+      <label>
+        麦克风
+        <select disabled={testing} value={selected} onChange={(event) => {
+          inputDevice.current = event.target.value;
+          setSelected(event.target.value);
+          setMessage("");
+        }}>
+          <option value="auto">自动 · 跟随默认麦克风</option>
+          {!pick(options, selected) && <option value={selected} disabled>当前设备不可用</option>}
+          {options.map((device, index) => (
+            <option key={device.deviceId} value={device.deviceId}>
+              {device.label || "麦克风 " + (index + 1)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div>
+        <button type="button" onClick={check}>{testing ? "停止检测" : "检测音量 · 10 秒"}</button>
+        <meter ref={meter} min="0" max="60" aria-label="麦克风实时音量" />
+      </div>
+      {message && <p role="status">{message}</p>}
+      <small>检测只显示音量。手动选择仅本页生效，刷新后恢复自动。</small>
+    </section>
+  );
+}
+
 export function VoiceAssistantSettings({
+  inputDevice,
   menuOpen,
   closeMenu,
   onConfigChange,
@@ -128,6 +236,7 @@ export function VoiceAssistantSettings({
           <p>
             长按说话或输入文字，由所选助手理解并执行。右键麦克风图标可再次打开配置。
           </p>
+          {inputDevice && supportsInputTrack(window) && <MicrophoneCheck inputDevice={inputDevice} />}
           {!config ? (
             <p>配置加载失败，请关闭后重试。</p>
           ) : (
@@ -187,7 +296,7 @@ export function VoiceAssistantSettings({
                         type="url"
                         required
                         value={config.hermes.baseUrl}
-                        placeholder="http://192.168.31.220:8645"
+                        placeholder="http://hermes.example.com:8645"
                         onChange={(e) => editHermes("baseUrl", e.target.value)}
                       />
                     </label>

@@ -15,7 +15,7 @@ def build(name):
     files["references/configuration.md"] = (ROOT / "docs/语音助手配置.md").read_bytes()
     for path, target in [("apps/server/src/voice-assistant/VoiceAssistant.js", "references/VoiceAssistant.js"), ("apps/web/src/domain/push-to-talk.js", "references/push-to-talk.js")]:
         files[target] = (SOURCE / path).read_bytes()
-    for filename in ("voice-interaction.js", "voice-playback.js", "voice-assistant-api.js"):
+    for filename in ("microphone.js", "voice-interaction.js", "voice-playback.js", "voice-assistant-api.js"):
         files["references/" + filename] = (SOURCE / "apps/web/src/domain" / filename).read_bytes()
     for filename in ("voice-clarification.jsx", "voice-assistant-settings.jsx"):
         files["references/" + filename] = (SOURCE / "apps/web/src/app" / filename).read_bytes()

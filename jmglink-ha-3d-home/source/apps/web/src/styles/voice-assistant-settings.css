@@ -137,3 +137,31 @@
 .voice-clarification label { flex:1; min-width:0; }
 .voice-clarification input { display:block; box-sizing:border-box; width:100%; margin-top:5px; background:#18293a; color:white; border:1px solid #819bb5; border-radius:6px; padding:9px; }
 .voice-clarification small { color:#c6d4e3; }
+
+.va-input-check {
+  border-bottom: 1px solid #a9bfd040;
+  padding-bottom: 14px;
+}
+.va-input-check > div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.va-input-check button { flex-shrink: 0; }
+.va-input-check meter, .va-recording-source meter {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 14px;
+}
+.va-input-check p { margin: 8px 0; }
+.va-recording-source {
+  box-sizing: border-box;
+  width: min(260px, calc(100vw - 48px));
+  padding: 8px 12px;
+  background: rgba(30, 44, 64, .9);
+  color: #fff;
+  border-radius: 12px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
