@@ -18,6 +18,8 @@
 
 从 Beta 17（0.1.5.48.18）升级后请刷新网页。首次使用请允许麦克风权限。请通过 HTTPS 或本机 localhost、127.0.0.1 访问。其他浏览器仍使用原有语音识别方式。
 
+[源码 CI](https://github.com/zgfdada/jmglink-ha-3d-home-source/actions/runs/49051567477) 用时 2 分 43 秒，[安装文档修正后复验](https://github.com/zgfdada/jmglink-ha-3d-home-source/actions/runs/49051855329) 用时 1 分 58 秒，[双架构发布](https://github.com/zgfdada/jmglink-ha-3d-home-source/actions/runs/49052136794) 用时 4 分 03 秒。三项均首次通过，累计用时 8 分 44 秒，端到端用时 10 分 33 秒。[查看 Beta 18 发布页](https://github.com/zgfdada/jmglink-ha-3d-home-custom/releases/tag/v0.1.5.48.19)
+
 ## 0.1.5.48.18 · Beta 17 预发布 · 2026-12-12
 
 ### 新增
