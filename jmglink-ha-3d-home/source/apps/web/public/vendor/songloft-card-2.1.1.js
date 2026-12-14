@@ -106,6 +106,7 @@ class SongloftCard extends HTMLElement {
       playlists: a.songloft_playlists,
       queue: a.songloft_play_queue,
       currentIndex: a.songloft_current_index,
+      stage: a.songloft_stage, subject: a.songloft_subject,
       results: a.search_results,
     });
   }
@@ -228,8 +229,8 @@ class SongloftCard extends HTMLElement {
         ${this._error ? `<p role="alert" style="padding:10px;color:var(--error-color,#c33)">${this._esc(this._error)}</p>` : ""}
         <main>
           <section class="player">
-            <div class="art">${picture ? `<img src="${this._esc(picture)}" alt="${this._esc(title)}">` : '<ha-icon icon="mdi:music-note"></ha-icon>'}</div>
-            <div class="meta"><div class="song-title">${this._esc(title)}</div><div class="artist">${this._esc(artist)}</div></div>
+            <div class="art">${a.songloft_stage ? `<div class="waiting" role="status" aria-live="polite"><div class="press">SONGLOFT</div><div class="vinyl" aria-hidden="true"><div class="wave"><i></i><i></i><i></i><i></i><i></i></div></div><div class="phase">${this._esc(a.songloft_stage)}</div></div>` : picture ? `<img src="${this._esc(picture)}" alt="${this._esc(title)}">` : '<ha-icon icon="mdi:music-note"></ha-icon>'}</div>
+            <div class="meta"><div class="song-title">${this._esc(a.songloft_stage ? a.songloft_subject || "音乐请求" : title)}</div><div class="artist">${this._esc(a.songloft_stage ? "Songloft · 处理中" : artist)}</div></div>
             <div class="progress">
               <input id="sl-seek" type="range" min="0" max="${Number.isFinite(duration) && duration > 0 ? duration : 1}" value="${this._position()}" ${this._has(FEATURES.SEEK) && !unavailable ? "" : "disabled"} aria-label="播放进度">
               <div class="times"><span id="sl-current-time">${this._formatTime(this._position())}</span><span>${this._formatTime(duration)}</span></div>
@@ -320,7 +321,16 @@ class SongloftCard extends HTMLElement {
     ha-card.songloft{position:relative;overflow:hidden;color:var(--primary-text-color)}.ambient{position:absolute;inset:-40% 45% 55% -20%;background:radial-gradient(circle,var(--sl-accent),transparent 68%);filter:blur(60px);opacity:.13;pointer-events:none}
     header{position:relative;display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--divider-color)}.brand{display:flex;align-items:center;gap:7px;font-weight:500}.brand ha-icon{color:var(--sl-accent)}.device{display:flex;align-items:center;margin-left:auto;color:var(--secondary-text-color);font-size:12px}.device>span{width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--sl-accent)}
     button{font:inherit;color:inherit;cursor:pointer}button:disabled{opacity:.35;cursor:not-allowed}.icon{display:inline-grid;place-items:center;width:42px;height:42px;border:0;border-radius:50%;background:transparent}.icon:hover{background:var(--secondary-background-color)}.icon.primary{width:52px;height:52px;background:var(--sl-accent);color:var(--text-primary-color,#fff)}
-    main{position:relative;display:grid;grid-template-columns:minmax(250px,340px) minmax(0,1fr)}.player{padding:21px;border-right:1px solid var(--divider-color)}.art{display:grid;place-items:center;width:min(100%,296px);aspect-ratio:1;margin:auto;overflow:hidden;border-radius:17px;background:var(--secondary-background-color);color:var(--sl-accent)}.art img{width:100%;height:100%;object-fit:cover}.art>ha-icon{width:35%;height:35%}
+    main{position:relative;display:grid;grid-template-columns:minmax(250px,340px) minmax(0,1fr)}.player{padding:21px;border-right:1px solid var(--divider-color)}
+    .waiting{position:absolute;inset:0;display:grid;grid-template-rows:17% 62% 21%;place-items:center;color:#fff;background:radial-gradient(ellipse at 93% 0%,#764832,transparent 58%),radial-gradient(ellipse at 2% 92%,#174b54,transparent 62%),#14192b;container-type:inline-size}
+    .press{font:600 10px system-ui;letter-spacing:.33em;color:#ffe1b9}
+    .vinyl{width:60%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;box-shadow:0 10px 24px #0007,0 0 0 1px #ffffff38,0 0 0 7px #ffffff09;background:repeating-radial-gradient(circle,#fff1 0 1px,transparent 1px 4px),conic-gradient(from 25deg,#11131d,#454958 12%,#101420 26%,#171823 46%,#505463 62%,#11131d 76%)}
+    .wave{display:flex;align-items:center;justify-content:center;gap:6%;width:44%;aspect-ratio:1;border-radius:50%;background:linear-gradient(145deg,#ffd784,#f67732);box-shadow:0 0 0 4px #10121e}
+    .wave i{width:6%;height:22%;background:#291d23;border-radius:8px;animation:beat 1s ease-in-out infinite alternate}
+    .wave i:nth-child(even){height:39%;animation-delay:-.6s}.wave i:nth-child(3){height:58%;animation-delay:-.3s}
+    @keyframes beat{to{transform:scaleY(.38)}}@media(prefers-reduced-motion:reduce){.wave i{animation:none}}
+    .phase{font:500 clamp(12px,5cqi,16px)/1.4 system-ui;letter-spacing:.04em}
+    .art{position:relative;display:grid;place-items:center;width:min(100%,296px);aspect-ratio:1;margin:auto;overflow:hidden;border-radius:17px;background:var(--secondary-background-color);color:var(--sl-accent)}.art img{width:100%;height:100%;object-fit:cover}.art>ha-icon{width:35%;height:35%}
     .meta{text-align:center;margin-top:15px}.song-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:18px;font-weight:500}.artist{margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--secondary-text-color);font-size:13px}.progress{margin-top:13px}input[type=range]{width:100%;accent-color:var(--sl-accent)}.times{display:flex;justify-content:space-between;color:var(--secondary-text-color);font-size:11px;font-variant-numeric:tabular-nums}.transport{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:10px}
     .settings{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;margin-top:13px}.setting{display:flex;align-items:center;gap:7px;min-width:0;min-height:43px;padding:7px 9px;border:1px solid var(--divider-color);border-radius:11px;background:var(--secondary-background-color)}.setting ha-icon{width:19px;height:19px;color:var(--secondary-text-color)}.setting input{min-width:0}.setting>span:last-child{font-size:12px;white-space:nowrap}.mode{width:100%;text-align:left}.mode span{overflow:hidden;text-overflow:ellipsis}
     .content{min-width:0;padding:16px}.content nav{display:flex;gap:3px;padding:3px;border-radius:10px;background:var(--secondary-background-color)}.content nav button{flex:1;min-height:36px;border:0;border-radius:8px;background:transparent;color:var(--secondary-text-color)}.content nav button[aria-selected=true]{background:var(--card-background-color);color:var(--primary-text-color);box-shadow:var(--ha-card-box-shadow)}
