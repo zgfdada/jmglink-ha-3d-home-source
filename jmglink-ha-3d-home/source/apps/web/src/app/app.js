@@ -17,6 +17,7 @@ import { a as n, c as pe, R as fe } from "../vendor/react.js";
 import "../vendor/hls.js";
 import { capture, supportsInputTrack, watchLevel } from "../domain/microphone.js";
 import { createPushToTalk } from "../domain/push-to-talk.js";
+import { createGatewayRecording } from "../domain/gateway-recording.js";
 import { playVoiceReply, stopVoiceReply } from "../domain/voice-playback.js";
 import { sendVoiceMessage } from "../domain/voice-interaction.js";
 import { VoiceClarification } from "./voice-clarification.jsx";
@@ -462,10 +463,11 @@ function De(t) {
     }
 }
 let voiceClientSessionId;
-async function Ue(text, pipelineId, onInteraction) {
+async function Ue(input, pipelineId, onInteraction, onTranscript) {
   if (!voiceClientSessionId) voiceClientSessionId = crypto.randomUUID();
-  return sendVoiceMessage({ text, pipelineId, clientSessionId: voiceClientSessionId,
-    requestId: crypto.randomUUID() }, onInteraction);
+  const content = typeof input === "string" ? { text: input } : { audio: input };
+  return sendVoiceMessage({ ...content, pipelineId, clientSessionId: voiceClientSessionId,
+    requestId: crypto.randomUUID() }, onInteraction, undefined, undefined, { onTranscript });
 }
 
 async function jt(t) {
@@ -696,10 +698,16 @@ function et() {
     o && o.scrollTo({ top: o.scrollHeight, behavior: "smooth" });
   }, [l]);
   const G = async (o) => {
-      const p = o.trim();
+      const recording = typeof o !== "string";
+      const p = recording ? o : o.trim();
+      if (recording && configSelection.current?.provider !== "hermes") {
+        f("语音助手已变更，录音没有发送，请重新录音");
+        return;
+      }
       if (!(!p || requestBusy.current || k.current.busy)) {
         requestBusy.current = true;
-        (g(""), H("user", p), i(!0), setIsReply(false), setClarification(null), f("助手正在处理…"));
+        if (!recording) { g(""); H("user", p); }
+        (i(!0), setIsReply(false), setClarification(null), f(recording ? "网关正在转写语音…" : "助手正在处理…"));
         try {
           const b = await Ue(p, S, (prompt, warning) => {
             if (prompt !== undefined) setClarification(prompt);
@@ -708,7 +716,7 @@ function et() {
               playVoiceReply(prompt.question + (prompt.choices.length ? "。可选：" + prompt.choices.join("；") : ""), configSelection.current?.playback);
             }
             f(prompt ? "助手正在等待你的回答" : warning || "助手正在处理…");
-          });
+          }, recording ? (transcript) => H("user", transcript) : undefined);
           (setReplyVersion((value) => value + 1), setIsReply(true), f(b), playVoiceReply(b, configSelection.current?.playback));
         } catch (b) {
           const E = b instanceof Error ? b.message : "助手请求失败";
@@ -726,29 +734,50 @@ function et() {
     D = w.find((o) => o.id === S),
     de = t ? "listening" : s ? "waiting" : "";
   voiceSubmit.current = G;
-  if (!k.current)
-    k.current = createPushToTalk({
-      createRecognition: () => {
-        const Recognition =
-          window.SpeechRecognition || window.webkitSpeechRecognition;
-        return Recognition ? new Recognition() : null;
-      },
-      openMicrophone: supportsInputTrack(window)
-        ? (signal) => capture(window.navigator.mediaDevices, inputDevice.current, signal)
-        : undefined,
+  if (!k.current) {
+    let active;
+    const openMicrophone = (signal) =>
+      capture(window.navigator.mediaDevices, inputDevice.current, signal);
+    const callbacks = {
       onAudio: (stream) => {
         setInputName(stream.getAudioTracks()[0].label || "默认麦克风");
         return watchLevel(stream, (db) => {
           if (inputMeter.current) inputMeter.current.value = Math.max(0, 60 + db);
         });
       },
-      onSubmit: (text) => voiceSubmit.current(text),
+      onSubmit: (input) => voiceSubmit.current(input),
       onListening: (active) => {
         e(active);
         if (!active) setInputName("");
       },
       onStatus: (text) => { setIsReply(false); f(text); },
-    });
+    };
+    k.current = {
+      get busy() { return !!active?.busy; },
+      start() {
+        if (active?.busy) return false;
+        const provider = configSelection.current?.provider;
+        if (provider === "hermes") {
+          active = createGatewayRecording({ ...callbacks, openMicrophone });
+        } else if (provider === "ha") {
+          active = createPushToTalk({
+            ...callbacks,
+            createRecognition: () => {
+              const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+              return Recognition ? new Recognition() : null;
+            },
+            openMicrophone: supportsInputTrack(window) ? openMicrophone : undefined,
+          });
+        } else {
+          callbacks.onStatus("语音助手配置尚未就绪，请稍后重试");
+          return false;
+        }
+        return active.start();
+      },
+      release() { active?.release(); },
+      cancel() { active?.cancel(); },
+    };
+  }
   n.useEffect(() => {
     // Microphone permission prompts can blur a visible page. They must not
     // cancel the press before the user has a chance to start speaking.
@@ -884,6 +913,8 @@ function et() {
         menuOpen: voiceMenu,
         closeMenu: () => setVoiceMenu(false),
         onConfigChange: (config) => {
+          if (configSelection.current?.provider !== config.provider && k.current?.busy)
+            cancelVoice();
           configSelection.current = config;
           setVoiceProvider(config.provider);
           A(config.pipelineId || "");

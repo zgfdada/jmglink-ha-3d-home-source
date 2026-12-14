@@ -1,5 +1,5 @@
-// Songloft 2.1.1: synchronized with Hass-Frontend-Cards/songloft-card; includes sandbox search and lyric scrolling fixes.
-const CARD_VERSION = "2.1.1";
+// Songloft 2.1.2: preserve the original sidebar controls and Chinese input.
+const CARD_VERSION = "2.1.2";
 
 const FEATURES = {
   PAUSE: 1, SEEK: 2, VOLUME_SET: 4, VOLUME_MUTE: 8,
@@ -35,6 +35,13 @@ class SongloftCard extends HTMLElement {
     this._frame = 0;
     this._lastFrameAt = 0;
     this._renderedSignature = "";
+    this._imeInput = null;
+    this._imeRefresh = false;
+    this.shadowRoot.addEventListener("compositionstart", ({ target }) => {
+      if (target.id === "sl-search" || target.id === "sl-playlist-search") this._imeInput = target;
+    });
+    this.shadowRoot.addEventListener("compositionend", (event) => this._finishInput(event.target));
+    this.shadowRoot.addEventListener("focusout", (event) => this._finishInput(event.target));
     for (const type of ["click", "input", "change", "submit", "keydown"]) {
       this.shadowRoot.addEventListener(type, (event) => this[`_on${type[0].toUpperCase()}${type.slice(1)}`](event));
     }
@@ -67,7 +74,12 @@ class SongloftCard extends HTMLElement {
   }
 
   connectedCallback() { this._startLoop(); this._render(); }
-  disconnectedCallback() { cancelAnimationFrame(this._frame); this._frame = 0; }
+  disconnectedCallback() {
+    this._imeInput = null;
+    this._imeRefresh = false;
+    cancelAnimationFrame(this._frame);
+    this._frame = 0;
+  }
   getCardSize() { return this._expanded ? 9 : 2; }
   _entity() { return this._hass?.states?.[this._config?.entity]; }
   _has(feature) { return Boolean(Number(this._entity()?.attributes?.supported_features || 0) & feature); }
@@ -178,6 +190,11 @@ class SongloftCard extends HTMLElement {
 
   _render() {
     if (!this._config || !this.shadowRoot) return;
+    // Replacing a composing input cancels the IME even when focus is restored.
+    if (this._imeInput) {
+      this._imeRefresh = true;
+      return;
+    }
     const focus = this._captureFocus();
     const entity = this._entity();
     if (!entity) {
@@ -336,11 +353,42 @@ class SongloftCard extends HTMLElement {
     if (services[action]) this._call(action, "media_player", services[action], {});
   }
 
+  _finishInput(input) {
+    if (input !== this._imeInput) return;
+    this._imeInput = null;
+    this._acceptSearchText(input);
+    if (this._imeRefresh) {
+      this._imeRefresh = false;
+      // Some IMEs dispatch the final input after compositionend.
+      requestAnimationFrame(() => {
+        if (this.isConnected !== false) this._render();
+      });
+    }
+  }
+
+  _acceptSearchText(input) {
+    if (input.id === "sl-search") {
+      this._query = input.value;
+      return;
+    }
+    if (this._playlistQuery === input.value) return;
+    this._playlistQuery = input.value;
+    const list = this.shadowRoot.querySelector(".playlist-search")?.nextElementSibling;
+    if (!list) return;
+    const entity = this._entity();
+    const rows = entity?.attributes?.songloft_playlists;
+    const items = this._filterPlaylists(Array.isArray(rows) ? rows : [], this._playlistQuery);
+    const unavailable = !entity || ["unknown", "unavailable"].includes(entity.state);
+    list.outerHTML = this._resultList(items, "playlist", unavailable);
+  }
+
   _onInput(event) {
     if (event.target.id === "sl-seek") { this._draggingSeek = true; this.shadowRoot.querySelector("#sl-current-time").textContent = this._formatTime(Number(event.target.value)); }
     if (event.target.id === "sl-volume") { this._draggingVolume = true; this.shadowRoot.querySelector("#sl-volume-value").textContent = `${Math.round(Number(event.target.value) * 100)}%`; }
-    if (event.target.id === "sl-search") this._query = event.target.value;
-    if (event.target.id === "sl-playlist-search") { this._playlistQuery = event.target.value; this._render(); const input = this.shadowRoot.querySelector("#sl-playlist-search"); input?.focus(); input?.setSelectionRange(this._playlistQuery.length, this._playlistQuery.length); }
+    if (event.target.id === "sl-search" || event.target.id === "sl-playlist-search") {
+      if (event.isComposing) this._imeInput = event.target;
+      if (event.target !== this._imeInput) this._acceptSearchText(event.target);
+    }
   }
   _onChange(event) {
     if (event.target.id === "sl-seek") { this._draggingSeek = false; this._call("seek", "media_player", "media_seek", { seek_position: Number(event.target.value) }); }
@@ -352,7 +400,7 @@ class SongloftCard extends HTMLElement {
     this._render();
   }
   _onKeydown(event) {
-    if (event.target.id === "sl-search" && event.key === "Enter" && !event.isComposing) { event.preventDefault(); this._search(); }
+    if (event.target.id === "sl-search" && event.key === "Enter" && !event.isComposing && event.keyCode !== 229 && !this._imeInput) { event.preventDefault(); this._search(); }
   }
   _onSubmit(event) {
     if (!event.target.matches(".search")) return; event.preventDefault();

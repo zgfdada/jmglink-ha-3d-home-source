@@ -285,6 +285,7 @@ test("实际组件：长按只发一次，旧渲染闭包中的表单连发也�
     }
   }
   let tree = draw();
+  find(tree, (n) => !!n.props?.onConfigChange).props.onConfigChange({ provider: "ha" });
   const removeVisibilityListener = effects.at(-1)();
   const button = find(tree, (n) => n.props?.className?.startsWith("voice-fab"));
   assert.equal(button.props.onPointerLeave, undefined);

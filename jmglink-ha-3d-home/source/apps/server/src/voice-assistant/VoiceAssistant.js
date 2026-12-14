@@ -1,6 +1,11 @@
 import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+
+const AUDIO_LIMIT = 2 * 1024 * 1024;
+const BASE64_LIMIT = 4 * Math.ceil(AUDIO_LIMIT / 3);
+const TOO_LARGE = "录音超过 2 MiB，请缩短后重录";
+const AUDIO_FORMATS = new Set(["webm", "ogg", "mp4", "wav"]);
 
 const defaults = () => ({
   provider: "ha",
@@ -15,6 +20,28 @@ const defaults = () => ({
 });
 const problem = (message, statusCode = 400) =>
   Object.assign(new Error(message), { statusCode });
+
+// Keep only a digest in the idempotency cache, never a copy of the recording.
+function fingerprintOf({ text, audio, pipelineId }, provider) {
+  if ((text === undefined) === (audio === undefined))
+    throw problem("请提交一条文字或一段录音");
+  const hash = createHash("sha256");
+  if (audio === undefined) {
+    if (typeof text !== "string" || !text.trim() || text.length > 2000)
+      throw problem("请输入 1 到 2000 个字符");
+    return hash.update(JSON.stringify(["text", pipelineId, text])).digest("hex");
+  }
+  if (provider !== "hermes") throw problem("录音转写需要选择 Hermes 助手", 422);
+  if (!audio || typeof audio !== "object" || Array.isArray(audio) || Object.keys(audio).length !== 2 ||
+      !AUDIO_FORMATS.has(audio.format) || typeof audio.data !== "string")
+    throw problem("录音格式无效，请重新录音", 422);
+  if (audio.data.length > BASE64_LIMIT) throw problem(TOO_LARGE, 413);
+  const bytes = Buffer.from(audio.data, "base64");
+  if (bytes.length > AUDIO_LIMIT) throw problem(TOO_LARGE, 413);
+  if (!bytes.length || bytes.toString("base64") !== audio.data)
+    throw problem("录音为空或编码无效，请重新录音", 422);
+  return hash.update(JSON.stringify(["audio", pipelineId, audio.format])).update(bytes).digest("hex");
+}
 function normalize(input, previous = defaults()) {
   const hermes = { ...previous.hermes, ...input.hermes };
   if (input.hermes?.apiKey === "" || input.hermes?.apiKey === undefined)
@@ -104,7 +131,7 @@ export class VoiceAssistant {
     this.writes = operation.catch(() => {});
     return operation;
   }
-  async hermesFetch(config, suffix, options = {}) {
+  async hermesFetch(config, suffix, options = {}, audio = false) {
     try {
       const response = await this.fetch(
         config.hermes.baseUrl + "/v1/" + suffix,
@@ -120,6 +147,14 @@ export class VoiceAssistant {
         },
       );
       if (!response.ok) {
+        // A poll can arrive before the gateway has registered the transcription.
+        if (audio && response.status === 404 && suffix.startsWith("requests/") && !options.method)
+          return response;
+        if (audio && suffix === "chat/completions") {
+          if (response.status === 413) throw problem(TOO_LARGE, 413);
+          if (response.status === 422)
+            throw problem("网关未能转写这段录音，请重新说一遍或改用文字", 422);
+        }
         const message =
           response.status === 401 || response.status === 403
             ? "Hermes 网关鉴权失败，请检查访问密钥"
@@ -174,8 +209,8 @@ export class VoiceAssistant {
         .slice(0, 50),
     };
   }
-  async message(input) {
-    const fingerprint = JSON.stringify([input.text, input.pipelineId]);
+  #submit(input) {
+    const fingerprint = fingerprintOf(input, this.config.provider);
     const key = input.clientSessionId + ":" + input.requestId;
     for (const [id, entry] of this.requests)
       if (entry.expires < Date.now() && !entry.pending)
@@ -184,7 +219,7 @@ export class VoiceAssistant {
     if (cached) {
       if (cached.fingerprint !== fingerprint)
         throw problem("请求编号重复，请刷新会话后重试", 409);
-      return cached.promise;
+      return cached;
     }
     if (this.requests.size >= 256)
       throw problem("助手请求过多，请稍后再试", 429);
@@ -201,7 +236,7 @@ export class VoiceAssistant {
     }
     if (session.busy) throw problem("助手正在处理上一条指令，请等待回复", 409);
     session.busy = true;
-    const entry = { fingerprint, pending: true, config, expires: Date.now() + 600000 };
+    const entry = { fingerprint, audio: Boolean(input.audio), pending: true, config, expires: Date.now() + 600000 };
     this.requests.set(key, entry);
     entry.promise = this.execute(config, session, input).then((result) => {
       entry.result = result;
@@ -215,17 +250,16 @@ export class VoiceAssistant {
       entry.pending = false;
       entry.expires = Date.now() + 600000;
     });
-    return entry.promise;
+    return entry;
+  }
+  async message(input) {
+    return this.#submit(input).promise;
   }
   async start(input) {
-    const execution = this.message(input);
+    const entry = this.#submit(input);
     // Keep execution owned by the server, independent of the HTTP connection.
     // Attach rejection handling immediately; errors are read through progress.
-    execution.catch(() => {});
-    const entry = this.requests.get(input.clientSessionId + ":" + input.requestId);
-    if (!entry) return await execution;
-    // A duplicate ID with different content must still be rejected by message().
-    if (entry.fingerprint !== JSON.stringify([input.text, input.pipelineId])) return await execution;
+    entry.promise.catch(() => {});
     return { state: "accepted", requestId: input.requestId };
   }
   async interaction(input, answer = false) {
@@ -244,7 +278,8 @@ export class VoiceAssistant {
       ...(answer ? { method: "POST",
         body: JSON.stringify({ clarificationId: input.clarificationId, answer: input.answer }),
       } : {}),
-    });
+    }, entry.audio);
+    if (response.status === 404) return { state: "running", clarification: null };
     const data = await response.json();
     if (answer) return { ok: data.ok === true };
     const prompt = data.clarification;
@@ -292,12 +327,14 @@ export class VoiceAssistant {
       method: "POST",
       body: JSON.stringify({
         model: config.hermes.model,
-        messages: [{ role: "user", content: input.text }],
+        messages: [{ role: "user", content: input.audio
+          ? [{ type: "input_audio", input_audio: { data: input.audio.data, format: input.audio.format } }]
+          : input.text }],
         stream: false,
         request_id: input.requestId,
         execution_timeout: config.hermes.timeoutSeconds,
       }),
-    });
+    }, Boolean(input.audio));
     let result;
     try {
       result = await response.json();
@@ -307,7 +344,8 @@ export class VoiceAssistant {
     const text = result.choices?.[0]?.message?.content;
     if (typeof text !== "string" || !text.trim())
       throw problem("Hermes 未返回文本回复，请先检查设备状态", 502);
-    return { provider: "hermes", text: text.trim() };
+    const transcript = input.audio && typeof result.transcript === "string" && result.transcript.trim();
+    return { provider: "hermes", text: text.trim(), ...(transcript ? { transcript } : {}) };
   }
 }
 
@@ -404,14 +442,21 @@ export async function registerVoiceAssistantRoutes(app, assistant) {
   for (const action of ["message", "start"]) app.post(
     "/api/voice-assistant/" + action,
     {
-      preHandler: sameOrigin,
+      onRequest: sameOrigin,
+      bodyLimit: BASE64_LIMIT + 16384,
+      errorHandler(error, _request, reply) {
+        if (error.statusCode === 413) return reply.code(413).send({ error: TOO_LARGE });
+        throw error;
+      },
       schema: {
         body: {
           type: "object",
           additionalProperties: false,
-          required: ["text", "clientSessionId", "requestId"],
+          required: ["clientSessionId", "requestId"],
           properties: {
             text: { type: "string", minLength: 1, maxLength: 2000 },
+            // Validate the uncoerced inner fields, including canonical Base64, in fingerprintOf.
+            audio: {},
             pipelineId: string(128),
             clientSessionId: {
               type: "string",
@@ -423,7 +468,7 @@ export async function registerVoiceAssistantRoutes(app, assistant) {
       },
     },
     run((request) =>
-      assistant[action]({ ...request.body, text: request.body.text.trim() }),
+      assistant[action]({ ...request.body, text: request.body.text?.trim() }),
     ),
   );
 }

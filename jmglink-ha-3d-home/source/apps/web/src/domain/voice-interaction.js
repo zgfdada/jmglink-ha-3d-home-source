@@ -1,6 +1,6 @@
 // Submit once. Only short, read-only progress requests may be retried.
 export async function sendVoiceMessage(payload, onInteraction, fetchImpl = fetch, delay = 800, {
-  timeoutMs = 30 * 60 * 1000, requestTimeoutMs = 10000, now = Date.now,
+  timeoutMs = 30 * 60 * 1000, requestTimeoutMs = 10000, now = Date.now, onTranscript,
 } = {}) {
   const deadline = now() + timeoutMs;
   const identity = { clientSessionId: payload.clientSessionId, requestId: payload.requestId };
@@ -21,7 +21,7 @@ export async function sendVoiceMessage(payload, onInteraction, fetchImpl = fetch
       acknowledged = true;
     } catch (error) {
       // A broken response is ambiguous: recover the same ID, never re-submit.
-      if ([400, 401, 403, 404, 409, 429].includes(error.status)) throw error;
+      if ([400, 401, 403, 404, 409, 413, 415, 422, 429].includes(error.status)) throw error;
       onInteraction?.(undefined, "提交响应中断，正在查询原任务；请勿重复发送指令");
     }
     while (now() < deadline) {
@@ -38,8 +38,11 @@ export async function sendVoiceMessage(payload, onInteraction, fetchImpl = fetch
         continue;
       }
       if (state.state === "failed") throw new Error(state.error || "助手执行结果未知，请查看 Telegram 和设备状态");
-      if (state.state === "completed" && state.result)
+      if (state.state === "completed" && state.result) {
+        if (payload.audio && typeof state.result.transcript === "string" && state.result.transcript.trim())
+          onTranscript?.(state.result.transcript.trim());
         return state.result.text || "助手未返回可显示的文本";
+      }
       onInteraction?.(state.clarification ? {
         ...state.clarification,
         answer: (answer) => post("answer", { ...identity, clarificationId: state.clarification.id, answer }),

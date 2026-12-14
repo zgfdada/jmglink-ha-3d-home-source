@@ -342,7 +342,11 @@ N8 的 `/api/device-platform/projects/:id/diagnostics` 只读返回能力状态�
 
 全屋页 `home-view.js` 左上角标题旁保留模型自动旋转按钮及天气预报开关，底栏连接入口只在 HA 未连接时渲染。`app.js` 在全屋模式始终挂载语音助手入口，不再依赖旧的本地语音开关；麦克风仍需用户主动按下，并非后台持续监听。
 
-桌面 Chrome 的语音入口由 `domain/microphone.js` 在每次按住时重新解析默认输入，使用同一条音轨驱动音量条和 `SpeechRecognition.start(track)`。手动选择只保存在当前页面的 ref 中。`domain/push-to-talk.js` 区分授权未完成、已启动和已结束，松开后等待最终识别结果，取消、超时或页面隐藏时释放采集。语音配置中的检测不走识别和助手调用。回归测试见 `tests/microphone.test.mjs`、`tests/voice-input.test.mjs` 和 `tests/push-to-talk.test.mjs`。
+桌面 Chrome 每次按住麦克风时，`domain/microphone.js` 会重新获取默认输入。手动选择只对当前页面生效。语音配置中的音量检测只在本机运行。HA 助手继续使用 `domain/push-to-talk.js`，浏览器支持音轨输入时，音量条和 `SpeechRecognition.start(track)` 共用同一条音轨。识别启动后松手会等待最终文字，取消、超时或页面隐藏时释放麦克风。回归测试见 `tests/microphone.test.mjs`、`tests/voice-input.test.mjs` 和 `tests/push-to-talk.test.mjs`。
+
+**未发布 · Hermes 录音转发**　`domain/gateway-recording.js` 使用 `MediaRecorder` 录音，松手后最多保留 420 ms 尾音，单段含尾音最长 30 秒，原始音频上限为 2 MiB。浏览器通过原有的 `POST /api/voice-assistant/start` 提交 `audio` 或 `text`，两者互斥。`audio.data` 是纯 Base64，`audio.format` 支持 `webm`、`ogg`、`mp4`、`wav`。
+
+3DHome 后端的 `VoiceAssistant.js` 复用已有鉴权，通过 `POST /v1/chat/completions` 将录音作为用户消息中的 `input_audio` 转发给智家网关。网关负责转写，在响应顶层返回 `transcript`，回复正文放在 `choices[0].message.content` 中。前端按原请求编号查询任务，通过 `result.transcript` 显示转写文字。回归测试见 `tests/gateway-recording.test.mjs` 和 `tests/voice-gateway-audio.test.mjs`。
 
 设备模板编辑器可从 `/api/device-platform/devices` 选择一个仅用于设计参照的目标设备，展示实体状态与属性；该选择不写入模板或设备绑定。能力编辑器根据选中的参考实体生成 `allowedDomains`、`matchKeywords`、能力类型、数据类型和访问方式。`domain/model-template-import.js` 负责解析单独导出的模型模板 JSON 和包含内嵌模型素材的完整设备平台导出包。导入 GLB/自包含 GLTF 时，前端以 `GLTFLoader` 解析文件，`domain/model-file-parameters.js` 从场景实际几何包围盒读取宽、深、高及首个标准材质参数，覆盖编辑表单的旧尺寸和材质；无法从模型推断的摆放、缩放、锚点恢复默认值，模板 JSON 则优先保留模板显式参数。
 
