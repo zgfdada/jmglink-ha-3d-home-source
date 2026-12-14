@@ -24,6 +24,8 @@
 
 升级前先保留 Add-on 或 Docker 数据备份。完整备份文件不加密；脱敏备份仍包含真实户型、实体绑定和自定义内容，不等于可直接公开。详情见 [数据备份与升级](https://github.com/zgfdada/jmglink-ha-3d-home-custom/blob/main/docs/wiki/数据备份与升级.md)。
 
+[源码 CI](https://github.com/zgfdada/jmglink-ha-3d-home-source/actions/runs/49360835580) 用时 2 分 50 秒，[双架构发布](https://github.com/zgfdada/jmglink-ha-3d-home-source/actions/runs/49361530600) 用时 3 分 49 秒；从源码 CI 开始到发布流程完成用时 7 分 08 秒。[稳定版下载](https://github.com/zgfdada/jmglink-ha-3d-home-custom/releases/tag/v0.1.5-custom.49)。
+
 ## 0.1.5.48.19 · Beta 18 预发布 · 2026-12-13
 
 ### 新增
