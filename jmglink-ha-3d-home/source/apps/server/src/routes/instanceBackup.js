@@ -1,6 +1,6 @@
 import { deduplicateInstanceModels, rewriteImportedModelUrls } from "../device-platform/model-catalog.js";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, rename, rm } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -10,16 +10,20 @@ import { SIDEBAR_OVERVIEW_ID } from "../../../../packages/schema/src/sidebar-flo
 import { validateFloorplanProject } from "@ha3d/schema";
 import { normalizeMotionLibraryPackage } from "../../../../packages/schema/src/motion-library.js";
 import { readInstanceJson, INSTANCE_BODY_LIMIT } from "./instanceJson.js";
+import { makeInstanceAssetStage, stagedModelAsset } from "../device-platform/instanceAssets.js";
+
+import { portablePreferences } from '../../../../packages/schema/src/instance-preferences.js';
 
 const bad = (message) => Object.assign(Error(message), { statusCode: 400 });
 export function validateInstanceBackup(value) {
   if (
     value?.format !== "ha3d-instance-backup" ||
-    value.version !== 1 ||
+    ![1, 2].includes(value.version) ||
     !Array.isArray(value.projects) ||
     !value.projects.length
   )
     throw bad("完整实例备份格式不正确");
+  if (value.version === 2 && !["redacted", "full"].includes(value.mode)) throw bad("Invalid backup mode");
   const ids = new Set();
   const projects = value.projects.map((raw) => {
     const check = validateFloorplanProject(raw);
@@ -55,8 +59,7 @@ export function validateInstanceBackup(value) {
       !(value.devicePlatform.assets || []).some(
         (a) =>
           a.modelTemplateId === model.id &&
-          typeof a.dataBase64 === "string" &&
-          a.dataBase64.length,
+          (stagedModelAsset(a) || (typeof a.dataBase64 === "string" && a.dataBase64.length)),
       )
     )
       throw bad("上传模型缺少文件");
@@ -143,7 +146,7 @@ export async function exportInstance(projects, platform, sidebars) {
 // Serialize one history entry or uploaded model at a time. A complete instance
 // may contain tens of MiB of history and Base64 data, so JSON.stringify on the
 // whole backup would briefly retain several full-sized copies in the Node heap.
-export async function* serializeInstanceBackup(projects, platform, sidebars) {
+export async function* serializeInstanceBackup(projects, platform, sidebars, portable) {
   await Promise.all([
     projects.writeQueue,
     sidebars.queue,
@@ -151,15 +154,20 @@ export async function* serializeInstanceBackup(projects, platform, sidebars) {
     platform.controlLibrary?.queue,
     platform.motionLibrary?.queue,
   ]);
+  const strip = portable?.mode === "redacted"
+    ? (key, value) => /^(?:api[_-]?key|access[_-]?token|refresh[_-]?token|ha[_-]?token|token|password|passwd|secret|client[_-]?secret|authorization|cookie|set-cookie|private[_-]?key)$/i.test(key) ? undefined : value
+    : undefined;
+  const encode = value => JSON.stringify(value, strip);
   const { assets: ignoredAssets, ...devicePlatform } =
     await platform.exportBundle({ includeAssets: false });
   void ignoredAssets;
-  yield `{"format":"ha3d-instance-backup","version":1,"exportedAt":${JSON.stringify(new Date().toISOString())},`;
+  yield `{"format":"ha3d-instance-backup","version":${portable ? 2 : 1},"exportedAt":${JSON.stringify(new Date().toISOString())},`;
+  if (portable) yield `"mode":${JSON.stringify(portable.mode)},"instanceSettings":${JSON.stringify(portable.instanceSettings ?? {})},"browserPreferences":${JSON.stringify(portable.browserPreferences ?? {})},`;
   yield `"currentProjectId":${JSON.stringify(projects.currentProjectId)},"projects":[`;
   let first = true;
   for (const item of projects.listProjects()) {
     if (!first) yield ",";
-    yield JSON.stringify(projects.getProject(item.id));
+    yield encode(projects.getProject(item.id));
     first = false;
   }
   if (projects.textureLibrary) {
@@ -171,7 +179,7 @@ export async function* serializeInstanceBackup(projects, platform, sidebars) {
       first = false;
     }
   }
-  yield `],"devicePlatform":${JSON.stringify(devicePlatform).slice(0, -1)},"assets":[`;
+  yield `],"devicePlatform":${encode(devicePlatform).slice(0, -1)},"assets":[`;
   first = true;
   for (const model of platform.modelTemplates) {
     if (model.source?.type !== "upload") continue;
@@ -191,20 +199,20 @@ export async function* serializeInstanceBackup(projects, platform, sidebars) {
     yield `${JSON.stringify(key)}:[`;
     for (let index = 0; index < platform[key].length; index++) {
       if (index) yield ",";
-      yield JSON.stringify(platform[key][index]);
+      yield encode(platform[key][index]);
     }
     yield "]";
     first = false;
   }
-  yield `},"sidebars":${JSON.stringify(sidebars.state)}}`;
+  yield `},"sidebars":${encode(sidebars.state)}}`;
 }
 
-export async function writeInstanceBackup(file, projects, platform, sidebars) {
+export async function writeInstanceBackup(file, projects, platform, sidebars, portable) {
   await mkdir(path.dirname(file), { recursive: true });
   const temporary = `${file}.${randomUUID()}.tmp`;
   try {
     await pipeline(
-      Readable.from(serializeInstanceBackup(projects, platform, sidebars)),
+      Readable.from(serializeInstanceBackup(projects, platform, sidebars, portable)),
       createWriteStream(temporary, { mode: 0o600 }),
     );
     await rename(temporary, file);
@@ -219,7 +227,7 @@ export async function restoreInstance(
   projects,
   platform,
   sidebars,
-  { previousBackupPath, takeOwnership = false } = {},
+  { previousBackupPath, takeOwnership = false, settings } = {},
 ) {
   const next = validateInstanceBackup(value),
     previous = previousBackupPath
@@ -245,10 +253,13 @@ export async function restoreInstance(
     await platform.persistAll();
     await projects.replaceAll(next.projects, next.currentProjectId, next.textureLibrary, next.texturePreferences);
     await sidebars.replaceState(next.sidebars);
+    if (next.version === 2) await settings?.apply(next.instanceSettings ?? {}, next.mode);
   } catch (error) {
+    const rollbackStage = previousBackupPath ? await makeInstanceAssetStage(path.dirname(path.dirname(previousBackupPath))) : null;
+    try {
     const rollback =
       previous ??
-      (await readInstanceJson(createReadStream(previousBackupPath)));
+      (await readInstanceJson(createReadStream(previousBackupPath), { stage: rollbackStage }));
     const results = await Promise.allSettled([
       (async () => {
         await platform.importBundle(rollback.devicePlatform, {
@@ -261,12 +272,15 @@ export async function restoreInstance(
       })(),
       projects.replaceAll(rollback.projects, rollback.currentProjectId, rollback.textureLibrary, rollback.texturePreferences),
       sidebars.replaceState(rollback.sidebars),
+      rollback.version === 2 && settings?.apply(rollback.instanceSettings ?? {}, rollback.mode, {recover:true}),
     ]);
     if (results.some((r) => r.status === "rejected"))
       throw Error(
         "导入失败且部分回滚未完成，请使用恢复前备份：" + error.message,
       );
+    error.instanceRollbackComplete = true;
     throw error;
+    } finally { await rollbackStage?.dispose(); }
   }
   return {
     projects: next.projects.length,
@@ -274,21 +288,80 @@ export async function restoreInstance(
     modelDeduplication,
   };
 }
+const restoreJournal = root => path.join(root, "instance-backups", "restore-pending.json");
+
+async function createRestoreJournal(root, previousBackupPath) {
+  const marker = restoreJournal(root);
+  const temporary = `${marker}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(temporary, JSON.stringify({ backup: path.basename(previousBackupPath) }), { flag: "wx", mode: 0o600, flush: true });
+    await rename(temporary, marker);
+  } finally { await rm(temporary, { force: true }); }
+}
+
+export async function recoverInterruptedInstanceRestore({ projects, platform, sidebars, dataDir, settings }) {
+  const marker = restoreJournal(dataDir);
+  let contents;
+  try { contents = await readFile(marker, "utf8"); }
+  catch (error) { if (error.code === "ENOENT") return false; throw error; }
+  const { backup } = JSON.parse(contents);
+  if (typeof backup !== "string" || !/^before-import-[0-9]+-[0-9a-f-]{36}\.json$/.test(backup))
+    throw Error("Invalid instance restore recovery marker");
+  const stage = await makeInstanceAssetStage(dataDir);
+  try {
+    const original = validateInstanceBackup(await readInstanceJson(
+      createReadStream(path.join(path.dirname(marker), backup)), { stage },
+    ));
+    await platform.importBundle(original.devicePlatform, { persist: false, releaseAssets: true });
+    rewriteImportedModelUrls(original, platform.getModelTemplates());
+    for (const k of ["projectReleases", "projectDrafts", "projectTests"]) platform[k] = original.deviceHistory[k];
+    await platform.persistAll();
+    await projects.replaceAll(original.projects, original.currentProjectId, original.textureLibrary, original.texturePreferences);
+    await sidebars.replaceState(original.sidebars);
+    if (original.version === 2 && settings) await settings.apply(settings.validate(original.instanceSettings ?? {}, original.mode), original.mode, {recover:true,startup:true});
+    await rm(marker);
+    return true;
+  } finally { await stage.dispose(); }
+}
+
 export async function registerInstanceBackup(
   app,
-  { projects, platform, sidebars, dataDir, writeGate, onRestored = () => {} },
+  { projects, platform, sidebars, dataDir, writeGate, settings, backupAuthorization = () => false, onRestored = () => {} },
 ) {
   await app.register(async function instanceRoutes(app) {
     let busy = false;
     let receiving = false;
+    let recoveryRequired = false;
+    if (await recoverInterruptedInstanceRestore({ projects, platform, sidebars, dataDir, settings })) {
+      app.log.warn("Recovered the previous instance after an interrupted restore");
+    }
     app.removeContentTypeParser("application/json");
-    app.addContentTypeParser("application/json", async (req, payload) =>
-      readInstanceJson(payload),
-    );
+    app.addContentTypeParser("application/json", async (req, payload) => {
+      const stage = await makeInstanceAssetStage(dataDir);
+      req.instanceAssetStage = stage;
+      try { return await readInstanceJson(payload, { stage, limit: req.routeOptions.url.endsWith('/export') ? 12*1024*1024 : INSTANCE_BODY_LIMIT }); }
+      catch (error) { await stage.dispose(); req.instanceAssetStage = null; throw error; }
+    });
+    const cleanStage = async (req) => {
+      const stage = req.instanceAssetStage;
+      req.instanceAssetStage = null;
+      await stage?.dispose().catch(error => req.log.warn({ code: error.code }, "Instance upload cleanup failed"));
+    };
+    app.addHook("onSend", async (req, reply, payload) => {
+      await cleanStage(req);
+      return payload;
+    });
     app.addHook("onResponse", async (req) => {
       if (req.instanceImportOwner) receiving = false;
+      await cleanStage(req);
     });
-    app.get("/api/instance-backup", async (req, reply) => {
+    async function requireFullBackupAccess(req) {
+      if ((req.headers["sec-fetch-site"] && req.headers["sec-fetch-site"] !== "same-origin") ||
+          !(await backupAuthorization(req.headers["x-ha3d-backup-key"]))) {
+        throw Object.assign(Error("Administrator backup key required"), {statusCode:403});
+      }
+    }
+    const sendBackup = async (_req, reply, mode, browserPreferences = {}) => {
       if (busy)
         throw Object.assign(Error("正在恢复，请稍后"), { statusCode: 409 });
       const file = path.join(
@@ -296,15 +369,28 @@ export async function registerInstanceBackup(
         "instance-backups",
         `export-${randomUUID()}.json`,
       );
-      const write = () =>
-        writeInstanceBackup(file, projects, platform, sidebars);
+      const write = async () =>
+        writeInstanceBackup(file, projects, platform, sidebars, {
+          mode, browserPreferences, instanceSettings: await settings?.snapshot(mode),
+        });
       if (writeGate) await writeGate.exclusive(write);
       else await write();
       const stream = createReadStream(file);
       stream.once("close", () => {
         void rm(file, { force: true });
       });
-      return reply.type("application/json").send(stream);
+      const label = mode === "full" ? "\u542b\u654f\u611f\u4fe1\u606f" : "\u8131\u654f";
+      const fileName = `3dhome-instance-${label}-${new Date().toISOString().slice(0,10)}.json`;
+      return reply.header("Cache-Control", "no-store")
+        .header("Content-Disposition", "attachment; filename*=UTF-8\x27\x27" + encodeURIComponent(fileName))
+        .type("application/json").send(stream);
+    };
+    app.get("/api/instance-backup", (req, reply) => sendBackup(req, reply, "redacted"));
+    app.post("/api/instance-backup/export", {bodyLimit: 12 * 1024 * 1024}, async (req, reply) => {
+      const mode = req.body?.mode ?? "redacted";
+      if (!["redacted", "full"].includes(mode)) throw bad("Invalid backup mode");
+      if (mode === "full") await requireFullBackupAccess(req);
+      return sendBackup(req, reply, mode, portablePreferences(req.body?.browserPreferences));
     });
     app.post(
       "/api/instance-backup",
@@ -323,6 +409,8 @@ export async function registerInstanceBackup(
             });
           if (!req.headers["content-type"]?.startsWith("application/json"))
             throw Object.assign(Error("需要 JSON"), { statusCode: 415 });
+          if (recoveryRequired)
+            throw Object.assign(Error("上次恢复未完成，请先恢复原实例"), { statusCode: 503 });
           if (receiving || busy)
             throw Object.assign(Error("正在恢复，请稍后"), { statusCode: 409 });
           receiving = true;
@@ -342,7 +430,14 @@ export async function registerInstanceBackup(
         if (req.body?.confirm !== true) throw bad("请先确认替换当前实例");
         if (busy)
           throw Object.assign(Error("正在恢复，请稍后"), { statusCode: 409 });
-        const next = validateInstanceBackup(req.body.backup);
+        const backup = req.body.backup;
+        req.body = null;
+        validateInstanceBackup(backup);
+        if (backup.version === 2) {
+          if (backup.mode === "full") await requireFullBackupAccess(req);
+          backup.instanceSettings = settings?.validate(backup.instanceSettings ?? {}, backup.mode);
+          backup.browserPreferences = portablePreferences(backup.browserPreferences);
+        }
         req.log.info(
           {
             event: "instance-import",
@@ -364,6 +459,10 @@ export async function registerInstanceBackup(
               projects,
               platform,
               sidebars,
+              settings && backup.version === 2 ? {
+                mode: backup.mode,
+                instanceSettings: await settings.snapshot(backup.mode, {recover:true}),
+              } : undefined,
             );
             req.log.info(
               {
@@ -375,13 +474,17 @@ export async function registerInstanceBackup(
               },
               "Previous instance backup saved",
             );
-            const result = await restoreInstance(
-              next,
-              projects,
-              platform,
-              sidebars,
-              { previousBackupPath, takeOwnership: true },
-            );
+            await createRestoreJournal(dataDir, previousBackupPath);
+            let result;
+            try {
+              result = await restoreInstance(backup, projects, platform, sidebars, { previousBackupPath, takeOwnership: true, settings });
+            } catch (error) {
+              if (error.instanceRollbackComplete) await rm(restoreJournal(dataDir));
+              else recoveryRequired = true;
+              throw error;
+            }
+            try { await rm(restoreJournal(dataDir)); }
+            catch (error) { recoveryRequired = true; throw error; }
             onRestored();
             req.log.info(
               {
@@ -393,7 +496,7 @@ export async function registerInstanceBackup(
               },
               "Instance import completed",
             );
-            return result;
+            return {...result, ...(backup.version === 2 && {browserPreferences:backup.browserPreferences})};
           } finally {
             busy = false;
           }

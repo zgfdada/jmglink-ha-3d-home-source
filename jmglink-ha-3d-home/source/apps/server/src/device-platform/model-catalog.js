@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { modelAssetHash } from "./instanceAssets.js";
 import {
   builtinDeviceTemplates,
   builtinModelTemplates,
@@ -62,13 +62,12 @@ function fingerprint(model, asset) {
     model;
   // Without the asset bytes an uploaded model is not safe to merge by URL/name.
   if (content.source?.type === "upload") {
-    if (!asset?.dataBase64) return `unverified:${id}`;
+    const sha256 = modelAssetHash(asset);
+    if (!sha256) return `unverified:${id}`;
     content.source = {
       type: "upload",
       mimeType: content.source.mimeType,
-      sha256: createHash("sha256")
-        .update(Buffer.from(asset.dataBase64, "base64"))
-        .digest("hex"),
+      sha256,
     };
   }
   return JSON.stringify(stable(content));
@@ -87,7 +86,7 @@ export function deduplicateInstanceModels(instance) {
     const previous = assets.get(asset.modelTemplateId);
     if (
       previous &&
-      (previous.dataBase64 !== asset.dataBase64 ||
+      (modelAssetHash(previous) !== modelAssetHash(asset) ||
         previous.mimeType !== asset.mimeType)
     )
       throw new Error(`模型文件 ID 重复且内容冲突：${asset.modelTemplateId}`);

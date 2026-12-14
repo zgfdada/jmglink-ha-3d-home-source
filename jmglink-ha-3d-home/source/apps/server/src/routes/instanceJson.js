@@ -3,13 +3,54 @@ import { pipeline } from "node:stream/promises";
 import { parser } from "stream-json/parser.js";
 import { streamValues } from "stream-json/streamers/stream-values.js";
 
+function stagedTokens(stage) {
+  const stack = [];
+  let chunks = null, asset = null;
+  return async function* (tokens) {
+    for await (const token of tokens) {
+      switch (token.name) {
+        case "keyValue":
+          stack.at(-1).key = token.value;
+          break;
+        case "startObject":
+        case "startArray":
+          stack.push({ array: token.name === "startArray", key: null });
+          break;
+        case "endObject":
+        case "endArray":
+          stack.pop();
+          break;
+        case "startString": {
+          const names = stack.map(f => f.array ? null : f.key);
+          const isAsset = JSON.stringify(names) === '["backup","devicePlatform","assets",null,"dataBase64"]' ||
+            JSON.stringify(names) === '["devicePlatform","assets",null,"dataBase64"]';
+          if (isAsset) asset = await stage.begin();
+          else chunks = [];
+          continue;
+        }
+        case "stringChunk":
+          if (asset) await asset.chunk(token.value);
+          else chunks.push(token.value);
+          continue;
+        case "endString": {
+          const value = asset ? await asset.finish() : chunks.join("");
+          asset = chunks = null;
+          yield { name: "stringValue", value };
+          continue;
+        }
+      }
+      yield token;
+    }
+  };
+}
+
 export const INSTANCE_BODY_LIMIT = 128 * 1024 * 1024;
 
 // Do not retain the complete UTF-8/UTF-16 request alongside the parsed instance.
 // Keep Fastify's other JSON routes on its standard, small-request parser.
 export async function readInstanceJson(
   source,
-  { limit = INSTANCE_BODY_LIMIT } = {},
+  { limit = INSTANCE_BODY_LIMIT, stage } = {},
 ) {
   let bytes = 0,
     depth = 0,
@@ -28,7 +69,7 @@ export async function readInstanceJson(
   try {
     await pipeline(
       input,
-      parser.asStream({ streamValues: false }),
+      parser.asStream(stage ? { packStrings: false, streamKeys: false, streamNumbers: false } : { streamValues: false }),
       new Transform({
         objectMode: true,
         transform(token, encoding, done) {
@@ -47,6 +88,7 @@ export async function readInstanceJson(
           } else done(null, token);
         },
       }),
+      ...(stage ? [stagedTokens(stage)] : []),
       streamValues.asStream(),
       new Writable({
         objectMode: true,
@@ -58,6 +100,7 @@ export async function readInstanceJson(
       }),
     );
     if (count !== 1) throw Error("Expected one JSON document");
+    stage?.attach(value);
     return value;
   } catch (error) {
     if (error.statusCode) throw error;

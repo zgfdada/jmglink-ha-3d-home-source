@@ -26,7 +26,7 @@ export function createInstanceWriteGate() {
 export function registerInstanceWriteGate(app, gate) {
   app.addHook('onRoute',route=>{
     const methods=Array.isArray(route.method)?route.method:[route.method];
-    if(!route.url.startsWith('/api/') || methods.every(m=>['GET','HEAD','OPTIONS'].includes(m)) || route.url==='/api/instance-backup')return;
+    if(!route.url.startsWith('/api/') || methods.every(m=>['GET','HEAD','OPTIONS'].includes(m)) || ['/api/instance-backup','/api/instance-backup/export'].includes(route.url))return;
     const handler=route.handler;
     const replacement=/^\/api\/projects(?:\/[^/]+)?\/import$/.test(route.url)||/\/(restore|reset|export)$/.test(route.url);
     route.handler=function(req,reply){return gate[replacement?'exclusive':'shared'](()=>handler.call(this,req,reply));};

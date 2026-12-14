@@ -1,3 +1,5 @@
+import { fork } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, readdir, writeFile, readFile } from "node:fs/promises";
@@ -13,6 +15,8 @@ import {
   exportInstance,
   restoreInstance,
   registerInstanceBackup,
+  recoverInterruptedInstanceRestore,
+  writeInstanceBackup,
   validateInstanceBackup,
 } from "../apps/server/src/routes/instanceBackup.js";
 import { defaultSidebar } from "../packages/schema/src/sidebar.js";
@@ -307,4 +311,87 @@ test("complete instance restores projects, floor drafts, published UI, models an
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("an interrupted full restore replays the previous instance before serving", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "ha3d-instance-recovery-"));
+  try {
+    const current = await stores(root);
+    const original = structuredClone(current.projects.getProject());
+    original.name = "Original";
+    await current.projects.replaceAll([original],original.id);
+    const dir = path.join(root,"instance-backups");
+    const basename = "before-import-1234-00000000-0000-0000-0000-000000000001.json";
+    await writeInstanceBackup(path.join(dir,basename),current.projects,current.platform,current.sidebars);
+    await writeFile(path.join(dir,"restore-pending.json"),JSON.stringify({backup:basename}));
+    await current.projects.replaceAll([{...original,name:"Partially imported"}],original.id);
+    const restarted = await stores(root);
+    assert.equal(restarted.projects.getProject().name,"Partially imported");
+    assert.equal(await recoverInterruptedInstanceRestore({...restarted,dataDir:root}),true);
+    assert.equal((await stores(root)).projects.getProject().name,"Original");
+    assert.equal(await recoverInterruptedInstanceRestore({...restarted,dataDir:root}),false);
+  } finally { await rm(root,{force:true,recursive:true}); }
+});
+
+test("kill an actual restore before final storage and reopen the previous instance", {timeout:20000}, async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "ha3d-instance-kill-"));
+  const child = fork(fileURLToPath(new URL("./fixtures/instance-restore-interrupt.mjs", import.meta.url)),[root],{
+    execArgv: ["--max-old-space-size=192"], stdio: ["ignore","ignore","pipe","ipc"],
+  });
+  const stop = setTimeout(()=>child.kill("SIGKILL"),10000).unref();
+  const closed = new Promise((resolve,reject) => {child.once("close",resolve);child.once("error",reject);});
+  let reached = false;
+  let detail = "";
+  child.stderr.on("data",chunk => {if(detail.length < 4096) detail += chunk;});
+  child.on("message",m=>{ if(m==="before-final-store"){reached=true; child.kill("SIGKILL");}});
+  try {
+    await closed;
+    assert.ok(reached, detail);
+    const cold = await stores(root);
+    assert.equal(cold.projects.getProject().name,"Interrupted");
+    const app = Fastify();
+    try {
+      await registerInstanceBackup(app,{...cold,dataDir:root});
+      assert.equal(cold.projects.getProject().name,"Original");
+      assert.equal((await stores(root)).projects.getProject().name,"Original");
+    } finally {await app.close();}
+  } finally { clearTimeout(stop); await rm(root,{force:true,recursive:true}); }
+});
+test("portable v2 export is redacted by default, full export is authenticated and preferences round-trip", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "ha3d-portable-"));
+  const app = Fastify();
+  const {createInstanceWriteGate,registerInstanceWriteGate} = await import("../apps/server/src/instance-write-gate.js");
+  const writeGate = createInstanceWriteGate();
+  registerInstanceWriteGate(app,writeGate);
+  const fakeKey = "fixture-fake-credential-1234";
+  let applied;
+  try {
+    const state = await stores(dir);
+    await registerInstanceBackup(app, {
+      ...state, dataDir: dir, writeGate, backupAuthorization: value => value === "fixture-admin",
+      settings: {
+        snapshot: async mode => ({ display: {defaultDisplayMode:"2d",planTheme:"classic",version:1}, ...(mode === "full" && {credentials: {fixture:fakeKey}}) }),
+        validate: value => value,
+        apply: async value => { applied = value; },
+      }
+    });
+    const post = (mode, key) => app.inject({ method:"POST", url:"/api/instance-backup/export", headers: key ? {"x-ha3d-backup-key": key} : {}, payload: { mode, browserPreferences: {"ha3d.home.ambientLight":'{"manual":65}', "other.password":"not-portable"} } });
+    const redacted = await post("redacted");
+    assert.equal(redacted.statusCode, 200);
+    assert.equal(redacted.headers["cache-control"], "no-store");
+    assert.doesNotMatch(redacted.body, /fixture-fake-credential|not-portable/);
+    assert.equal(redacted.json().mode, "redacted");
+    assert.equal(redacted.json().browserPreferences["ha3d.home.ambientLight"], '{"manual":65}');
+    assert.equal((await post("full")).statusCode, 403);
+    const full = await post("full","fixture-admin");
+    assert.equal(full.statusCode, 200);
+    assert.match(full.body, /fixture-fake-credential-1234/);
+    const restore = key => app.inject({ method:"POST", url:"/api/instance-backup", headers: key ? {"x-ha3d-backup-key": key} : {}, payload:{ confirm:true, backup:full.json() } });
+    assert.equal((await restore()).statusCode,403);
+    const restored = await restore("fixture-admin");
+    assert.equal(restored.statusCode,200);
+    assert.equal(applied.credentials.fixture, fakeKey);
+    assert.equal(restored.json().browserPreferences["ha3d.home.ambientLight"], '{"manual":65}');
+    assert.doesNotMatch(restored.body,/fixture-fake-credential/);
+  } finally { await app.close(); await rm(dir,{recursive:true,force:true}); }
 });

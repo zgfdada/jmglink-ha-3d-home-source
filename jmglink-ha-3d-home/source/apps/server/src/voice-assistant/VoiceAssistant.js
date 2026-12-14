@@ -113,11 +113,13 @@ export class VoiceAssistant {
       hermes: { ...hermes, apiKeyConfigured: Boolean(apiKey) },
     };
   }
-  save(input) {
+  save(input) { return this.persistConfig(input); }
+  replaceBackupConfig(input) { return this.persistConfig(input,true); }
+  persistConfig(input, replace = false) {
     const operation = this.writes.then(async () => {
       if ([...this.sessions.values()].some((session) => session.busy))
         throw problem("助手正在执行指令，请等待完成后再修改配置", 409);
-      const next = normalize(input, this.config);
+      const next = normalize(input, replace ? defaults() : this.config);
       const temporaryPath = this.filePath + "." + randomUUID() + ".tmp";
       await writeFile(temporaryPath, JSON.stringify(next, null, 2), {
         mode: 0o600,

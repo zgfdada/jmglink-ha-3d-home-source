@@ -2679,6 +2679,7 @@ function Qn({
   };
   const [discussionOpen,setDiscussionOpen]=l.useState(false);
   const [systemConfigTab,setSystemConfigTab]=l.useState(null);
+  const [instanceRestoreActive,setInstanceRestoreActive]=l.useState(false);
   const [shadowIntensity, setShadowIntensity] = l.useState(readShadowIntensity);
   const [celestialSettings,setCelestialSettings] = l.useState(readCelestialSettings);
   const changeCelestialSettings = patch => setCelestialSettings(previous=>{const next={...previous,...patch};storeCelestialSettings(next);return next;});
@@ -3178,7 +3179,7 @@ function Qn({
           backgroundImage && e.jsx("img", { className: "home-background-image", src: backgroundImage, alt: "" }),
           palette.colors.background && e.jsx("div",{className:"home-style-background",style:{backgroundColor:palette.colors.background}}),
           haConnectionNotice(i) && e.jsx("div", {className:"ha-connection-notice", role:"status", "aria-live":"polite", style:{position:"absolute",right:24,top:24,zIndex:60,maxWidth:280,padding:"12px 18px",borderRadius:14,background:"rgba(40,51,69,.92)",color:"#fff",border:"1px solid rgba(255,207,124,.65)",pointerEvents:"none",boxShadow:"0 6px 24px #0003"},children:haConnectionNotice(i)}),
-          e.jsx("div", {className: "sb-scene-viewport", ref:attachHomeScene, children: !sceneSuspended && getReactDom().createPortal(e.jsx(Qs, {
+          e.jsx("div", {className: "sb-scene-viewport", ref:attachHomeScene, children: !sceneSuspended && !instanceRestoreActive && getReactDom().createPortal(e.jsx(Qs, {
             key: sceneResumeKey,
             walkthrough,
             walkInput,
@@ -3329,7 +3330,7 @@ function Qn({
                 ],
               }),
             ],
-          }), discussionOpen && e.jsx(DiscussionDialog,{onClose:()=>setDiscussionOpen(false)}), systemConfigTab && e.jsx(SystemConfig,{initialTab:systemConfigTab,onClose:()=>setSystemConfigTab(null)}), lightSettingsOpen && e.jsx(AmbientStudio,{
+          }), discussionOpen && e.jsx(DiscussionDialog,{onClose:()=>setDiscussionOpen(false)}), systemConfigTab && e.jsx(SystemConfig,{initialTab:systemConfigTab,onRestoreBusy:setInstanceRestoreActive,onClose:()=>setSystemConfigTab(null)}), lightSettingsOpen && e.jsx(AmbientStudio,{
             sceneHost, setStudioScene, project:xe, floorId:Oe?.id, entities:isolatedEntities, simulateAction, solarEntities:liveSky.entities, solarClock:liveClock, initialPreviewTime:previewTime, initialNorthAngle:northAngle, onPreviewTime:setPreviewTime, onResetTime:resetHomeTime, showAllFloors,
             sceneProps:{quality:g,visualStyle:palette.visualStyle,styleOverrides:palette.colors,weather:U,presentationMode:T},
             values:{ambientLight,orbit,celestialSettings,shadowIntensity,northAngle:t.northAngle??0,furnitureColor,furnitureColorFill,backgroundImage},

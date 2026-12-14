@@ -197,11 +197,9 @@ function planMarkerLayout(options = {}) {
     const rid = norm(item.roomId),
       shape = roomShapes.get(rid),
       climate = item.kind === "climate" && !item.fixture;
-    const center = !narrow && climate && shape?.center,
-      x = center ? center.x : item.x,
-      y = center ? center.y : item.y;
-    // Desktop climate controls can use the room centre. A phone projects each
-    // placement from its own X/Z, even when the map is rotated or zoomed.
+    // A placed device uses the same floor-plan anchor across viewport modes.
+    // Wide layout may adjust local spacing, never replace the model anchor with the room centre.
+    const { x, y } = item;
     const key = JSON.stringify([rid, x, y, climate]);
     let g = byAnchor.get(key);
     if (!g) {
@@ -353,7 +351,7 @@ function planMarkerLayout(options = {}) {
     if (!fits) offsets[i].hidden = true;
   }
   const pending = [];
-  // Air conditioners prefer the centre, but must yield to real fixtures.
+  // Keep air conditioners near their model anchor, with real fixtures taking precedence.
   movable.sort((a, b) => Number(b.hasClimate) - Number(a.hasClimate));
   for (const g of movable) {
     if (pinned.has(g)) continue;

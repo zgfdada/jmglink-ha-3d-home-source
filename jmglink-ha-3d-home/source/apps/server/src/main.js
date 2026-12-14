@@ -4,6 +4,7 @@ import {ResourceCenter,registerResourceCenterRoutes} from './resource-center/Res
 import {createAccessPolicy,registerAccessPolicy} from "./config/access-policy.js";
 import {createInstanceWriteGate,registerInstanceWriteGate} from "./instance-write-gate.js";
 import {collectInstanceLiveEntityIds} from "./ha/liveSubscriptions.js";
+import { backupKeyAuthorization, createPortableSettings } from "./config/instanceSettings.js";
 import { registerInstanceBackup } from "./routes/instanceBackup.js";
 import {registerMotionWorkerRoute} from './routes/motionWorker.js';
 import {MotionLibraryStore,registerMotionLibraryRoutes} from './motion-library/MotionLibraryStore.js';
@@ -37,6 +38,7 @@ import { registerSkillPackageRoutes } from "./voice-assistant/SkillPackages.js";
 setDefaultResultOrder("ipv4first");
 loadEnvFiles();
 const config = loadRuntimeConfig();
+const initialHa = config.ha;
 const haConfigStore = await HaConfigStore.create(config.dataDir);
 if (config.mode !== "addon") {
   const storedHaConfig = await haConfigStore.load();
@@ -178,10 +180,11 @@ app.setErrorHandler((error, request, reply) => {
 });
 await app.register(cors, { origin: false });
 await registerHaRoutes(app, ha, projectStore, haConfigStore, gateway);
-await registerVoiceAssistantRoutes(app, await VoiceAssistant.create(config.dataDir, ha));
+const voice = await VoiceAssistant.create(config.dataDir, ha);
+await registerVoiceAssistantRoutes(app, voice);
 await registerDevicePlatformRoutes(app, devicePlatformStore, ha);
 await registerProjectRoutes(app, projectStore, gateway, devicePlatformStore);
-await registerInstanceBackup(app,{projects:projectStore,platform:devicePlatformStore,sidebars:sidebarStore,dataDir:config.dataDir,writeGate,onRestored:()=>{refreshBoundEntityFilter();sidebarChanged();gateway.broadcast({type:"instance.restored",payload:{generation:Date.now()}});}});
+await registerInstanceBackup(app,{projects:projectStore,platform:devicePlatformStore,sidebars:sidebarStore,dataDir:config.dataDir,writeGate,settings:createPortableSettings({dataDir:config.dataDir,mode:config.mode,haConfigStore,ha,voice,initialHa,resourceCenter}),backupAuthorization:backupKeyAuthorization(process.env.HA3D_BACKUP_KEY_FILE ?? path.join(config.dataDir,"backup-admin.key")),onRestored:()=>{refreshBoundEntityFilter();sidebarChanged();gateway.broadcast({type:"instance.restored",payload:{generation:Date.now()}});}});
 app.get("/api/health", async () => ({
   ok: true,
   mode: config.mode,

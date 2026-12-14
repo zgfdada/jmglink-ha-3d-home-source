@@ -8,13 +8,15 @@ const lamp = (x, y) => ({ kind: "light", roomId: "lounge", x, y });
 const ac = { kind: "climate", roomId: "lounge", x: 0.4, y: 1 };
 const labels = [{roomId: "lounge", x: 2, y: 2.5, width: 32, height: 16}];
 
-test("楼层图先固定整列灯，房名和居中空调避让，调换设备顺序也不移灯", () => {
+test("楼层图先固定整列灯，紧邻灯的空调局部避让，调换设备顺序也不移灯", () => {
   const lamps = [0.6, 1.65, 2.22, 2.78, 3.35, 4.2].map(y => lamp(2.05, y));
-  for (const items of [[ac, ...lamps], [...lamps, ac]]) {
+  const nearbyAC = { ...ac, x: 2.03, y: 1.65 };
+  for (const items of [[nearbyAC, ...lamps], [...lamps, nearbyAC]]) {
     const groups = planMarkerLayout({ rooms, items, labels, px: 56 });
     assert.equal(groups.length, items.length);
     assert.ok(!groups.labelOffsets[0].hidden);
     const climate = groups.find(g => g.hasClimate);
+    assert.deepEqual([climate.x, climate.y], [nearbyAC.x, nearbyAC.y]);
     assert.ok(climate.dx || climate.dy);
     for (const item of lamps) {
       const pin = groups.find(g => g.items.includes(item));
@@ -154,4 +156,20 @@ test("手机跨房间的极近灯位先选设备，放大后可分别操作，�
   draw(node, zoomed, 80, 0);
   assert.equal(node.innerHTML.match(/aria-controls="plan-light-dock"/g)?.length, 2);
   assert.equal(planMarkerLayout({ rooms, items, px: 20, narrow: false }).length, 2);
+});
+test("2D switches from a narrow portrait to a wide landscape without moving physical AC anchors", () => {
+  const cornerA = { ...ac, id: "ac-a", x: 0.3, y: 0.35 };
+  const cornerB = { ...ac, id: "ac-b", x: 3.65, y: 4.65 };
+  const ceiling = lamp(2, 1.4);
+  const items = [cornerA, ceiling, cornerB];
+  for (const [narrow, px, angle] of [[true, 48, 0], [false, 67, 0], [false, 43, 90], [true, 48, 0]]) {
+    for (const roomId of [undefined, "lounge"]) {
+      const layout = planMarkerLayout({ rooms, roomId, labels, items, narrow, px, angle });
+      assert.equal(layout.length, items.length);
+      for (const item of items) {
+        const marker = layout.find(g => g.items.includes(item));
+        assert.deepEqual([marker.x, marker.y, marker.dx, marker.dy], [item.x, item.y, 0, 0]);
+      }
+    }
+  }
 });

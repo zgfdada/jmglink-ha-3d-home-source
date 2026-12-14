@@ -36,6 +36,8 @@ import { projectConfigurationSignature } from "./projectLifecycle.js";
 import { nextPatchVersion } from "./projectLifecycle.js";
 
 const PLATFORM_VERSION = 1;
+import { readModelAsset, stagedModelAsset } from "./instanceAssets.js";
+
 const MAX_MODEL_BYTES = 15 * 1024 * 1024;
 const FILES = {
   deviceTemplates: "device-templates.json",
@@ -1508,8 +1510,8 @@ export class DevicePlatformStore {
     }
     for (const asset of bundle.assets ?? []) {
       const model = models.find((item) => item.id === asset.modelTemplateId);
-      if (!model || typeof asset.dataBase64 !== "string") continue;
-      const bytes = Buffer.from(asset.dataBase64, "base64");
+      if (!model || (typeof asset.dataBase64 !== "string" && !stagedModelAsset(asset))) continue;
+      const bytes = await readModelAsset(asset);
       // The HTTP restore owns this request object. Once decoded, its Base64
       // string must not stay live while histories and libraries are persisted.
       if (releaseAssets) delete asset.dataBase64;

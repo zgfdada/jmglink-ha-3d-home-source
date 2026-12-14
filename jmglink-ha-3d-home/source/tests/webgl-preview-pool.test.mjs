@@ -141,7 +141,8 @@ test("closing the device development center rebuilds only the home scene", async
   ]);
   assert.match(app, /sceneResumeKey: homeSceneResumeKey/);
   assert.doesNotMatch(app, /legacyDeviceCenter/);
-  assert.match(home, /!sceneSuspended && getReactDom\(\)\.createPortal\(e\.jsx\(Qs, \{\s*key: sceneResumeKey/);
+  assert.match(home, /onRestoreBusy:setInstanceRestoreActive/);
+  assert.match(home, /!sceneSuspended && !instanceRestoreActive && getReactDom\(\)\.createPortal\(e\.jsx\(Qs, \{\s*key: sceneResumeKey/);
   assert.match(app, /sceneSuspended: nextCenterOpen \|\| Boolean\(sidebarCenterOpen\)/);
   assert.match(preview, /renderer\??\.forceContextLoss\(\)/);
   assert.match(preview, /webglPreviewPool\.request/);

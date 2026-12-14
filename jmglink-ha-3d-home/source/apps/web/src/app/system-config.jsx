@@ -20,10 +20,11 @@ const shapes = {
 };
 export function MenuIcon({name}) {return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{shapes[name]}</svg>;}
 const tabs = ['资源中心', 'MCP 连接与权限', '导入导出', '关于项目'];
-export default function SystemConfig({onClose,initialTab='资源中心'}) {
+export default function SystemConfig({onClose,onRestoreBusy,initialTab='资源中心'}) {
   const dialog=React.useRef(null), [active,select]=React.useState(initialTab), [busy,setBusy]=React.useState(false);
   React.useEffect(()=>{const el=dialog.current;el.showModal();return ()=>el.close();},[]);
   function moveTab(event, index) {
+    if (busy) return;
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
     const step = event.key === 'ArrowRight' ? 1 : -1;
@@ -42,7 +43,7 @@ export default function SystemConfig({onClose,initialTab='资源中心'}) {
     <div role="tabpanel" id="sys-panel" aria-labelledby={'sys-tab-'+tabs.indexOf(active)}>
       {active === '资源中心' && <ResourceCenterSettings/>}
       {active === 'MCP 连接与权限' && <McpConnectionGuide/>}
-      {active === '导入导出' && <InstanceTransfer onBusy={setBusy}/>}
+      {active === '导入导出' && <InstanceTransfer onBusy={setBusy} onRestoreBusy={onRestoreBusy}/>}
       {active === '关于项目' && <ProjectAbout/>}
     </div>
     <footer><button disabled={busy} onClick={onClose}>完成</button></footer></dialog>;
