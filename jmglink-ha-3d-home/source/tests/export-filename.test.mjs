@@ -14,7 +14,7 @@ test("complete and device exports include name, Beijing time, and version", () =
 
 test("complete backup identifies its application version", () => {
   const bundle = createCompleteBackup({ id: "home" }, { deviceTemplates: [] });
-  assert.match(bundle.appVersion, /^0\.1\.5-custom\./);
+  assert.equal(bundle.appVersion, appVersion);
   assert.ok(bundle.exportedAt);
 });
 

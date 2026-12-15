@@ -313,3 +313,51 @@ test("全屋图例按登记设备统计，收到实时状态和断连通知后�
   update(null);
   assert.match(node.html, /已开灯光<small>0<.*未开灯光<small>0<.*灯光状态未知<small>1</);
 });
+
+function legacyTouchTap(events, x, y = 30) {
+  const point = { clientX: x, clientY: y };
+  const click = { ...event({ room: "r" }), ...point, detail: 1 };
+  const pointer = { ...click, pointerType: "touch", isPrimary: true };
+  events.pointerdown(pointer);
+  events.touchstart({ touches: [point] });
+  events.pointerup(pointer);
+  events.touchend({ changedTouches: [point] });
+  events.click(click); // Legacy MouseEvent: no pointerType or sourceCapabilities
+}
+
+test("two verified touch contacts enter the room even if click is a MouseEvent", () => {
+  const { events, entered } = fixture();
+  legacyTouchTap(events, 30);
+  assert.deepEqual(entered, []);
+  legacyTouchTap(events, 34);
+  assert.deepEqual(entered, ["r"]);
+});
+
+test("cancelled touch with no click breaks the ground tap sequence", () => {
+  const { events, entered } = fixture();
+  legacyTouchTap(events, 30);
+  events.touchstart({ touches: [{ clientX: 30, clientY: 30 }] });
+  events.touchcancel({});
+  legacyTouchTap(events, 32);
+  assert.deepEqual(entered, []);
+  legacyTouchTap(events, 33);
+  assert.deepEqual(entered, ["r"]);
+});
+
+test("two separate rooms or distant taps do not enter a room", () => {
+  const first = event({ room: "r" }).target;
+  const second = event({ room: "other" }).target;
+  const { events, entered } = fixture([lamp], "floor", x => x >= 50 ? second : first);
+  for (const x of [49, 51, 82, 10]) legacyTouchTap(events, x);
+  assert.deepEqual(entered, []);
+});
+
+test("two plain mouse clicks without a touch contact are not synthesized as a double tap", () => {
+  const { events, entered } = fixture();
+  const click = { ...event({ room: "r" }), clientX: 30, clientY: 30, detail: 1 };
+  events.click(click);
+  events.click(click);
+  assert.deepEqual(entered, []);
+  events.dblclick(click);
+  assert.deepEqual(entered, ["r"]);
+});

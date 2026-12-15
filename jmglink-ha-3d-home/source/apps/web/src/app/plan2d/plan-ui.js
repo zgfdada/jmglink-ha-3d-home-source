@@ -59,6 +59,7 @@ bindMapNavigation({
   },
   suppress: (value) => {
     suppressClick = value;
+    if (value) lastGround = null;
   },
 });
 function prepare(raw) {
@@ -113,6 +114,7 @@ function anchor(text, route, current = false) {
     : `<a href="#${route}">${safe(text)}</a>`;
 }
 function navigate(next) {
+  lastGround = null;
   route = next;
   renderRoute();
 }
@@ -488,37 +490,55 @@ function mapPoint(point) {
 }
 const mapControl = "[data-group],[data-path],[data-ridx]";
 let contact = null;
+let lastGround = null;
 map.addEventListener("pointerdown", (e) => {
   contact = e.pointerType === "touch" || e.pointerType === "pen"
-    ? { start: e.isPrimary ? mapPoint(e) : null } : null;
+    ? { start: e.isPrimary ? mapPoint(e) : null, down: e } : null;
 });
 map.addEventListener("touchstart", (e) => {
-  contact = { start: e.touches.length === 1 ? mapPoint(e.touches[0]) : null, touch: true };
+  const down = e.touches.length === 1 ? e.touches[0] : null;
+  if (!down) lastGround = null;
+  contact = { start: down ? mapPoint(down) : null, down, touch: true };
 }, { passive: true });
 map.addEventListener("pointerup", (e) => {
-  if (contact && !contact.touch) contact.end = mapPoint(e);
+  if (contact && !contact.touch) {
+    contact.end = mapPoint(e);
+    contact.up = e;
+  }
 });
 map.addEventListener("touchend", (e) => {
-  if (contact?.touch) contact.end = mapPoint(e.changedTouches[0]);
+  if (contact?.touch && e.changedTouches.length) {
+    contact.up = e.changedTouches[0];
+    contact.end = mapPoint(contact.up);
+  }
 }, { passive: true });
-function cancelContact() { contact = { start: null }; }
+function cancelContact() {
+  contact = { start: null };
+  lastGround = null;
+}
 map.addEventListener("pointercancel", cancelContact);
 map.addEventListener("touchcancel", cancelContact, { passive: true });
-function clickTarget(event) {
+function clickHit(event) {
   const tap = contact;
   contact = null;
-  if (!tap) return event.pointerType === "touch" || event.sourceCapabilities?.firesTouchEvents
-    ? mapPoint(event) : event.target;
+  const touchClick = event.pointerType === "touch" || event.sourceCapabilities?.firesTouchEvents;
+  if (!tap) return { target: touchClick ? mapPoint(event) : event.target, groundPoint: touchClick ? event : null };
   if (event.detail === 0 && !event.pointerType && !event.sourceCapabilities?.firesTouchEvents)
-    return event.target;
-  if (!tap.start || !tap.end || !map.contains(tap.start)) return null;
+    return { target: event.target };
+  if (!tap.start || !tap.end || !map.contains(tap.start)) return {};
   const control = tap.start.closest(mapControl);
-  if (control && control !== tap.end.closest(mapControl)) return null;
-  return tap.start;
+  if (control && control !== tap.end.closest(mapControl)) return {};
+  // Some mobile browsers emit a plain MouseEvent after a real touch. Trust the
+  // validated contact instead of requiring a pointerType on that click.
+  const startRoom = tap.start.closest("[data-room]")?.dataset.room;
+  const endRoom = tap.end.closest("[data-room]")?.dataset.room;
+  const groundPoint = startRoom && startRoom === endRoom && !tap.end.closest(mapControl) &&
+    Math.hypot(tap.up.clientX - tap.down.clientX, tap.up.clientY - tap.down.clientY) < 12
+    ? tap.up : null;
+  return { target: tap.start, groundPoint };
 }
-let lastGround = null;
 map.addEventListener("click", (e) => {
-  const target = clickTarget(e);
+  const { target, groundPoint } = clickHit(e);
   if (suppressClick || !target) {
     suppressClick = false;
     lastGround = null;
@@ -533,19 +553,20 @@ map.addEventListener("click", (e) => {
   if (surface && (scope === "floor" || scope === "room")) {
     post("dismiss-device", { version: project.version });
   }
-  if (scope === "floor" && surface && e.pointerType === "touch") {
+  if (scope === "floor" && surface && groundPoint) {
+    const { clientX: x, clientY: y } = groundPoint;
     const id = surface.dataset.room,
       now = performance.now();
     if (
       lastGround &&
       lastGround.id === id &&
       now - lastGround.time < 460 &&
-      Math.hypot(e.clientX - lastGround.x, e.clientY - lastGround.y) < 22
+      Math.hypot(x - lastGround.x, y - lastGround.y) < 22
     ) {
       lastGround = null;
       goRoom(id);
-    } else lastGround = { id, time: now, x: e.clientX, y: e.clientY };
-  }
+    } else lastGround = { id, time: now, x, y };
+  } else lastGround = null;
 });
 map.addEventListener("dblclick", (e) => {
   const surface = e.target.closest("[data-room]");
