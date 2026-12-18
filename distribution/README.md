@@ -4,7 +4,7 @@
 >
 > 使用交流请在 QQ 搜索 **图哥的小匣子交流群**，群号 **1080040413**。
 
-**稳定版（0.1.5.50）**　修复手机 2D 双击房间和 HA 应用升级版本号排序；保留实例备份 V2、大型备份恢复优化及横竖屏空调点位修复。
+**稳定版（0.1.5.51）**　修复 MCP 变更计划额度耗尽：只统计未过期的待执行计划和正在执行的计划，历史记录继续保留。
 
 
 在主页工具菜单点一下 2D 或 3D 临时切换，双击设为默认。2D 会读取保存后的 3D 户型。点击设备图标查看控制面板，点灯直接切换开关，点地面收起设备栏。右侧信息栏默认显示灯光、设备和空调，快捷操作留空。可下载当前区域的 Skill 自行配置。
@@ -19,7 +19,7 @@
 
 支持全屋状态查看、设备控制、户型编辑、自定义模型与面板，以及 HA / Hermes 语音助手。可作为 Home Assistant App 安装，也可直接拉取 Docker 镜像独立运行。
 
-**当前版本：`0.1.5.50`** · 支持 `linux/amd64`、`linux/arm64`
+**当前版本：`0.1.5.51`** · 支持 `linux/amd64`、`linux/arm64`
 
 [版本下载与更新日志](https://github.com/zgfdada/jmglink-ha-3d-home-custom/releases) · [完整 Wiki](https://github.com/zgfdada/jmglink-ha-3d-home-custom/blob/main/docs/wiki/Home.md) · [RELEASE_NOTES](RELEASE_NOTES.md)
 
