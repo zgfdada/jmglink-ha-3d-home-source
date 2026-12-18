@@ -311,10 +311,17 @@ export class McpStore {
   async addPlan(client, kind, payload, base, scope, resource) {
     return this.serial(async () => {
       allow(client, scope, resource.kind, resource.id);
-      if (
-        this.state.plans.filter((p) => p.clientId === client.id).length >= 200
-      )
-        throw fail("BUDGET_EXCEEDED", "每客户端最多保存200个计划");
+      const now = Date.now();
+      // Keep history for inspection, idempotency and rollback without charging it
+      // against the number of plans that can still be submitted or are applying.
+      const activePlans = this.state.plans.filter(
+        (p) =>
+          p.clientId === client.id &&
+          (p.status === "applying" ||
+            (p.status === "draft" && Date.parse(p.expiresAt) > now)),
+      ).length;
+      if (activePlans >= 200)
+        throw fail("BUDGET_EXCEEDED", "每客户端最多同时保留 200 个未过期或正在执行的计划");
       const p = {
         id: randomUUID(),
         clientId: client.id,
