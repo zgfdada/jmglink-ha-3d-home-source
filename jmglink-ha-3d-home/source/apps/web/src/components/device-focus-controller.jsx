@@ -40,4 +40,3 @@ export default function DeviceFocusController({selection,viewportInsets={},reset
   useFrame((_,delta)=>{if(session?.step(delta))invalidate();gl.domElement.parentElement?.parentElement?.parentElement?.classList.toggle("device-focus-active",!!session?.active);},-.5);
   return null;
 }
-
