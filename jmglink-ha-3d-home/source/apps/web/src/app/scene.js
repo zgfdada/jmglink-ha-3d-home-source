@@ -1,3 +1,4 @@
+import DeviceFocusController from '../components/device-focus-controller.jsx';
 import { isSceneClick } from "../domain/scene-light-click.js";
 import {ceilingFixtureOffset} from '../domain/fixture-mount.js';
 import {neutralSceneLighting} from '../domain/neutral-scene-lighting.js';
@@ -3080,7 +3081,7 @@ const Ss = L.createContext("glass"),
     threshold: e ? 18 : s ? 22 : 24,
   }),
   Cs = (e) => e;
-function Gt({ children: e, colorFill = true, surface }) {
+function Gt({ children: e, colorFill = true, surface, deviceFocus }) {
   const s = L.useRef(null);
   return (
     L.useLayoutEffect(() => {
@@ -3091,7 +3092,7 @@ function Gt({ children: e, colorFill = true, surface }) {
           o instanceof Js && ((o.castShadow = !1), (o.receiveShadow = !1));
         });
     }),
-    t.jsx("group", { ref: s, userData: { surfaceColorFill: colorFill, surfaceOwner: surface }, children: e })
+    t.jsx("group", { ref: s, userData: { surfaceColorFill: colorFill, surfaceOwner: surface, deviceFocus }, children: e })
   );
 }
 function Ps(e) {
@@ -8458,7 +8459,7 @@ const ii = L.memo(function ({
             distance: 2.7,
           }),
         t.jsx(Gt, {
-          colorFill: !O, surface:surfaceOwner("device",s,r?.name),
+          colorFill: !O, surface:surfaceOwner("device",s,r?.name), deviceFocus:{id:s.id,floorId:s.floorId},
           children: configuredModel?.source
             ? t.jsx(ConfiguredDeviceModel, {
                 config: configuredModel,
@@ -8622,7 +8623,7 @@ const ii = L.memo(function ({
       },
       children: [
         t.jsx(Gt, {
-          colorFill: false,
+          colorFill: false, deviceFocus:{id:s.id,floorId:r.floorId},
           children: t.jsx($s, {
             modelId: y,
             bodyColor: N,
@@ -11431,6 +11432,7 @@ function yi({
         f());
     }, [a, y, f, e, r]),
     L.useEffect(() => {
+      if(a.userData.deviceFocusActive)return;
       applyOrbitProjection(a, r && enabled, c.width, c.height, framingInsets);
       f();
     }, [a, r, enabled, c.width, c.height, framingInsets, f]),
@@ -11444,7 +11446,7 @@ function yi({
       return ()=>{l.maxDistance=limit;a.far=previousFar;a.updateProjectionMatrix();};
     }, [a,l,s.distance,idleDistance,idleFrame]),
     L.useEffect(() => {
-      if (r && enabled) { anchorOrbitTarget(a, l, s.target); f(); }
+      if (r && enabled && !a.userData.deviceFocusActive) { anchorOrbitTarget(a, l, s.target); f(); }
     }, [a, l, r, enabled, h.x, h.y, h.z, f]),
     L.useEffect(() => {
       ((u.current = !0), f());
@@ -11453,7 +11455,7 @@ function yi({
     L.useEffect(()=>{if(wasEnabled.current!==enabled)u.current=false;wasEnabled.current=enabled;},[enabled]),
     re((_, seconds) => {
       var O;
-      if (!enabled) return;
+      if (!enabled || a.userData.deviceFocusActive) { if(a.userData.deviceFocusActive)u.current=false; return; }
       if (autoRotate && l && idleDistance !== null) {
         u.current=false;
         const inset=n.autoFrame;
@@ -11842,6 +11844,9 @@ function CelestialShadowProbe({light,report,enabled}){
   return null;
 }
 function _a({
+  focusedDevice,
+  onDeviceFocusResult,
+  deviceFocusCaptureRef,
   surfaceEditor,
   editorWalls,
   editorSelection,
@@ -12108,6 +12113,7 @@ function _a({
           onEntitySelect: C,
           onDeviceSelect: O,
         })}),
+        t.jsx(DeviceFocusController, {selection:walkthrough.mode === "idle" ? focusedDevice : null, viewportInsets:N, resetKey:g, onResult:onDeviceFocusResult, viewCaptureRef:deviceFocusCaptureRef}),
         t.jsx(yi, {
           enabled: walkthrough.mode === 'idle',
           preset: n,

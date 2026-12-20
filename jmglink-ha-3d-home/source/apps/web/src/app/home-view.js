@@ -1,3 +1,5 @@
+import {createDeviceFocusProjectSaver,findDeviceFocusTarget} from '../domain/device-focus-project.js';
+import {deviceFocusViewKey,readDeviceFocusViews,isDeviceFocusView,deviceFocusMode,activeDeviceFocusView} from "../domain/device-focus.js";
 import { createSceneLightClicks, isSceneLight, watchSceneTap } from "../domain/scene-light-click.js";
 import {createSkyProjectSaver} from '../domain/sky-project-save.js';
 import {saveDisplayMode} from "../domain/display-mode.js";
@@ -2517,7 +2519,7 @@ function Wn({
   scenes: c,
   sceneActionError: f,
   selected: h,
-  beamSelection, simulate,
+  beamSelection, simulate, focusViewAction,
   onClearSelected: v,
   onRunScene: k,
 }) {
@@ -2578,6 +2580,7 @@ function Wn({
                       ],
                     }),
                     e.jsx(ot, { compact: !0, entity: h, beamSelection, simulate }),
+                    focusViewAction,
                   ],
                 }),
               !h &&
@@ -2734,6 +2737,19 @@ function Qn({
     reader.readAsDataURL(file);
   };
   const [beamSelection,setBeamSelection] = l.useState(null);
+  const [deviceFocusSelection,setDeviceFocusSelection] = l.useState(null);
+  const deviceFocusCaptureRef = l.useRef(null);
+  const [focusSaving,setFocusSaving]=l.useState(false);
+  const focusSaver=l.useRef(null),focusSavePending=l.useRef(false);
+  if(!focusSaver.current)focusSaver.current=createDeviceFocusProjectSaver(()=>Se.getState().project,p=>Se.getState().saveProject(p,{onlyIfCurrent:true}));
+  l.useEffect(()=>{
+    setDeviceFocusSelection(previous=>{
+      if(!previous)return previous;
+      const view=findDeviceFocusTarget(t,previous)?.focusView;
+      const savedView=activeDeviceFocusView(view),focusMode=deviceFocusMode(view);
+      return previous.focusMode===focusMode && JSON.stringify(previous.savedView)===JSON.stringify(savedView)?previous:{...previous,focusMode,savedView};
+    });
+  },[t]);
   const [walkthrough,setWalkthrough]=l.useState({mode:'idle',spawn:null});
   const [walkNotice,setWalkNotice]=l.useState('');
   const [walkLocked,setWalkLocked]=l.useState(false);
@@ -3103,6 +3119,14 @@ function Qn({
   }, [lightNotice]);
   const Fs = l.useCallback((id, selection) => {
     setBeamSelection(selection ?? null);
+    const storedView = selection && findDeviceFocusTarget(t,selection)?.focusView;
+    setDeviceFocusSelection(selection ? {...selection,focusMode:deviceFocusMode(storedView),savedView:activeDeviceFocusView(storedView)} : null);
+    if(selection && !storedView){
+      try {
+        const legacy=readDeviceFocusViews(window.localStorage,'ha3d.device-focus.views.v1')[deviceFocusViewKey(t.id,selection)];
+        if(legacy)focusSaver.current(t.id,selection,legacy,{onlyIfMissing:true}).catch(()=>setLightNotice('旧视角同步失败，请点击保存当前视角重试'));
+      } catch {}
+    }
     if (F[id]?.domain === "camera") { setCameraMonitorId(id); k(void 0); G(false); return; }
     ie(void 0);
     k(id);
@@ -3117,6 +3141,31 @@ function Qn({
     }
     lightClicks.click(t, selection);
   }, [k, Q, F, sceneInteractive, t, lightClicks, isolatedEntities, simulateAction]);
+  const persistDeviceFocus = async (settings,message) => {
+    if(!deviceFocusSelection||focusSavePending.current)return;
+    focusSavePending.current=true;setFocusSaving(true);
+    try {await focusSaver.current(t.id,deviceFocusSelection,settings);setLightNotice(message);}
+    catch(error){setLightNotice('视角保存失败：'+error.message);}
+    finally {focusSavePending.current=false;setFocusSaving(false);}
+  };
+  const saveCurrentDeviceView = () => {
+    const view=deviceFocusCaptureRef.current?.();
+    if(!view){setLightNotice('请等待镜头到位后再保存');return;}
+    return persistDeviceFocus({...view,mode:'saved'},'视角已随设备保存，已切换为已保存视角');
+  };
+  const storedFocusView=findDeviceFocusTarget(t,deviceFocusSelection)?.focusView;
+  const toggleDeviceFocusMode=()=>{
+    if(!isDeviceFocusView(storedFocusView)){setLightNotice('请先调整镜头并保存当前视角');return;}
+    const mode=deviceFocusMode(storedFocusView)==='saved'?'auto':'saved';
+    return persistDeviceFocus({...storedFocusView,mode},mode==='auto'?'已切换为自动视角':'已切换为已保存视角');
+  };
+  const focusViewAction = sceneInteractive && B && B.entityId === deviceFocusSelection?.entityId
+    ? e.jsxs('section',{className:'device-focus-view-settings',children:[
+      e.jsx('button',{type:'button',className:'device-focus-save-view',disabled:focusSaving,
+        'aria-label':'切换设备视角','aria-pressed':deviceFocusMode(storedFocusView)==='saved',onClick:toggleDeviceFocusMode,
+        children:deviceFocusMode(storedFocusView)==='saved'?'已保存视角 · 点击切换':'自动视角 · 点击切换'}),
+      e.jsx('button',{type:'button',className:'device-focus-save-view',disabled:focusSaving,onClick:saveCurrentDeviceView,children:focusSaving?'正在保存…':'保存当前视角'})
+    ]}) : null;
   const sidebarVisible = !isPlan && !sidebarHidden && walkthrough.mode === "idle";
   function changeDisplayMode(next, persist) {
     if (!persist) I(false);
@@ -3208,6 +3257,8 @@ function Qn({
             weather: U,
             viewportInsets: { ...dockInsets, autoFrame, fitScale: 1.16, fitAvailable: true, preserveViewOnPanelChange: true },
             focusedRoom: q,
+            deviceFocusCaptureRef,
+            focusedDevice: sceneInteractive && (v || cameraMonitorId) === deviceFocusSelection?.entityId ? deviceFocusSelection : null,
             showDevices: A,
             showRoomBadges: walkthrough.mode === 'idle' && A && T !== "overview" && Q > 560,
             presentationMode: T,
@@ -3361,7 +3412,7 @@ function Qn({
               lastSceneId: y,
               sceneActionError: $e,
               selected: B,
-              beamSelection, simulate: import.meta.env.VITE_AMBIENT_PREVIEW_SAFE === "1" ? simulateAction : undefined,
+              focusViewAction, beamSelection, simulate: import.meta.env.VITE_AMBIENT_PREVIEW_SAFE === "1" ? simulateAction : undefined,
               onClearSelected: () => {
                 (k(void 0), ie(void 0));
               },
@@ -3439,7 +3490,7 @@ function Qn({
               ],
             }),
             B
-              ? e.jsx(ot, { compact: !0, entity: B, beamSelection, simulate:import.meta.env.VITE_AMBIENT_PREVIEW_SAFE==="1"?simulateAction:undefined })
+              ? e.jsxs(e.Fragment,{children:[e.jsx(ot, { compact: !0, entity: B, beamSelection, simulate:import.meta.env.VITE_AMBIENT_PREVIEW_SAFE==="1"?simulateAction:undefined }),focusViewAction]})
               : L
                 ? e.jsx("div", {
                     className: "entity-browser room-camera-browser",

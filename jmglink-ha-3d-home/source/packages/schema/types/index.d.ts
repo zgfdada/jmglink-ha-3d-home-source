@@ -91,7 +91,16 @@ export type LightStripPath = {
     shape: LightStripShape;
     points: Vec2[];
 };
+export type DeviceFocusView = { mode: "auto" } | {
+    version: 1;
+    mode: "auto" | "saved";
+    positionOffset: Vec3;
+    targetOffset: Vec3;
+    fov: number;
+    zoom: number;
+};
 export type SwitchLightFixture = {
+    focusView?: DeviceFocusView;
     id: string;
     label?: string;
     roomId?: string;
@@ -101,6 +110,7 @@ export type SwitchLightFixture = {
     modelId?: string;
 };
 export type DevicePlacement = {
+    focusView?: DeviceFocusView;
     id: string;
     entityId: string;
     curtainMotion?: { feedbackMode: "reported" | "estimated"; travelSeconds: number };

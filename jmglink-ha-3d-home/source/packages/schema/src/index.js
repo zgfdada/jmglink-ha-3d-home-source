@@ -1,3 +1,4 @@
+import {normalizeDeviceFocusView} from './device-focus-view.js';
 import {normalizePartLabels} from "./model-part-labels.js";
 import {normalizePartMotionRules} from "./part-motion.js";
 import {normalizeCameraSettings} from './camera-settings.js';
@@ -132,6 +133,7 @@ function normalizeSwitchLightFixtures(value, floorId) {
         return {
             id,
             label: optionalText(item.label),
+            focusView: normalizeDeviceFocusView(item.focusView),
             roomId: optionalText(item.roomId),
             position: vector3(item.position, [0, 2.65, 0]),
             rotation: Array.isArray(item.rotation) ? vector3(item.rotation, [0, 0, 0]) : undefined,
@@ -410,7 +412,7 @@ export function normalizeFloorplanProject(value) {
         const devices = (Array.isArray(floor.devices) ? floor.devices : []).map((deviceValue, deviceIndex) => {
             const device = isRecord(deviceValue) ? deviceValue : {};
             const supportedKinds = ["light", "switch", "cover", "climate", "sensor", "binary_sensor", "camera", "lock", "fan", "media_player", "alarm_control_panel", "vacuum", "custom"];
-            return { id: text(device.id, `device-${index + 1}-${deviceIndex + 1}`), entityId: text(device.entityId ?? device.primaryEntityId, ""), name: optionalText(device.name), cameraSettings: normalizeCameraSettings(device.cameraSettings, device.entityId ?? device.primaryEntityId), deviceId: optionalText(device.deviceId), deviceTemplateId: optionalText(device.deviceTemplateId), deviceBindingId: optionalText(device.deviceBindingId), customModel: normalizeCustomDeviceModel(device.customModel), kind: supportedKinds.includes(device.kind) ? device.kind : "custom", floorId: id, roomId: typeof device.roomId === "string" ? device.roomId : undefined, position: vector3(device.position, [0, 1.2, 0]), rotation: vector3(device.rotation, [0, 0, 0]), scale: Array.isArray(device.scale) ? vector3(device.scale, [1, 1, 1]) : undefined, modelId: typeof device.modelId === "string" ? device.modelId : undefined, icon: typeof device.icon === "string" ? device.icon : undefined, lightStrip: normalizeLightStripPath(device.lightStrip), curtainTrack: normalizeCurtainTrack(device.curtainTrack), curtainMotion: normalizeCurtainMotion(device.curtainMotion), controlledLightFixtures: normalizeSwitchLightFixtures(device.controlledLightFixtures, id), verticalReference: normalizeVerticalReference(device.verticalReference) };
+            return { id: text(device.id, `device-${index + 1}-${deviceIndex + 1}`), entityId: text(device.entityId ?? device.primaryEntityId, ""), name: optionalText(device.name), cameraSettings: normalizeCameraSettings(device.cameraSettings, device.entityId ?? device.primaryEntityId), focusView: normalizeDeviceFocusView(device.focusView), deviceId: optionalText(device.deviceId), deviceTemplateId: optionalText(device.deviceTemplateId), deviceBindingId: optionalText(device.deviceBindingId), customModel: normalizeCustomDeviceModel(device.customModel), kind: supportedKinds.includes(device.kind) ? device.kind : "custom", floorId: id, roomId: typeof device.roomId === "string" ? device.roomId : undefined, position: vector3(device.position, [0, 1.2, 0]), rotation: vector3(device.rotation, [0, 0, 0]), scale: Array.isArray(device.scale) ? vector3(device.scale, [1, 1, 1]) : undefined, modelId: typeof device.modelId === "string" ? device.modelId : undefined, icon: typeof device.icon === "string" ? device.icon : undefined, lightStrip: normalizeLightStripPath(device.lightStrip), curtainTrack: normalizeCurtainTrack(device.curtainTrack), curtainMotion: normalizeCurtainMotion(device.curtainMotion), controlledLightFixtures: normalizeSwitchLightFixtures(device.controlledLightFixtures, id), verticalReference: normalizeVerticalReference(device.verticalReference) };
         }).filter((device) => device.entityId);
         return { id, name: text(floor.name, `${index + 1} 层`), level: finite(floor.level, index + 1, -20, 200), height: finite(floor.height, 2.8, 1, 12), walls, rooms, openings, devices, furniture: (Array.isArray(floor.furniture) ? floor.furniture : []).map((item) => normalizeFurniture(item, id)) };
     });

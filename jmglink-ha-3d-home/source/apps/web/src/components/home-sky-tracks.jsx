@@ -5,6 +5,7 @@ import {skyVector} from '../domain/home-sky.js';
 import {drawBody} from '../domain/sky-icon.js';
 import {ignoreSceneEffectRaycast} from '../domain/scene-picking.js';
 
+import {createSkyTrackHint} from '../domain/sky-track-hint.js';
 import {installSkyTrackGestures} from '../domain/sky-track-gestures.js';
 
 const arcColors=[0xc48122,0x607eaa];
@@ -22,6 +23,7 @@ function makeIcon(label) {
 
 export default function HomeSkyTracks({tracks,bodies,north,day,onPreview,onResetTime,onNorthChange,onResetNorth,onCommit,radius}) {
   const {camera,gl,invalidate}=useThree();
+  const [unlocked,setUnlocked]=React.useState(null);
   const group=React.useRef(null), maps=React.useMemo(()=>['日','月','北'].map(makeIcon),[]);
   const lines=React.useMemo(()=>tracks.map(track=>{
     const samples=track.map(body=>({minute:body.minute,position:new THREE.Vector3(...skyVector(body,north))}));
@@ -52,7 +54,7 @@ export default function HomeSkyTracks({tracks,bodies,north,day,onPreview,onReset
         return Math.hypot(rect.left+(projected.x+1)*rect.width/2-event.clientX,rect.top+(1-projected.y)*rect.height/2-event.clientY);
       }
       if(kind===null){
-        // Markers take precedence at crossings: double click restores their mode.
+        // Markers take precedence at crossings; triple click restores their mode.
         const markers=[...state.bodies.map((body,i)=>({kind:i,body})),{kind:'north',body:{azimuth:0,elevation:0}}];
         let marker=null;
         for(const item of markers){
@@ -76,8 +78,11 @@ export default function HomeSkyTracks({tracks,bodies,north,day,onPreview,onReset
       }
       return best&&(kind!==null||best.distance<=10)?best:null;
     }
-    return installSkyTrackGestures(canvas,{
+    const hint=createSkyTrackHint(canvas);
+    const disposeGestures=installSkyTrackGestures(canvas,{
+      onHint:hint.show,
       hitTest,
+      onLockChange:kind=>{setUnlocked(kind);invalidate();},
       commit:kind=>latest.current.onCommit?.(kind),
       apply:hit=>{
         const state=latest.current;
@@ -89,15 +94,16 @@ export default function HomeSkyTracks({tracks,bodies,north,day,onPreview,onReset
         if(kind==='north')state.onResetNorth?.();else state.onResetTime?.();
       }
     });
+    return ()=>{disposeGestures();hint.dispose();};
   },[camera,gl]);
   function marker(index,position,size,visible=true){
     return <sprite key={index} visible={visible} renderOrder={9} position={position} scale={[size,size,1]} raycast={ignoreSceneEffectRaycast}>
-      <spriteMaterial map={maps[index]} transparent depthTest={false} depthWrite={false} toneMapped={false}/>
+      <spriteMaterial color={unlocked===(index===2?"north":index)?"#a3ffb0":"#ffffff"} map={maps[index]} transparent depthTest={false} depthWrite={false} toneMapped={false}/>
     </sprite>;
   }
   return <group ref={group} scale={radius} position={[0,.24,0]}>
-    <lineLoop geometry={ring} raycast={ignoreSceneEffectRaycast}><lineBasicMaterial color={0xb6ac94} transparent opacity={.52} depthWrite={false}/></lineLoop>
-    {lines.map(({geometry},i)=><lineSegments key={i} geometry={geometry} renderOrder={8} raycast={ignoreSceneEffectRaycast}><lineBasicMaterial color={arcColors[i]} transparent opacity={.84} depthTest={false} depthWrite={false} toneMapped={false}/></lineSegments>)}
+    <lineLoop geometry={ring} raycast={ignoreSceneEffectRaycast}><lineBasicMaterial color={unlocked==='north'?0x71d68b:0xb6ac94} transparent opacity={.52} depthWrite={false}/></lineLoop>
+    {lines.map(({geometry},i)=><lineSegments key={i} geometry={geometry} renderOrder={8} raycast={ignoreSceneEffectRaycast}><lineBasicMaterial color={unlocked===i?0x71d68b:arcColors[i]} transparent opacity={.84} depthTest={false} depthWrite={false} toneMapped={false}/></lineSegments>)}
     {bodies.map((body,i)=>marker(i,skyVector(body,north),.135,body.elevation>0))}
     {marker(2,skyVector({azimuth:0,elevation:0},north),.11)}
   </group>;
