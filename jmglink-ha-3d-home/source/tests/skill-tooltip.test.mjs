@@ -15,8 +15,8 @@ test("两种视图分别说明 Skill 用途，并保留原本的下载入口", a
   const read = file => readFile(new URL(file, app), "utf8");
   const plan = await read("plan2d/scope-sidebar.js");
   assert.match(plan, /data-skill aria-describedby="plan-skill-tip"/);
-  assert.match(plan, /downloadPanelSkill\(ctx\)/);
-  assert.match(await read("plan2d/main.js"), /plan-skill-tip[\s\S]*当前区域的信息栏和快捷操作/);
+  assert.match(plan, /downloadPanelSkill\(\)/);
+  assert.match(await read("plan2d/main.js"), /plan-skill-tip[\s\S]*全局 Skill 包/);
   const scene = await read("sidebar-development/renderer.jsx");
   assert.match(scene, /href="agent-skills\/ha3d-mcp-workflow.zip" download aria-describedby="scene-skill-tip"/);
   assert.match(scene, /scene-skill-tip[\s\S]*摆放模型、绑定设备、设置动画和联动/);

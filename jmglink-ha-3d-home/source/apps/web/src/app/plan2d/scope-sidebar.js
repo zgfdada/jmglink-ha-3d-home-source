@@ -165,9 +165,9 @@ function render(aside, ctx, bindings) {
     if (!button || button.disabled) return;
     if (button.hasAttribute("data-skill")) {
       try {
-        downloadPanelSkill(ctx);
+        downloadPanelSkill();
       } catch {
-        notify("暂时无法下载当前区域的 Skill");
+        notify("暂时无法下载全局 Skill");
       }
       return;
     }

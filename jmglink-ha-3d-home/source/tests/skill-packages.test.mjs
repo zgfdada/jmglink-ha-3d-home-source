@@ -23,18 +23,18 @@ test("平台文档与脚本在服务内可读，ZIP 包含当前澄清和播报�
   for (const name of skillNames) {
     const files = unzipLocal(await createSkillArchive(name));
     assert.match(files.get(name + "/SKILL.md"), /^---/);
-    if(name === 'ha3d-plan-panels'){
+    if(name === 'ha3d-mcp-workflow'){
       const doc = files.get(name + "/SKILL.md");
       assert.match(doc, /home3d\.plan_panels\.get/);
       assert.match(doc, /home3d\.draft\.plan_panels/);
       assert.match(doc, /changes\.validate/);
       assert.match(doc, /changes\.apply/);
-      continue;
-    }
-    if(name === 'ha3d-mcp-workflow'){
+      assert.match(doc, /全局通用，不预设项目或区域/);
+      assert.match(doc, /收到含源码修改的计划/);
+      assert.match(doc, /自定义家居[\s\S]*自定义设备/);
       assert.deepEqual([...files.keys()],[name+'/SKILL.md',name+'/references/mcp-tools.md']);
       assert.match(files.get(name+'/SKILL.md'), /MCP 优先/);
-      assert.match(files.get(name+'/SKILL.md'), /version: "1\.1\.2"/);
+      assert.match(files.get(name+'/SKILL.md'), /version: "1\.2\.0"/);
       assert.match(files.get(name+'/SKILL.md'), /成套设备由独立单件组合/);
       assert.match(files.get(name+'/SKILL.md'), /必须在用户看过并确认上述视觉预览后/);
       assert.match(files.get(name+'/references/mcp-tools.md'), /home3d\.schemas\.get/);
@@ -78,4 +78,17 @@ test("下载时即时打包文档更新，拒绝未列出的文件与目录穿�
   assert.equal((await app.inject({ url: "/agent-skills/unknown.zip" })).statusCode, 404);
   await writeFile(path.join(directory, "manifest.json"), JSON.stringify({ name, files: ["SKILL.md", "../private.md"] }));
   assert.equal((await app.inject({ url: "/agent-skills/" + name + ".zip" })).statusCode, 503);
+});
+
+test("旧 2D 地址与统一 Skill 返回相同内容", async t => {
+  const app = Fastify();
+  t.after(() => app.close());
+  await registerSkillPackageRoutes(app);
+  for (const suffix of [".zip", "/SKILL.md"]) {
+    const current = await app.inject("/agent-skills/ha3d-mcp-workflow" + suffix);
+    const legacy = await app.inject("/agent-skills/ha3d-plan-panels" + suffix);
+    assert.equal(current.statusCode, 200);
+    assert.equal(legacy.statusCode, 200);
+    assert.deepEqual(legacy.rawPayload, current.rawPayload);
+  }
 });

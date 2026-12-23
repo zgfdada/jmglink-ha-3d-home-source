@@ -4,7 +4,7 @@
 
 | 任务 | 优先工具 |
 | --- | --- |
-| 2D 平面图信息栏和快捷操作 | 使用 `ha3d-plan-panels` Skill，按当前范围调用 `home3d.plan_panels.get` 和 `home3d.draft.plan_panels`，仅修改配置 |
+| 2D 平面图信息栏和快捷操作 | 按本 Skill 的「2D 平面图侧栏」章节，按当前范围调用 `home3d.plan_panels.get` 和 `home3d.draft.plan_panels`，仅修改配置 |
 | 楼层项目与侧栏 | `home3d.projects.list`、`home3d.project.get`、`home3d.sidebar.get`、既有 draft 工具 |
 | 检索单件模型、动效和控件 | `home3d.library.list`，kind 为 models/motions/controls；使用分页与 search，先复用 |
 | 设备开发项目 | `home3d.device.projects_list`、`home3d.device.project_get` |

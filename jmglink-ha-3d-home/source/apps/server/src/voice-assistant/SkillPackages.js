@@ -3,7 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateRawSync } from "node:zlib";
 
-export const skillNames = ["ha3d-ha-assistant", "ha3d-hermes-telegram", "ha3d-sidebar-widget-design", "ha3d-mcp-workflow", "ha3d-plan-panels"];
+export const skillNames = ["ha3d-ha-assistant", "ha3d-hermes-telegram", "ha3d-sidebar-widget-design", "ha3d-mcp-workflow"];
+const canonicalSkill = name => name === "ha3d-plan-panels" ? "ha3d-mcp-workflow" : name;
 const resourceRoot = fileURLToPath(new URL("../../resources/agent-skills/", import.meta.url));
 const crcTable = Array.from({ length: 256 }, (_, value) => {
   for (let i = 0; i < 8; i++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
@@ -66,8 +67,9 @@ export async function createSkillArchive(name, root = resourceRoot) {
 }
 export async function registerSkillPackageRoutes(app, root = resourceRoot) {
   app.get("/agent-skills/:filename", async (request, reply) => {
-    const name = request.params.filename.replace(/\.zip$/, "");
-    if (request.params.filename !== name + ".zip" || !skillNames.includes(name)) return reply.code(404).send({ error: "未找到接入 skill" });
+    const requested = request.params.filename.replace(/\.zip$/, "");
+    const name = canonicalSkill(requested);
+    if (request.params.filename !== requested + ".zip" || !skillNames.includes(name)) return reply.code(404).send({ error: "未找到接入 skill" });
     try {
       const archive = await createSkillArchive(name, root);
       return reply.header("Cache-Control", "no-store")
@@ -78,9 +80,9 @@ export async function registerSkillPackageRoutes(app, root = resourceRoot) {
     }
   });
   app.get("/agent-skills/:name/SKILL.md", async (request, reply) => {
-    if (!skillNames.includes(request.params.name)) return reply.code(404).send({ error: "未找到接入 skill" });
+    if (!skillNames.includes(canonicalSkill(request.params.name))) return reply.code(404).send({ error: "未找到接入 skill" });
     try {
-      const files = await filesFor(request.params.name, root);
+      const files = await filesFor(canonicalSkill(request.params.name), root);
       return reply.header("Cache-Control", "no-store").type("text/plain; charset=utf-8").send(files.get("SKILL.md"));
     } catch {
       return reply.code(503).send({ error: "接入文档暂不可用" });

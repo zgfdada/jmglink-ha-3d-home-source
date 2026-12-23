@@ -4,7 +4,7 @@
 >
 > 使用交流请在 QQ 搜索 **图哥的小匣子交流群**，群号 **1080040413**。
 
-**稳定版（0.1.5.52）**　新增设备自动聚焦、服务端共享保存视角，以及日月／北向双击解锁和短暂气泡提示。
+**稳定版（0.1.5.53）**　2D 和 3D 共用全局 MCP Skill，优先使用自定义设备和家居实现需求。
 
 
 在主页工具菜单点一下 2D 或 3D 临时切换，双击设为默认。2D 会读取保存后的 3D 户型。点击设备图标查看控制面板，点灯直接切换开关，点地面收起设备栏。右侧信息栏默认显示灯光、设备和空调，快捷操作留空。可下载当前区域的 Skill 自行配置。
@@ -19,7 +19,7 @@
 
 支持全屋状态查看、设备控制、户型编辑、自定义模型与面板，以及 HA / Hermes 语音助手。可作为 Home Assistant App 安装，也可直接拉取 Docker 镜像独立运行。
 
-**当前版本：`0.1.5.52`** · 支持 `linux/amd64`、`linux/arm64`
+**当前版本：`0.1.5.53`** · 支持 `linux/amd64`、`linux/arm64`
 
 [版本下载与更新日志](https://github.com/zgfdada/jmglink-ha-3d-home-custom/releases) · [完整 Wiki](https://github.com/zgfdada/jmglink-ha-3d-home-custom/blob/main/docs/wiki/Home.md) · [RELEASE_NOTES](RELEASE_NOTES.md)
 

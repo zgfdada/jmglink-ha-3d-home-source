@@ -5,57 +5,27 @@ import { runInNewContext } from "node:vm";
 import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
 
-test("2D 下载 Skill 直接提供所选区域地址，房间特殊字符保持为数据", async () => {
-  const bundle = await build({
-    entryPoints: [fileURLToPath(new URL("../apps/web/src/app/plan2d/panel-skill.js", import.meta.url))],
-    bundle: true,
-    write: false,
-    globalName: "download",
-    format: "iife",
-    loader: { ".md": "text" },
-  });
-  let file,
-    clicks = 0;
-  const context = {
-    Blob,
-    URL: {
-      createObjectURL(blob) {
-        file = blob;
-        return "blob:test";
-      },
+test("2D 与 3D 下载同一个全局包，不附带项目或区域", async () => {
+  const { downloadPanelSkill } = await import("../apps/web/src/app/plan2d/panel-skill.js");
+  const scene = await readFile(new URL("../apps/web/src/app/sidebar-development/renderer.jsx", import.meta.url), "utf8");
+  const href = scene.match(/href="([^"]+)" download aria-describedby="scene-skill-tip"/)[1];
+  assert.equal(href, "agent-skills/ha3d-mcp-workflow.zip");
+  let clicks = 0;
+  const document = {
+    body: { append() {} },
+    createElement() {
+      return {
+        click() {
+          assert.equal(this.href, href);
+          assert.equal(this.download, "ha3d-mcp-workflow.zip");
+          clicks++;
+        },
+        remove() {},
+      };
     },
-    document: {
-      body: { append() {} },
-      createElement(tag) {
-        assert.equal(tag, "a");
-        return {
-          click() {
-            assert.equal(this.download, "SKILL.md");
-            clicks++;
-          },
-          remove() {},
-        };
-      },
-    },
-    setTimeout() {},
   };
-  runInNewContext(bundle.outputFiles[0].text, context);
-  for (const scope of ["home", "floor", "room"]) {
-    const project = { id: "p", name: "excluded-private-name" };
-    const floor = { id: "f" };
-    const room = { id: "room-\x60\x60\x60<id>" };
-    context.download.downloadPanelSkill({ project, scope, floor, room });
-    const text = await file.text();
-    assert.match(text, /home3d\.draft\.plan_panels/);
-    assert.doesNotMatch(text, /excluded-private-name|127\.0\.0\.1|18437|<id>/);
-    assert.deepEqual(JSON.parse(text.trim().split("\n").at(-2)), {
-      projectId: "p",
-      scope,
-      ...(scope !== "home" ? { floorId: "f" } : {}),
-      ...(scope === "room" ? { roomId: room.id } : {}),
-    });
-  }
-  assert.equal(clicks, 3);
+  runInNewContext("(" + downloadPanelSkill.toString() + ")()", { document });
+  assert.equal(clicks, 1);
 });
 
 test("平面图接入真实页面，未包含演示快照和旧的手动编辑入口", async () => {

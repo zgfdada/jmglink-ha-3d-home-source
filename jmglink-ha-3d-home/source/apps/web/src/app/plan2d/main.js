@@ -21,5 +21,5 @@ bindPhoneLayout(document, window, narrow);
 bindSkillTooltip(
   document.getElementById("inspector"),
   "plan-skill-tip",
-  "把下载的 SKILL.md 交给已连接 3DHome 的 AI，告诉它你想怎样调整当前区域的信息栏和快捷操作。",
+  "2D 和 3D 共用全局 Skill 包。把它交给已连接 MCP 的 AI，说明要调整哪个区域的信息栏和快捷操作，或要配置哪些设备与家居。",
 );
